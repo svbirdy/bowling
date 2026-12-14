@@ -136,6 +136,44 @@ public class RecordBookTests
         Assert.Equal((new DateOnly(2026, 6, 5), 5, 3), (turkeyStatus.FirstOn, turkeyStatus.FirstGameId, turkeyStatus.Count));
         Assert.Equal(2, anna.Milestones.Single(m => m.Key == "personal-best").Count);
         Assert.DoesNotContain(anna.Milestones, m => m.Key == "games-25");
+
+        // Zuletzt erreicht: auch ohne eigenes Ereignis das letzte Spiel, das die Bedingung erfüllt.
+        Assert.Equal(
+            (new DateOnly(2026, 6, 7), 7, "12 Strikes in Folge"),
+            (turkeyStatus.LastOn, turkeyStatus.LastGameId, turkeyStatus.LastDetail));
+        var personalBest = anna.Milestones.Single(m => m.Key == "personal-best");
+        Assert.Equal((7, "300 Punkte (bisher 80)"), (personalBest.LastGameId, personalBest.LastDetail));
+    }
+
+    [Fact]
+    public void Last_reached_uses_whole_history_and_ignores_the_date_range()
+    {
+        int[] spares = [.. Enumerable.Repeat(5, 21)]; // 150
+        var result = RecordBook.Build(
+            [
+                Game(1, 1, 1, "Anna", spares), // 1.6.: erstes 150er
+                // 10.6. und 11.6.: je eine 450er-Serie, das letzte 150er ist Spiel 7
+                Game(2, 10, 1, "Anna", spares),
+                Game(3, 10, 1, "Anna", spares),
+                Game(4, 10, 1, "Anna", spares),
+                Game(5, 11, 1, "Anna", spares),
+                Game(6, 11, 1, "Anna", spares),
+                Game(7, 11, 1, "Anna", spares),
+                Game(8, 20, 1, "Anna", Pins(4)), // 20.6.: 80, als einziges Spiel im Zeitraum
+            ],
+            from: new DateOnly(2026, 6, 20));
+
+        // Im Zeitraum gibt es keine Ereignisse zu diesen Meilensteinen …
+        Assert.DoesNotContain(result.Events, e => e.Key is "score-150" or "series-450");
+
+        // … der Stand je Spieler kennt trotzdem das letzte Erreichen.
+        var anna = result.Players.Single();
+        var score150 = anna.Milestones.Single(m => m.Key == "score-150");
+        Assert.Equal(
+            (1, new DateOnly(2026, 6, 11), 7, "150 Punkte"),
+            (score150.FirstGameId, score150.LastOn, score150.LastGameId, score150.LastDetail));
+        var series450 = anna.Milestones.Single(m => m.Key == "series-450");
+        Assert.Equal((4, 7, "Serie mit 450 Punkten"), (series450.FirstGameId, series450.LastGameId, series450.LastDetail));
     }
 
     [Fact]

@@ -177,7 +177,8 @@ export interface PlayerMilestones {
   playerId: number
   playerName: string
   games: number
-  milestones: { key: string; firstOn: string; firstGameId: number; count: number }[]
+  /** Stand je Meilenstein, immer über die ganze Geschichte */
+  milestones: { key: string; firstOn: string; firstGameId: number; count: number; lastOn: string; lastGameId: number; lastDetail: string }[]
 }
 
 export interface RecordBook {

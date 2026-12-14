@@ -217,14 +217,11 @@ function OpponentsCard({ opponents, range }: { opponents: OpponentRecord[]; rang
 
 function MilestonesCard({ records, playerId, isFiltered }: { records: RecordBook; playerId: number; isFiltered: boolean }) {
   const reached = new Map(records.players.find((p) => p.playerId === playerId)?.milestones.map((m) => [m.key, m]) ?? [])
-  const playerEvents = records.events.filter((e) => e.playerId === playerId)
-  const events = playerEvents.slice(-RECENT_EVENTS).reverse()
+  const events = records.events.filter((e) => e.playerId === playerId).slice(-RECENT_EVENTS).reverse()
   const descriptions = new Map(records.definitions.map((d) => [d.key, d.description]))
-  // Letztes Erreichen je Meilenstein – nur, soweit die Ereignisse im gewählten Zeitraum liegen.
-  const latest = new Map(playerEvents.map((e) => [e.key, e]))
   const chipTitle = (key: string) => {
-    const e = latest.get(key)
-    return e ? `${descriptions.get(key)} – zuletzt ${e.detail} am ${formatDate(e.playedOn)}` : descriptions.get(key)
+    const m = reached.get(key)
+    return m ? `${descriptions.get(key)} – zuletzt ${m.lastDetail} am ${formatDate(m.lastOn)}` : descriptions.get(key)
   }
   const placements = records.categories.flatMap((c) => {
     const index = c.top.findIndex((e) => e.playerId === playerId)

@@ -45,8 +45,11 @@ public sealed record MilestoneDefinition(string Key, string Title, string Descri
 /// <summary>Ein erreichter Meilenstein in einem bestimmten Spiel.</summary>
 public sealed record MilestoneEvent(string Key, string Title, int PlayerId, string PlayerName, int GameId, DateOnly PlayedOn, int Score, string Detail);
 
-/// <summary>Stand eines Meilensteins für einen Spieler: wann zuerst erreicht und wie oft insgesamt.</summary>
-public sealed record PlayerMilestone(string Key, DateOnly FirstOn, int FirstGameId, int Count);
+/// <summary>
+/// Stand eines Meilensteins für einen Spieler: wann zuerst und zuletzt erreicht, mit welchem Wert zuletzt, und wie oft
+/// insgesamt. Gilt immer für die ganze Geschichte, unabhängig vom Zeitraum.
+/// </summary>
+public sealed record PlayerMilestone(string Key, DateOnly FirstOn, int FirstGameId, int Count, DateOnly LastOn, int LastGameId, string LastDetail);
 
 public sealed record PlayerMilestones(int PlayerId, string PlayerName, int Games, IReadOnlyList<PlayerMilestone> Milestones);
 
@@ -159,27 +162,64 @@ public static class RecordBook
 
                 best = Math.Max(best ?? 0, e.Score);
 
-                if (e.Score >= 150) First("score-150", $"{e.Score} Punkte");
-                if (e.Score >= 200) First("score-200", $"{e.Score} Punkte");
-                if (e.Score >= 250) First("score-250", $"{e.Score} Punkte");
+                if (e.Score >= 150) First("score-150", ScoreDetail(e.Score));
+                if (e.Score >= 200) First("score-200", ScoreDetail(e.Score));
+                if (e.Score >= 250) First("score-250", ScoreDetail(e.Score));
                 if (seriesByGame.TryGetValue((e.GameId, e.PlayerId), out var total))
                 {
-                    if (total >= 450) First("series-450", $"Serie mit {total} Punkten");
-                    if (total >= 600) First("series-600", $"Serie mit {total} Punkten");
+                    if (total >= 450) First("series-450", SeriesDetail(total));
+                    if (total >= 600) First("series-600", SeriesDetail(total));
                 }
-                if (h.Turkeys > 0) First("turkey", h.LongestStrikeStreak > 3 ? $"{h.LongestStrikeStreak} Strikes in Folge" : "3 Strikes in Folge");
-                if (h.IsClean) First("clean", $"{e.Score} Punkte ohne offenen Frame");
+                if (h.Turkeys > 0) First("turkey", TurkeyDetail(h));
+                if (h.IsClean) First("clean", CleanDetail(e.Score));
                 if (count is 25 or 50 or 100) First($"games-{count}", $"{count}. Spiel");
             }
         }
 
-        // Übersicht je Spieler: erstes Erreichen und Häufigkeit (wie oft die Bedingung insgesamt erfüllt wurde).
+        // Übersicht je Spieler: erstes und letztes Erreichen und Häufigkeit (wie oft die Bedingung insgesamt erfüllt wurde).
         var players = games
             .GroupBy(g => (g.Input.PlayerId, g.Input.PlayerName))
             .OrderBy(p => p.Key.PlayerName)
             .Select(p =>
             {
-                var firsts = events.Where(ev => ev.PlayerId == p.Key.PlayerId).GroupBy(ev => ev.Key).ToDictionary(g => g.Key, g => g.First());
+                var playerEvents = events.Where(ev => ev.PlayerId == p.Key.PlayerId).ToList();
+                var firsts = playerEvents.GroupBy(ev => ev.Key).ToDictionary(g => g.Key, g => g.First());
+                var playerSeries = series.Where(s => s.Last.PlayerId == p.Key.PlayerId).ToList();
+
+                // Das letzte Spiel, in dem die Bedingung erfüllt war (Ereignisse gibt es meist nur beim ersten Mal).
+                (DateOnly On, int GameId, string Detail) Last(string key)
+                {
+                    (DateOnly, int, string) LastGame(Func<GameHighlights, RecordInput, bool> met, Func<GameHighlights, RecordInput, string> detail)
+                    {
+                        var (e, h) = p.Last(g => met(g.Highlights, g.Input));
+                        return (e.PlayedOn, e.GameId, detail(h, e));
+                    }
+
+                    (DateOnly, int, string) LastSeries(int min)
+                    {
+                        var s = playerSeries.Last(s => s.Total >= min);
+                        return (s.Last.PlayedOn, s.Last.GameId, SeriesDetail(s.Total));
+                    }
+
+                    (DateOnly, int, string) LastEvent()
+                    {
+                        var ev = playerEvents.Last(ev => ev.Key == key);
+                        return (ev.PlayedOn, ev.GameId, ev.Detail);
+                    }
+
+                    return key switch
+                    {
+                        "score-150" => LastGame((_, e) => e.Score >= 150, (_, e) => ScoreDetail(e.Score)),
+                        "score-200" => LastGame((_, e) => e.Score >= 200, (_, e) => ScoreDetail(e.Score)),
+                        "score-250" => LastGame((_, e) => e.Score >= 250, (_, e) => ScoreDetail(e.Score)),
+                        "series-450" => LastSeries(450),
+                        "series-600" => LastSeries(600),
+                        "turkey" => LastGame((h, _) => h.Turkeys > 0, (h, _) => TurkeyDetail(h)),
+                        "clean" => LastGame((h, _) => h.IsClean, (_, e) => CleanDetail(e.Score)),
+                        // Bestleistungen haben ein Ereignis je Mal, Spielzahlen gibt es nur einmal.
+                        _ => LastEvent(),
+                    };
+                }
                 int Times(string key) => key switch
                 {
                     "personal-best" => events.Count(ev => ev.PlayerId == p.Key.PlayerId && ev.Key == key),
@@ -197,7 +237,13 @@ public static class RecordBook
                     p.Key.PlayerId,
                     p.Key.PlayerName,
                     p.Count(),
-                    [.. Definitions.Where(d => firsts.ContainsKey(d.Key)).Select(d => new PlayerMilestone(d.Key, firsts[d.Key].PlayedOn, firsts[d.Key].GameId, Times(d.Key)))]);
+                    [
+                        .. Definitions.Where(d => firsts.ContainsKey(d.Key)).Select(d =>
+                        {
+                            var (lastOn, lastGameId, lastDetail) = Last(d.Key);
+                            return new PlayerMilestone(d.Key, firsts[d.Key].PlayedOn, firsts[d.Key].GameId, Times(d.Key), lastOn, lastGameId, lastDetail);
+                        }),
+                    ]);
             })
             .ToList();
 
@@ -209,6 +255,14 @@ public static class RecordBook
 
         return new RecordBookResult(categories, Definitions, players, ordered);
     }
+
+    private static string ScoreDetail(int score) => $"{score} Punkte";
+
+    private static string SeriesDetail(int total) => $"Serie mit {total} Punkten";
+
+    private static string TurkeyDetail(GameHighlights h) => h.LongestStrikeStreak > 3 ? $"{h.LongestStrikeStreak} Strikes in Folge" : "3 Strikes in Folge";
+
+    private static string CleanDetail(int score) => $"{score} Punkte ohne offenen Frame";
 
     /// <summary>Eine Serie: Summe der ersten <see cref="SeriesGames"/> Spiele eines Spielers an einem Abend.</summary>
     /// <param name="Last">Das Spiel, das die Serie abschließt.</param>
