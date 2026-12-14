@@ -10,10 +10,11 @@ public static class PlayerEndpoints
     {
         var group = api.MapGroup("/players").WithTags("Spieler");
 
-        group.MapGet("/", async (BowlingDbContext db, CancellationToken ct) =>
+        group.MapGet("/", async (int? teamId, BowlingDbContext db, CancellationToken ct) =>
             await db.Players
+                .Where(p => teamId == null || p.TeamId == teamId)
                 .OrderBy(p => p.Name)
-                .Select(p => new PlayerDto(p.Id, p.Name, p.CreatedAtUtc, p.Entries.Count))
+                .Select(p => new PlayerDto(p.Id, p.Name, p.TeamId, p.Team != null ? p.Team.Name : null, p.CreatedAtUtc, p.Entries.Count))
                 .ToListAsync(ct));
 
         group.MapPost("/", async Task<Results<Created<PlayerDto>, ValidationProblem, Conflict<string>>> (
@@ -22,15 +23,19 @@ public static class PlayerEndpoints
             var name = request.Name?.Trim();
             if (Validate(name) is { } problem) return problem;
 
+            var team = await FindTeamAsync(db, request.TeamId, ct);
+            if (request.TeamId is not null && team is null) return UnknownTeam();
+
             if (await db.Players.AnyAsync(p => p.Name == name, ct))
             {
                 return TypedResults.Conflict($"Ein Spieler namens „{name}“ existiert bereits.");
             }
 
-            var player = new Player { Name = name! };
+            var player = new Player { Name = name!, Team = team };
             db.Players.Add(player);
             await db.SaveChangesAsync(ct);
-            return TypedResults.Created($"/api/players/{player.Id}", new PlayerDto(player.Id, player.Name, player.CreatedAtUtc, 0));
+            return TypedResults.Created($"/api/players/{player.Id}",
+                new PlayerDto(player.Id, player.Name, team?.Id, team?.Name, player.CreatedAtUtc, 0));
         });
 
         group.MapPut("/{id:int}", async Task<Results<Ok<PlayerDto>, NotFound, ValidationProblem, Conflict<string>>> (
@@ -42,15 +47,19 @@ public static class PlayerEndpoints
             var player = await db.Players.FindAsync([id], ct);
             if (player is null) return TypedResults.NotFound();
 
+            var team = await FindTeamAsync(db, request.TeamId, ct);
+            if (request.TeamId is not null && team is null) return UnknownTeam();
+
             if (await db.Players.AnyAsync(p => p.Id != id && p.Name == name, ct))
             {
                 return TypedResults.Conflict($"Ein Spieler namens „{name}“ existiert bereits.");
             }
 
             player.Name = name!;
+            player.TeamId = team?.Id;
             await db.SaveChangesAsync(ct);
             var games = await db.GameEntries.CountAsync(e => e.PlayerId == id, ct);
-            return TypedResults.Ok(new PlayerDto(player.Id, player.Name, player.CreatedAtUtc, games));
+            return TypedResults.Ok(new PlayerDto(player.Id, player.Name, team?.Id, team?.Name, player.CreatedAtUtc, games));
         });
 
         group.MapDelete("/{id:int}", async Task<Results<NoContent, NotFound, Conflict<string>>> (
@@ -72,7 +81,13 @@ public static class PlayerEndpoints
         return api;
     }
 
-    private static ValidationProblem? Validate(string? name)
+    private static async Task<Team?> FindTeamAsync(BowlingDbContext db, int? teamId, CancellationToken ct) =>
+        teamId is { } id ? await db.Teams.FindAsync([id], ct) : null;
+
+    private static ValidationProblem UnknownTeam() =>
+        TypedResults.ValidationProblem(new Dictionary<string, string[]> { ["teamId"] = ["Das ausgewählte Team existiert nicht."] });
+
+    internal static ValidationProblem? Validate(string? name)
     {
         if (string.IsNullOrWhiteSpace(name))
         {

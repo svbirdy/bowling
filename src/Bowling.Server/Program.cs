@@ -21,7 +21,7 @@ var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
 {
-    await scope.ServiceProvider.GetRequiredService<BowlingDbContext>().Database.EnsureCreatedAsync();
+    await scope.ServiceProvider.GetRequiredService<BowlingDbContext>().EnsureSchemaAsync();
 }
 
 app.UseExceptionHandler();
@@ -39,6 +39,7 @@ if (!app.Environment.IsDevelopment())
 var api = app.MapGroup("/api");
 api.MapInfoAndStatsEndpoints();
 api.MapPlayerEndpoints();
+api.MapTeamEndpoints();
 api.MapGameEndpoints();
 app.MapFallback("/api/{**path}", () => Results.NotFound());
 

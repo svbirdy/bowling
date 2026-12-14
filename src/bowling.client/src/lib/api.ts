@@ -1,4 +1,4 @@
-import type { Game, Info, Player, PlayerStats, SaveGameRequest } from './types.ts'
+import type { Game, Info, Player, PlayerStats, SaveGameRequest, Team } from './types.ts'
 
 export class ApiError extends Error {
   readonly status: number
@@ -55,9 +55,15 @@ export const api = {
   stats: () => request<PlayerStats[]>('GET', '/api/stats'),
   players: {
     list: () => request<Player[]>('GET', '/api/players'),
-    create: (name: string) => request<Player>('POST', '/api/players', { name }),
-    update: (id: number, name: string) => request<Player>('PUT', `/api/players/${id}`, { name }),
+    create: (name: string, teamId: number | null = null) => request<Player>('POST', '/api/players', { name, teamId }),
+    update: (id: number, name: string, teamId: number | null) => request<Player>('PUT', `/api/players/${id}`, { name, teamId }),
     remove: (id: number) => request<void>('DELETE', `/api/players/${id}`),
+  },
+  teams: {
+    list: () => request<Team[]>('GET', '/api/teams'),
+    create: (name: string) => request<Team>('POST', '/api/teams', { name }),
+    update: (id: number, name: string) => request<Team>('PUT', `/api/teams/${id}`, { name }),
+    remove: (id: number) => request<void>('DELETE', `/api/teams/${id}`),
   },
   games: {
     list: (playerId?: number) => request<Game[]>('GET', playerId ? `/api/games?playerId=${playerId}` : '/api/games'),

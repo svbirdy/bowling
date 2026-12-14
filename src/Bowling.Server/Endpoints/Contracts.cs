@@ -10,9 +10,16 @@ public sealed record InfoDto(
     string Environment,
     string Framework);
 
-public sealed record PlayerDto(int Id, string Name, DateTime CreatedAtUtc, int GamesPlayed);
+public sealed record PlayerDto(int Id, string Name, int? TeamId, string? TeamName, DateTime CreatedAtUtc, int GamesPlayed);
 
-public sealed record SavePlayerRequest(string? Name);
+/// <summary>Spieler anlegen/ändern. <c>TeamId = null</c> bedeutet: keinem Team zugeordnet.</summary>
+public sealed record SavePlayerRequest(string? Name, int? TeamId);
+
+public sealed record TeamMemberDto(int Id, string Name);
+
+public sealed record TeamDto(int Id, string Name, DateTime CreatedAtUtc, IReadOnlyList<TeamMemberDto> Players);
+
+public sealed record SaveTeamRequest(string? Name);
 
 public sealed record GameEntryDto(
     int PlayerId,

@@ -12,8 +12,17 @@ export interface Info {
 export interface Player {
   id: number
   name: string
+  teamId: number | null
+  teamName: string | null
   createdAtUtc: string
   gamesPlayed: number
+}
+
+export interface Team {
+  id: number
+  name: string
+  createdAtUtc: string
+  players: { id: number; name: string }[]
 }
 
 export interface GameEntry {
