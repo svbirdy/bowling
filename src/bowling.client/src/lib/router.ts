@@ -1,11 +1,12 @@
 import { useSyncExternalStore } from 'react'
 import { DEFAULT_RANGE, isRangeKey, type RangeKey } from './dateRange.ts'
 
-export type StatsTab = 'overview' | 'frames' | 'teams' | 'profile' | 'records' | 'duels'
+export type StatsTab = 'overview' | 'evenings' | 'frames' | 'teams' | 'profile' | 'records' | 'duels'
 
 /** Pfad je Statistik-Reiter (ohne führendes #). */
 export const STATS_PATHS: Record<StatsTab, string> = {
   overview: '/stats',
+  evenings: '/stats/evenings',
   frames: '/stats/frames',
   teams: '/stats/teams',
   profile: '/stats/profile',

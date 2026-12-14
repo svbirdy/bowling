@@ -1345,3 +1345,43 @@ label > textarea {
 .kpi-grid--compact {
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
 }
+
+/* Abende */
+.evening-picker {
+  display: flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.evening-picker select {
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 0.3rem 0.5rem;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--text);
+}
+
+.evening-picker .button {
+  padding: 0.25rem 0.7rem;
+  font-size: 1.1rem;
+  line-height: 1;
+}
+
+.chart-box--evening {
+  height: 280px;
+}
+
+.evening-effect {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+@media (max-width: 800px) {
+  .evening-effect {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import '../lib/charts.ts'
+import { EveningView } from '../components/EveningView.tsx'
 import { FormArrow } from '../components/FormArrow.tsx'
 import { FrameAnalysis } from '../components/FrameAnalysis.tsx'
 import { HeadToHeadView } from '../components/HeadToHeadView.tsx'
@@ -20,6 +21,7 @@ import { useAsync } from '../lib/useAsync.ts'
 
 const TABS: { tab: StatsTab; label: string }[] = [
   { tab: 'overview', label: 'Übersicht' },
+  { tab: 'evenings', label: 'Abende' },
   { tab: 'frames', label: 'Frames' },
   { tab: 'teams', label: 'Teams' },
   { tab: 'profile', label: 'Profil' },
@@ -60,6 +62,7 @@ interface TabProps {
 
 const TAB_CONTENT: Record<StatsTab, (props: TabProps) => React.JSX.Element> = {
   overview: OverviewTab,
+  evenings: EveningsTab,
   frames: FramesTab,
   teams: TeamsTab,
   profile: ProfileTab,
@@ -229,6 +232,17 @@ function OverviewTab({ range, rangeKey, isFiltered }: TabProps) {
           </table>
         </div>
       )}
+    </>
+  )
+}
+
+function EveningsTab({ range, rangeKey, isFiltered }: TabProps) {
+  const history = useAsync(() => api.scoreHistory(range), [range.from, range.to])
+  return (
+    <>
+      {history.error && <div className="alert">{history.error.message}</div>}
+      {history.data?.length === 0 && <div className="empty">{emptyText(isFiltered)}</div>}
+      {!!history.data?.length && <EveningView history={history.data} range={rangeKey} />}
     </>
   )
 }
