@@ -1,0 +1,60 @@
+import { NetworkBadge } from './components/NetworkBadge.tsx'
+import { api } from './lib/api.ts'
+import { useRoute, type Route } from './lib/router.ts'
+import { useAsync } from './lib/useAsync.ts'
+import { GameEditorPage } from './pages/GameEditorPage.tsx'
+import { GamesPage } from './pages/GamesPage.tsx'
+import { PlayersPage } from './pages/PlayersPage.tsx'
+import { StatsPage } from './pages/StatsPage.tsx'
+
+const navItems: { href: string; label: string; active: (r: Route) => boolean }[] = [
+  { href: '#/games', label: 'Spiele', active: (r) => r.name === 'games' || r.name === 'game' },
+  { href: '#/games/new', label: 'Neues Spiel', active: (r) => r.name === 'new-game' },
+  { href: '#/players', label: 'Spieler', active: (r) => r.name === 'players' },
+  { href: '#/stats', label: 'Statistik', active: (r) => r.name === 'stats' },
+]
+
+function Page({ route }: { route: Route }) {
+  switch (route.name) {
+    case 'new-game':
+      return <GameEditorPage key="new" />
+    case 'game':
+      return <GameEditorPage key={route.id} gameId={route.id} />
+    case 'players':
+      return <PlayersPage />
+    case 'stats':
+      return <StatsPage />
+    default:
+      return <GamesPage />
+  }
+}
+
+export default function App() {
+  const route = useRoute()
+  const info = useAsync(() => api.info(), [])
+
+  return (
+    <div className="app">
+      <header className="topbar">
+        <a className="brand" href="#/games">
+          <img src="/favicon.svg" alt="" width={28} height={28} />
+          Bowling
+        </a>
+        <nav className="nav">
+          {navItems.map((item) => (
+            <a key={item.href} href={item.href} className={item.active(route) ? 'nav__link nav__link--active' : 'nav__link'}>
+              {item.label}
+            </a>
+          ))}
+        </nav>
+      </header>
+      <main className="content">
+        {info.error && <div className="alert">Backend nicht erreichbar: {info.error.message}</div>}
+        <Page route={route} />
+      </main>
+      <footer className="footer">
+        <NetworkBadge info={info.data} />
+      </footer>
+    </div>
+  )
+}

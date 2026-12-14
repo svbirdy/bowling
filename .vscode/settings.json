@@ -1,0 +1,13 @@
+{
+  "dotnet.defaultSolution": "Bowling.slnx",
+  "files.exclude": {
+    "**/bin": true,
+    "**/obj": true
+  },
+  "search.exclude": {
+    "**/node_modules": true,
+    "src/Bowling.Server/wwwroot": true,
+    "artifacts": true
+  },
+  "editor.formatOnSave": false
+}

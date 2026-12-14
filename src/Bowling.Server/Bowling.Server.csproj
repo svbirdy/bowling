@@ -1,0 +1,43 @@
+<Project Sdk="Microsoft.NET.Sdk.Web">
+
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <!-- Pfad zur React/Vite-Anwendung -->
+    <SpaRoot>$(MSBuildProjectDirectory)\..\bowling.client\</SpaRoot>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.1" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- Lokale Datenbank nie mit ausliefern -->
+    <Content Remove="App_Data\**" />
+    <None Remove="App_Data\**" />
+    <!-- dotnet watch: Datenbank und React-Build lösen keinen Neustart aus -->
+    <Watch Remove="App_Data\**;wwwroot\**" />
+  </ItemGroup>
+
+  <!-- wwwroot muss existieren, damit der Static-File-Provider angelegt wird -->
+  <Target Name="EnsureWwwroot" BeforeTargets="BeforeBuild">
+    <MakeDir Directories="$(MSBuildProjectDirectory)\wwwroot" />
+  </Target>
+
+  <!--
+    Release-Build / Publish: React-App mit Vite bauen. Vite schreibt direkt nach wwwroot
+    (siehe vite.config.ts → build.outDir). Mit -p:SkipSpaBuild=true überspringbar.
+  -->
+  <Target Name="BuildSpa" BeforeTargets="BeforeBuild" DependsOnTargets="EnsureWwwroot"
+          Condition="'$(Configuration)' == 'Release' And '$(SkipSpaBuild)' != 'true'">
+    <Exec Command="npm ci" WorkingDirectory="$(SpaRoot)" Condition="!Exists('$(SpaRoot)node_modules')" />
+    <Exec Command="npm run build" WorkingDirectory="$(SpaRoot)" />
+    <!-- Die eben erzeugten Dateien existierten bei der Auswertung des Projekts noch nicht: nachträglich aufnehmen. -->
+    <ItemGroup>
+      <_SpaBuiltFiles Include="wwwroot\**" Exclude="@(Content)" />
+      <Content Include="@(_SpaBuiltFiles)" CopyToPublishDirectory="PreserveNewest" />
+    </ItemGroup>
+  </Target>
+
+</Project>

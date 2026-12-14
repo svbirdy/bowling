@@ -1,0 +1,8 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Bowling.Server/Bowling.Server.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Bowling.Server.Tests/Bowling.Server.Tests.csproj" />
+  </Folder>
+</Solution>

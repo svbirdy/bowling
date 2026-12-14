@@ -1,0 +1,167 @@
+using Bowling.Server.Data;
+using Bowling.Server.Domain;
+using Microsoft.AspNetCore.Http.HttpResults;
+using Microsoft.EntityFrameworkCore;
+
+namespace Bowling.Server.Endpoints;
+
+public static class GameEndpoints
+{
+    public static RouteGroupBuilder MapGameEndpoints(this RouteGroupBuilder api)
+    {
+        var group = api.MapGroup("/games").WithTags("Spiele");
+
+        group.MapGet("/", async (int? playerId, BowlingDbContext db, CancellationToken ct) =>
+        {
+            var query = Query(db);
+            if (playerId is { } pid)
+            {
+                query = query.Where(g => g.Entries.Any(e => e.PlayerId == pid));
+            }
+
+            var games = await query
+                .OrderByDescending(g => g.PlayedOn)
+                .ThenByDescending(g => g.Id)
+                .ToListAsync(ct);
+            return games.Select(ToDto).ToList();
+        });
+
+        group.MapGet("/{id:int}", async Task<Results<Ok<GameDto>, NotFound>> (int id, BowlingDbContext db, CancellationToken ct) =>
+            await Query(db).FirstOrDefaultAsync(g => g.Id == id, ct) is { } game
+                ? TypedResults.Ok(ToDto(game))
+                : TypedResults.NotFound());
+
+        group.MapPost("/", async Task<Results<Created<GameDto>, ValidationProblem>> (
+            SaveGameRequest request, BowlingDbContext db, CancellationToken ct) =>
+        {
+            var game = new Game();
+            if (await Apply(game, request, db, ct) is { } problem) return problem;
+
+            db.Games.Add(game);
+            await db.SaveChangesAsync(ct);
+            var saved = await Query(db).FirstAsync(g => g.Id == game.Id, ct);
+            return TypedResults.Created($"/api/games/{game.Id}", ToDto(saved));
+        });
+
+        group.MapPut("/{id:int}", async Task<Results<Ok<GameDto>, NotFound, ValidationProblem>> (
+            int id, SaveGameRequest request, BowlingDbContext db, CancellationToken ct) =>
+        {
+            var game = await db.Games.Include(g => g.Entries).FirstOrDefaultAsync(g => g.Id == id, ct);
+            if (game is null) return TypedResults.NotFound();
+
+            if (await Apply(game, request, db, ct) is { } problem) return problem;
+
+            game.UpdatedAtUtc = DateTime.UtcNow;
+            await db.SaveChangesAsync(ct);
+            var saved = await Query(db).FirstAsync(g => g.Id == id, ct);
+            return TypedResults.Ok(ToDto(saved));
+        });
+
+        group.MapDelete("/{id:int}", async Task<Results<NoContent, NotFound>> (int id, BowlingDbContext db, CancellationToken ct) =>
+        {
+            var deleted = await db.Games.Where(g => g.Id == id).ExecuteDeleteAsync(ct);
+            return deleted == 0 ? TypedResults.NotFound() : TypedResults.NoContent();
+        });
+
+        return api;
+    }
+
+    private static IQueryable<Game> Query(BowlingDbContext db) =>
+        db.Games.AsNoTracking().Include(g => g.Entries).ThenInclude(e => e.Player);
+
+    private static GameDto ToDto(Game g) => new(
+        g.Id,
+        g.PlayedOn,
+        g.Location,
+        g.Notes,
+        g.CreatedAtUtc,
+        g.UpdatedAtUtc,
+        g.Entries
+            .OrderBy(e => e.Position)
+            .Select(e => new GameEntryDto(e.PlayerId, e.Player.Name, e.Position, e.Rolls, e.Score, e.IsComplete, e.Strikes, e.Spares))
+            .ToList());
+
+    /// <summary>Validiert die Anfrage und überträgt sie auf das Spiel. Liefert bei Fehlern ein ValidationProblem.</summary>
+    private static async Task<ValidationProblem?> Apply(Game game, SaveGameRequest request, BowlingDbContext db, CancellationToken ct)
+    {
+        var errors = new Dictionary<string, string[]>();
+        var entries = request.Entries ?? [];
+
+        if (request.PlayedOn is null)
+        {
+            errors["playedOn"] = ["Bitte ein Datum angeben."];
+        }
+
+        if (request.Location?.Trim().Length > 200)
+        {
+            errors["location"] = ["Der Ort darf höchstens 200 Zeichen lang sein."];
+        }
+
+        if (request.Notes?.Length > 2000)
+        {
+            errors["notes"] = ["Die Notizen dürfen höchstens 2000 Zeichen lang sein."];
+        }
+
+        if (entries.Count == 0)
+        {
+            errors["entries"] = ["Mindestens ein Spieler muss teilnehmen."];
+        }
+        else if (entries.Select(e => e.PlayerId).Distinct().Count() != entries.Count)
+        {
+            errors["entries"] = ["Jeder Spieler darf nur einmal pro Spiel teilnehmen."];
+        }
+
+        var playerIds = entries.Select(e => e.PlayerId).Distinct().ToList();
+        var existing = await db.Players.Where(p => playerIds.Contains(p.Id)).Select(p => p.Id).ToListAsync(ct);
+        var missing = playerIds.Except(existing).ToList();
+        if (missing.Count > 0)
+        {
+            errors["entries"] = [$"Unbekannte Spieler-ID(s): {string.Join(", ", missing)}."];
+        }
+
+        var scores = new List<ScoreResult>(entries.Count);
+        for (var i = 0; i < entries.Count; i++)
+        {
+            try
+            {
+                scores.Add(BowlingScorer.Score(entries[i].Rolls ?? []));
+            }
+            catch (InvalidRollsException ex)
+            {
+                errors[$"entries[{i}].rolls"] = [ex.Message];
+            }
+        }
+
+        if (errors.Count > 0)
+        {
+            return TypedResults.ValidationProblem(errors);
+        }
+
+        game.PlayedOn = request.PlayedOn!.Value;
+        game.Location = string.IsNullOrWhiteSpace(request.Location) ? null : request.Location.Trim();
+        game.Notes = string.IsNullOrWhiteSpace(request.Notes) ? null : request.Notes.Trim();
+
+        // Teilnehmer abgleichen: entfernte löschen, bestehende aktualisieren, neue hinzufügen.
+        game.Entries.RemoveAll(e => !playerIds.Contains(e.PlayerId));
+        for (var i = 0; i < entries.Count; i++)
+        {
+            var item = entries[i];
+            var score = scores[i];
+            var entry = game.Entries.FirstOrDefault(e => e.PlayerId == item.PlayerId);
+            if (entry is null)
+            {
+                entry = new GameEntry { PlayerId = item.PlayerId };
+                game.Entries.Add(entry);
+            }
+
+            entry.Position = i;
+            entry.Rolls = [.. item.Rolls ?? []];
+            entry.Score = score.Total;
+            entry.IsComplete = score.IsComplete;
+            entry.Strikes = score.Strikes;
+            entry.Spares = score.Spares;
+        }
+
+        return null;
+    }
+}

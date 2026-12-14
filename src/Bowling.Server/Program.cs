@@ -1,0 +1,87 @@
+using Bowling.Server.Data;
+using Bowling.Server.Endpoints;
+using Bowling.Server.Hosting;
+using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+
+// --- Netzwerk: auf allen Schnittstellen lauschen, Rechnername wird zur Laufzeit ermittelt ---
+var networkOptions = builder.Configuration.GetSection(NetworkOptions.SectionName).Get<NetworkOptions>() ?? new NetworkOptions();
+var network = new NetworkInfo(networkOptions.Port, networkOptions.DevServerPort);
+builder.Services.AddSingleton(network);
+builder.WebHost.ConfigureKestrel(kestrel => kestrel.ListenAnyIP(network.Port));
+
+// --- Dienste ---
+builder.Services.AddDbContext<BowlingDbContext>(options =>
+    options.UseSqlite(BowlingDbContext.BuildConnectionString(builder.Configuration, builder.Environment)));
+builder.Services.AddProblemDetails();
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase);
+
+var app = builder.Build();
+
+using (var scope = app.Services.CreateScope())
+{
+    await scope.ServiceProvider.GetRequiredService<BowlingDbContext>().Database.EnsureCreatedAsync();
+}
+
+app.UseExceptionHandler();
+app.UseStatusCodePages();
+
+// Im Produktivmodus liefert ASP.NET Core die gebaute React-App aus wwwroot aus.
+// Im Debug-Modus übernimmt das der Vite-Dev-Server (Hot Reload); siehe Fallback unten.
+if (!app.Environment.IsDevelopment())
+{
+    app.UseDefaultFiles();
+    app.UseStaticFiles();
+}
+
+// --- API ---
+var api = app.MapGroup("/api");
+api.MapInfoAndStatsEndpoints();
+api.MapPlayerEndpoints();
+api.MapGameEndpoints();
+app.MapFallback("/api/{**path}", () => Results.NotFound());
+
+// --- SPA-Fallback (Client-Routing) ---
+app.MapFallback((HttpContext context, IWebHostEnvironment env) =>
+{
+    if (env.IsDevelopment())
+    {
+        // Debug: Anfragen an den Backend-Port auf den Vite-Dev-Server umleiten (gleicher Host).
+        var host = context.Request.Host.Host;
+        return Results.Redirect($"http://{host}:{network.DevServerPort}{context.Request.Path}{context.Request.QueryString}");
+    }
+
+    var index = env.WebRootFileProvider.GetFileInfo("index.html");
+    return index is { Exists: true, PhysicalPath: not null }
+        ? Results.File(index.PhysicalPath, "text/html; charset=utf-8")
+        : Results.Problem(
+            "Das Frontend wurde noch nicht gebaut. Bitte 'npm run build' in src/bowling.client ausführen oder 'dotnet publish -c Release' verwenden.",
+            statusCode: StatusCodes.Status503ServiceUnavailable);
+});
+
+app.Lifetime.ApplicationStarted.Register(() =>
+{
+    var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Bowling");
+    logger.LogInformation("Umgebung: {Environment}", app.Environment.EnvironmentName);
+    logger.LogInformation("Rechnername: {HostName}{Fqdn}", network.HostName,
+        network.FullyQualifiedHostName is { } fqdn ? $" ({fqdn})" : string.Empty);
+    logger.LogInformation("Im Netzwerk erreichbar (Backend/API): {Url}", network.Url);
+    if (app.Environment.IsDevelopment())
+    {
+        logger.LogInformation("Frontend (Vite-Dev-Server): {DevUrl}", network.DevServerUrl);
+    }
+    else
+    {
+        logger.LogInformation("Frontend: {Url}", network.Url);
+    }
+
+    if (network.IpAddresses.Count > 0)
+    {
+        logger.LogInformation("IP-Adressen: {Ips}", string.Join(", ", network.IpAddresses));
+    }
+});
+
+await app.RunAsync();
+
+public partial class Program;

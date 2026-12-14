@@ -1,0 +1,57 @@
+namespace Bowling.Server.Endpoints;
+
+public sealed record InfoDto(
+    string HostName,
+    string? FullyQualifiedHostName,
+    int Port,
+    string Url,
+    string? DevServerUrl,
+    IReadOnlyList<string> IpAddresses,
+    string Environment,
+    string Framework);
+
+public sealed record PlayerDto(int Id, string Name, DateTime CreatedAtUtc, int GamesPlayed);
+
+public sealed record SavePlayerRequest(string? Name);
+
+public sealed record GameEntryDto(
+    int PlayerId,
+    string PlayerName,
+    int Position,
+    IReadOnlyList<int> Rolls,
+    int Score,
+    bool IsComplete,
+    int Strikes,
+    int Spares);
+
+public sealed record GameDto(
+    int Id,
+    DateOnly PlayedOn,
+    string? Location,
+    string? Notes,
+    DateTime CreatedAtUtc,
+    DateTime UpdatedAtUtc,
+    IReadOnlyList<GameEntryDto> Entries);
+
+public sealed record SaveGameEntryRequest(int PlayerId, IReadOnlyList<int>? Rolls);
+
+public sealed record SaveGameRequest(
+    DateOnly? PlayedOn,
+    string? Location,
+    string? Notes,
+    IReadOnlyList<SaveGameEntryRequest>? Entries);
+
+public sealed record PlayerStatsDto(
+    int PlayerId,
+    string PlayerName,
+    int GamesCompleted,
+    double? Average,
+    int? Best,
+    int? Worst,
+    int Strikes,
+    int Spares,
+    double? StrikesPerGame,
+    double? SparesPerGame,
+    int Wins,
+    DateOnly? LastPlayedOn,
+    IReadOnlyList<int> RecentScores);

@@ -1,0 +1,69 @@
+import type { Game, Info, Player, PlayerStats, SaveGameRequest } from './types.ts'
+
+export class ApiError extends Error {
+  readonly status: number
+  readonly fieldErrors: Record<string, string[]>
+
+  constructor(status: number, message: string, fieldErrors: Record<string, string[]> = {}) {
+    super(message)
+    this.status = status
+    this.fieldErrors = fieldErrors
+  }
+}
+
+async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
+  let response: Response
+  try {
+    response = await fetch(url, {
+      method,
+      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      body: body === undefined ? undefined : JSON.stringify(body),
+    })
+  } catch {
+    throw new ApiError(0, 'Der Server ist nicht erreichbar. Läuft das Backend?')
+  }
+
+  if (response.status === 204) return undefined as T
+
+  const text = await response.text()
+  const data: unknown = text ? safeJson(text) : undefined
+
+  if (!response.ok) {
+    if (typeof data === 'string') throw new ApiError(response.status, data)
+    if (data && typeof data === 'object') {
+      const problem = data as { title?: string; detail?: string; errors?: Record<string, string[]> }
+      const errors = problem.errors ?? {}
+      const firstError = Object.values(errors).flat()[0]
+      throw new ApiError(response.status, firstError ?? problem.detail ?? problem.title ?? `Fehler ${response.status}`, errors)
+    }
+    throw new ApiError(response.status, `Fehler ${response.status}: ${response.statusText}`)
+  }
+
+  return data as T
+}
+
+function safeJson(text: string): unknown {
+  try {
+    return JSON.parse(text)
+  } catch {
+    return text
+  }
+}
+
+export const api = {
+  info: () => request<Info>('GET', '/api/info'),
+  stats: () => request<PlayerStats[]>('GET', '/api/stats'),
+  players: {
+    list: () => request<Player[]>('GET', '/api/players'),
+    create: (name: string) => request<Player>('POST', '/api/players', { name }),
+    update: (id: number, name: string) => request<Player>('PUT', `/api/players/${id}`, { name }),
+    remove: (id: number) => request<void>('DELETE', `/api/players/${id}`),
+  },
+  games: {
+    list: (playerId?: number) => request<Game[]>('GET', playerId ? `/api/games?playerId=${playerId}` : '/api/games'),
+    get: (id: number) => request<Game>('GET', `/api/games/${id}`),
+    create: (game: SaveGameRequest) => request<Game>('POST', '/api/games', game),
+    update: (id: number, game: SaveGameRequest) => request<Game>('PUT', `/api/games/${id}`, game),
+    remove: (id: number) => request<void>('DELETE', `/api/games/${id}`),
+  },
+}

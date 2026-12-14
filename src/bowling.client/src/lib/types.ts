@@ -1,0 +1,62 @@
+export interface Info {
+  hostName: string
+  fullyQualifiedHostName: string | null
+  port: number
+  url: string
+  devServerUrl: string | null
+  ipAddresses: string[]
+  environment: string
+  framework: string
+}
+
+export interface Player {
+  id: number
+  name: string
+  createdAtUtc: string
+  gamesPlayed: number
+}
+
+export interface GameEntry {
+  playerId: number
+  playerName: string
+  position: number
+  rolls: number[]
+  score: number
+  isComplete: boolean
+  strikes: number
+  spares: number
+}
+
+export interface Game {
+  id: number
+  /** ISO-Datum (YYYY-MM-DD) */
+  playedOn: string
+  location: string | null
+  notes: string | null
+  createdAtUtc: string
+  updatedAtUtc: string
+  entries: GameEntry[]
+}
+
+export interface SaveGameRequest {
+  playedOn: string
+  location: string | null
+  notes: string | null
+  entries: { playerId: number; rolls: number[] }[]
+}
+
+export interface PlayerStats {
+  playerId: number
+  playerName: string
+  gamesCompleted: number
+  average: number | null
+  best: number | null
+  worst: number | null
+  strikes: number
+  spares: number
+  strikesPerGame: number | null
+  sparesPerGame: number | null
+  wins: number
+  lastPlayedOn: string | null
+  recentScores: number[]
+}

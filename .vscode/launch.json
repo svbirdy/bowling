@@ -1,0 +1,71 @@
+{
+  // Bowling – Start über "Ausführen und Debuggen" (F5)
+  //
+  //   Bowling: Entwicklung (Backend + Frontend)
+  //       Backend:  dotnet watch (Development, Port 5080, Neustart bei Codeänderungen)
+  //       Frontend: Vite-Dev-Server (Port 5173, Hot Reload, /api → Backend)
+  //       Sobald Vite bereit ist, öffnet sich die App im Standardbrowser.
+  //
+  //   Bowling: Produktiv (Backend + Frontend)
+  //       React-Build → wwwroot, dotnet publish (Release) → artifacts/publish, Start mit Production.
+  //       ASP.NET Core liefert Frontend und API gemeinsam auf Port 5080 aus.
+  //
+  // Beide sind im Netzwerk unter http://<rechnername>:<port> erreichbar (Rechnername wird beim Start ermittelt).
+  // Stoppen (Umschalt+F5) beendet Backend und Frontend gemeinsam.
+  // Diese Konfigurationen brauchen keine zusätzliche Erweiterung (eingebauter JavaScript-Debugger).
+  "version": "0.2.0",
+  "configurations": [
+    {
+      "name": "Backend: Entwicklung (dotnet watch)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "dotnet watch run --project src/Bowling.Server/Bowling.Server.csproj --launch-profile Debug",
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "DOTNET_WATCH_RESTART_ON_RUDE_EDIT": "true",
+        "DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER": "1"
+      },
+      "presentation": { "group": "2-teile", "order": 1 }
+    },
+    {
+      "name": "Frontend: Entwicklung (Vite)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "npm run dev",
+      "cwd": "${workspaceFolder}/src/bowling.client",
+      "serverReadyAction": {
+        "action": "openExternally",
+        "pattern": "Hostname: (https?://\\S+)",
+        "uriFormat": "%s"
+      },
+      "presentation": { "group": "2-teile", "order": 2 }
+    },
+    {
+      "name": "Bowling: Produktiv (Backend + Frontend)",
+      "type": "node-terminal",
+      "request": "launch",
+      "preLaunchTask": "prod: publish (Release)",
+      "command": "dotnet Bowling.Server.dll",
+      "cwd": "${workspaceFolder}/artifacts/publish",
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Production",
+        "Database__Path": "${workspaceFolder}/data/bowling.db"
+      },
+      "serverReadyAction": {
+        "action": "openExternally",
+        "pattern": "Frontend: (https?://\\S+)",
+        "uriFormat": "%s"
+      },
+      "presentation": { "group": "1-bowling", "order": 2 }
+    }
+  ],
+  "compounds": [
+    {
+      "name": "Bowling: Entwicklung (Backend + Frontend)",
+      "configurations": ["Backend: Entwicklung (dotnet watch)", "Frontend: Entwicklung (Vite)"],
+      "stopAll": true,
+      "presentation": { "group": "1-bowling", "order": 1 }
+    }
+  ]
+}

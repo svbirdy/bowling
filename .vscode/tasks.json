@@ -1,0 +1,140 @@
+{
+  // Bowling – Entwicklungs-Tasks
+  //   Debug:     "Bowling: Debug starten"     → ASP.NET Core (dotnet watch, Development) + Vite-Dev-Server (Hot Reload)
+  //   Produktiv: "Bowling: Produktiv starten" → React-Build nach wwwroot + dotnet publish (Release) + Start (Production)
+  // Beide sind im Netzwerk unter http://<rechnername>:<port> erreichbar; der Rechnername wird beim Start ermittelt.
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Bowling: Debug starten",
+      "detail": "Backend (dotnet watch, Development, Port 5080) + Vite-Dev-Server (Port 5173) mit Hot Reload",
+      "dependsOn": ["backend: watch (Debug)", "frontend: dev (Vite)"],
+      "dependsOrder": "parallel",
+      "group": { "kind": "build", "isDefault": true },
+      // Läuft, sobald Backend und Vite bereit sind: öffnet die App im Standardbrowser.
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-Command",
+        "$port = if ($env:BOWLING_DEV_PORT) { $env:BOWLING_DEV_PORT } else { 5173 }; Start-Process \"http://$($env:COMPUTERNAME.ToLower()):$port/\""
+      ],
+      "presentation": { "reveal": "never" },
+      "problemMatcher": []
+    },
+    {
+      "label": "Bowling: Produktiv starten",
+      "detail": "Baut React nach wwwroot, veröffentlicht Release-Build nach artifacts/publish und startet ihn (Production, Port 5080)",
+      "dependsOn": ["prod: publish (Release)"],
+      "type": "process",
+      "command": "dotnet",
+      "args": ["Bowling.Server.dll"],
+      "options": {
+        "cwd": "${workspaceFolder}/artifacts/publish",
+        "env": {
+          "ASPNETCORE_ENVIRONMENT": "Production",
+          "Database__Path": "${workspaceFolder}/data/bowling.db"
+        }
+      },
+      "isBackground": true,
+      "presentation": { "panel": "dedicated", "reveal": "always", "clear": true },
+      "problemMatcher": {
+        "owner": "bowling-prod",
+        "pattern": { "regexp": "^__never_matches__$" },
+        "background": { "activeBegin": true, "beginsPattern": "^.*$", "endsPattern": "Im Netzwerk erreichbar" }
+      }
+    },
+
+    // ---------- Debug-Bausteine ----------
+    {
+      "label": "backend: watch (Debug)",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["watch", "run", "--project", "${workspaceFolder}/src/Bowling.Server/Bowling.Server.csproj", "--launch-profile", "Debug"],
+      "options": {
+        "env": { "DOTNET_WATCH_RESTART_ON_RUDE_EDIT": "true", "DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER": "1" }
+      },
+      "isBackground": true,
+      "presentation": { "group": "bowling-debug", "panel": "dedicated", "reveal": "always" },
+      "problemMatcher": {
+        "base": "$msCompile",
+        "background": { "activeBegin": true, "beginsPattern": "dotnet watch", "endsPattern": "Im Netzwerk erreichbar|Build failed|Fehler beim Buildvorgang" }
+      }
+    },
+    {
+      "label": "frontend: dev (Vite)",
+      "type": "shell",
+      "command": "npm run dev",
+      "options": { "cwd": "${workspaceFolder}/src/bowling.client" },
+      "dependsOn": ["frontend: npm install"],
+      "isBackground": true,
+      "presentation": { "group": "bowling-debug", "panel": "dedicated", "reveal": "always" },
+      "problemMatcher": {
+        "owner": "vite",
+        "pattern": { "regexp": "^__never_matches__$" },
+        "background": { "activeBegin": true, "beginsPattern": "VITE v|vite", "endsPattern": "Hostname:|ready in" }
+      }
+    },
+    {
+      "label": "backend: build (Debug)",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["build", "${workspaceFolder}/src/Bowling.Server/Bowling.Server.csproj", "-c", "Debug", "/property:GenerateFullPaths=true", "/consoleloggerparameters:NoSummary"],
+      "group": "build",
+      "presentation": { "reveal": "silent" },
+      "problemMatcher": "$msCompile"
+    },
+
+    // ---------- Produktiv-Bausteine ----------
+    {
+      "label": "frontend: build (wwwroot)",
+      "detail": "tsc + vite build → src/Bowling.Server/wwwroot",
+      "type": "shell",
+      "command": "npm run build",
+      "options": { "cwd": "${workspaceFolder}/src/bowling.client" },
+      "dependsOn": ["frontend: npm install"],
+      "group": "build",
+      "problemMatcher": "$tsc"
+    },
+    {
+      "label": "prod: publish (Release)",
+      "detail": "dotnet publish -c Release (baut dabei automatisch die React-App nach wwwroot)",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["publish", "${workspaceFolder}/src/Bowling.Server/Bowling.Server.csproj", "-c", "Release", "-o", "${workspaceFolder}/artifacts/publish", "/property:GenerateFullPaths=true"],
+      "group": "build",
+      "presentation": { "panel": "dedicated", "reveal": "always" },
+      "problemMatcher": ["$msCompile", "$tsc"]
+    },
+
+    // ---------- Sonstiges ----------
+    {
+      "label": "frontend: npm install",
+      "type": "shell",
+      "command": "if (-not (Test-Path node_modules)) { npm install } else { Write-Host 'node_modules vorhanden' }",
+      "options": { "cwd": "${workspaceFolder}/src/bowling.client", "shell": { "executable": "powershell.exe", "args": ["-NoProfile", "-Command"] } },
+      "presentation": { "reveal": "silent" },
+      "problemMatcher": []
+    },
+    {
+      "label": "test: Backend",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["test", "${workspaceFolder}/Bowling.slnx"],
+      "group": { "kind": "test", "isDefault": true },
+      "problemMatcher": "$msCompile"
+    },
+    {
+      "label": "netzwerk: Firewall freigeben (Admin)",
+      "detail": "Öffnet die Ports 5080 und 5173 eingehend für private Netzwerke/Domäne (fragt nach Administratorrechten)",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-Command",
+        "Start-Process powershell.exe -Verb RunAs -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','${workspaceFolder}\\scripts\\firewall-freigabe.ps1'"
+      ],
+      "problemMatcher": []
+    }
+  ]
+}
