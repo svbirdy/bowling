@@ -2,7 +2,7 @@ import { formatDate, formatNumber } from '../lib/format.ts'
 import { formatShortDate } from '../lib/charts.ts'
 import { MILESTONE_ICONS } from '../lib/milestones.ts'
 import { playerHref } from '../lib/router.ts'
-import type { MilestoneEvent, RecordBook } from '../lib/types.ts'
+import type { MilestoneDefinition, MilestoneEvent, RecordBook } from '../lib/types.ts'
 
 const FEED_LENGTH = 12
 
@@ -52,7 +52,7 @@ export function RecordsView({ records, isFiltered = false }: Props) {
           <h2>Neueste Meilensteine</h2>
           <span className="muted small">Die letzten {FEED_LENGTH} erreichten Meilensteine und persönlichen Bestleistungen{isFiltered && ' im gewählten Zeitraum'}</span>
         </div>
-        {feed.length === 0 ? <p className="muted small note">Noch keine Meilensteine erreicht.</p> : <MilestoneFeed events={feed} />}
+        {feed.length === 0 ? <p className="muted small note">Noch keine Meilensteine erreicht.</p> : <MilestoneFeed events={feed} definitions={records.definitions} />}
       </div>
 
       <div className="card table-wrap">
@@ -62,6 +62,7 @@ export function RecordsView({ records, isFiltered = false }: Props) {
             Datum des ersten Erreichens · ×n = wie oft insgesamt{isFiltered && ' · immer über alle Spiele, unabhängig vom Zeitraum'}
           </span>
         </div>
+        <MilestoneLegend definitions={records.definitions} />
         <table className="table milestone-table">
           <thead>
             <tr>
@@ -93,7 +94,10 @@ export function RecordsView({ records, isFiltered = false }: Props) {
                     return (
                       <td key={d.key} className="milestone-table__cell">
                         {m ? (
-                          <a href={`#/games/${m.firstGameId}`} title={`${d.title}: zuerst am ${formatDate(m.firstOn)}`}>
+                          <a
+                            href={`#/games/${m.firstGameId}`}
+                            title={`${d.title} – ${d.description}. Zuerst am ${formatDate(m.firstOn)}${m.count > 1 ? `, ${m.count}× insgesamt` : ''}`}
+                          >
                             {formatShortDate(m.firstOn)}
                             {m.count > 1 && <span className="muted small"> ×{m.count}</span>}
                           </a>
@@ -113,11 +117,34 @@ export function RecordsView({ records, isFiltered = false }: Props) {
   )
 }
 
-function MilestoneFeed({ events }: { events: MilestoneEvent[] }) {
+/** Aufklappbare Legende: Symbol, Name und Bedingung jedes Meilensteins – auch ohne Maus lesbar. */
+function MilestoneLegend({ definitions }: { definitions: MilestoneDefinition[] }) {
+  return (
+    <details className="milestone-legend">
+      <summary>Was bedeuten die Meilensteine?</summary>
+      <dl className="milestone-legend__list">
+        {definitions.map((d) => (
+          <div key={d.key} className="milestone-legend__item">
+            <dt>
+              <span className="badge" aria-hidden="true">
+                {MILESTONE_ICONS[d.key]}
+              </span>
+              <strong>{d.title}</strong>
+            </dt>
+            <dd className="muted small">{d.description}</dd>
+          </div>
+        ))}
+      </dl>
+    </details>
+  )
+}
+
+function MilestoneFeed({ events, definitions }: { events: MilestoneEvent[]; definitions: MilestoneDefinition[] }) {
+  const descriptions = new Map(definitions.map((d) => [d.key, d.description]))
   return (
     <ul className="milestone-feed">
       {events.map((e, i) => (
-        <li key={`${e.gameId}-${e.playerId}-${e.key}-${i}`}>
+        <li key={`${e.gameId}-${e.playerId}-${e.key}-${i}`} title={descriptions.get(e.key)}>
           <span className="badge" aria-hidden="true">
             {MILESTONE_ICONS[e.key]}
           </span>

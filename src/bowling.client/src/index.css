@@ -1045,6 +1045,37 @@ label > textarea {
   color: inherit;
 }
 
+/* Legende der Meilensteine */
+.milestone-legend {
+  margin: 0 1rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 0.5rem 0.75rem;
+}
+
+.milestone-legend summary {
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.milestone-legend__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 0.6rem 1.25rem;
+  margin: 0.75rem 0 0.25rem;
+}
+
+.milestone-legend__item dt {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.milestone-legend__item dd {
+  margin: 0.2rem 0 0 2.5rem;
+}
+
 /* Meilensteine auf dem Spielzettel */
 .sheet__highlights {
   list-style: none;
