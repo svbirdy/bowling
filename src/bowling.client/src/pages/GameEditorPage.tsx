@@ -48,6 +48,12 @@ export function GameEditorPage({ gameId }: Props) {
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
 
+  // Meilensteine und Bestleistungen dieses Spiels (nach jedem Speichern neu geladen).
+  const highlights = useAsync(
+    () => (gameId === undefined ? Promise.resolve([]) : api.records().then((r) => r.events.filter((e) => e.gameId === gameId))),
+    [gameId, savedJson],
+  )
+
   // Bestehendes Spiel laden (die Seite wird je Spiel-ID neu gemountet, siehe App.tsx)
   useEffect(() => {
     if (gameId === undefined) return
@@ -252,6 +258,7 @@ export function GameEditorPage({ gameId }: Props) {
                 active={p.playerId === activeId}
                 onSelect={() => setActiveId(p.playerId)}
                 onRemove={() => removePlayer(p.playerId)}
+                highlights={highlights.data?.filter((h) => h.playerId === p.playerId)}
               />
             ))}
           </div>

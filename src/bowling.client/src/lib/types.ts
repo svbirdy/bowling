@@ -129,3 +129,53 @@ export interface TeamStats {
   duelsWon: number
   history: TeamDay[]
 }
+
+export interface RecordEntry {
+  playerId: number
+  playerName: string
+  gameId: number
+  /** ISO-Datum (YYYY-MM-DD) */
+  playedOn: string
+  value: number
+}
+
+/** Bestenliste: je Spieler sein bester Wert, die besten zuerst. */
+export interface RecordCategory {
+  key: string
+  title: string
+  description: string
+  unit: string
+  top: RecordEntry[]
+}
+
+export interface MilestoneDefinition {
+  key: string
+  title: string
+  description: string
+}
+
+export interface MilestoneEvent {
+  key: string
+  title: string
+  playerId: number
+  playerName: string
+  gameId: number
+  playedOn: string
+  score: number
+  detail: string
+}
+
+export interface PlayerMilestones {
+  playerId: number
+  playerName: string
+  games: number
+  milestones: { key: string; firstOn: string; firstGameId: number; count: number }[]
+}
+
+export interface RecordBook {
+  categories: RecordCategory[]
+  definitions: MilestoneDefinition[]
+  players: PlayerMilestones[]
+  /** Alle Meilenstein-Ereignisse, chronologisch */
+  events: MilestoneEvent[]
+}

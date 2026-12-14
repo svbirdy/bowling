@@ -907,3 +907,168 @@ label > textarea {
     height: 340px;
   }
 }
+
+/* Rekorde und Meilensteine */
+.records-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 1rem;
+}
+
+.record-card {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.record-card h2,
+.table-caption h2 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.record-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+}
+
+.record-list li {
+  display: grid;
+  grid-template-columns: 1.4rem 1fr auto 3.9rem;
+  align-items: baseline;
+  gap: 0.5rem;
+  padding: 0.35rem 0.5rem;
+  border-radius: 6px;
+}
+
+.record-list__first {
+  background: var(--amber-soft);
+}
+
+.record-list__first .record-list__name,
+.record-list__first .record-list__value {
+  font-weight: 700;
+}
+
+.record-list__rank {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.record-list__value {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.record-list__date {
+  font-size: 0.8rem;
+  text-align: right;
+  color: var(--muted);
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2rem;
+  height: 1.5rem;
+  padding: 0 0.35rem;
+  border-radius: 999px;
+  background: var(--navy);
+  color: var(--amber);
+  font-size: 0.72rem;
+  font-weight: 800;
+  letter-spacing: 0.02em;
+  flex: none;
+}
+
+.milestone-feed {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.milestone-feed li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.5rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.milestone-feed li:last-child {
+  border-bottom: none;
+}
+
+.milestone-feed__text {
+  flex: 1;
+}
+
+.milestone-feed__date {
+  font-size: 0.85rem;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.table-caption {
+  padding: 1rem 1rem 0.5rem;
+}
+
+.milestone-table__col {
+  text-align: center;
+  white-space: nowrap;
+}
+
+.milestone-table__col > span {
+  display: block;
+  margin: 0 auto;
+}
+
+.milestone-table__col .badge {
+  margin-bottom: 0.25rem;
+  width: fit-content;
+}
+
+.milestone-table__cell {
+  text-align: center;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.milestone-table__cell a {
+  color: inherit;
+}
+
+/* Meilensteine auf dem Spielzettel */
+.sheet__highlights {
+  list-style: none;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.highlight {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.1rem 0.6rem 0.1rem 0.15rem;
+  border-radius: 999px;
+  background: var(--amber-soft);
+  color: #8a5300;
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.highlight .badge {
+  min-width: 1.6rem;
+  height: 1.25rem;
+  font-size: 0.65rem;
+}

@@ -107,6 +107,21 @@ public sealed class StatsApiTests : IAsyncLifetime
         Assert.Empty(e.Members);
     }
 
+    [Fact]
+    public async Task Records_endpoint_returns_top_lists_and_milestones()
+    {
+        var anna = await CreatePlayerAsync("Anna");
+        await CreateGameAsync(new DateOnly(2026, 7, 1), (anna.Id, [.. Enumerable.Repeat(10, 12)]));
+        await CreateGameAsync(new DateOnly(2026, 7, 2), (anna.Id, [10, 10])); // unvollständig → zählt nicht
+
+        var records = (await _client.GetFromJsonAsync<Bowling.Server.Domain.RecordBookResult>("/api/stats/records"))!;
+
+        Assert.Equal(["best-game", "most-strikes", "strike-streak", "most-spares", "best-evening"], records.Categories.Select(c => c.Key));
+        Assert.Equal(300, records.Categories[0].Top.Single().Value);
+        Assert.Contains(records.Events, e => e.Key == "score-250" && e.PlayerId == anna.Id);
+        Assert.Equal(1, records.Players.Single().Games);
+    }
+
     private async Task<TeamDto> CreateTeamAsync(string name)
     {
         var response = await _client.PostAsJsonAsync("/api/teams", new SaveTeamRequest(name));

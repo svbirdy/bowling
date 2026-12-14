@@ -3,6 +3,7 @@ import '../lib/charts.ts'
 import { FrameAnalysis } from '../components/FrameAnalysis.tsx'
 import { PlayerComparisonChart } from '../components/PlayerComparisonChart.tsx'
 import { PlayerRadar } from '../components/PlayerRadar.tsx'
+import { RecordsView } from '../components/RecordsView.tsx'
 import { ScoreDistributionChart } from '../components/ScoreDistributionChart.tsx'
 import { ScoreTrendChart } from '../components/ScoreTrendChart.tsx'
 import { TeamComparison } from '../components/TeamComparison.tsx'
@@ -17,6 +18,7 @@ const TABS: { tab: StatsTab; href: string; label: string }[] = [
   { tab: 'frames', href: '#/stats/frames', label: 'Frames' },
   { tab: 'teams', href: '#/stats/teams', label: 'Teams' },
   { tab: 'profile', href: '#/stats/profile', label: 'Profil' },
+  { tab: 'records', href: '#/stats/records', label: 'Rekorde' },
 ]
 
 export function StatsPage({ tab }: { tab: StatsTab }) {
@@ -36,8 +38,32 @@ export function StatsPage({ tab }: { tab: StatsTab }) {
         <span className="muted small">Berücksichtigt nur abgeschlossene Spiele</span>
       </div>
 
-      {tab === 'frames' ? <FramesTab /> : tab === 'teams' ? <TeamsTab /> : tab === 'profile' ? <ProfileTab /> : <OverviewTab />}
+      <TabContent tab={tab} />
     </section>
+  )
+}
+
+const TAB_CONTENT: Record<StatsTab, () => React.JSX.Element> = {
+  overview: OverviewTab,
+  frames: FramesTab,
+  teams: TeamsTab,
+  profile: ProfileTab,
+  records: RecordsTab,
+}
+
+function TabContent({ tab }: { tab: StatsTab }) {
+  const Content = TAB_CONTENT[tab]
+  return <Content />
+}
+
+function RecordsTab() {
+  const records = useAsync(() => api.records(), [])
+  return (
+    <>
+      {records.error && <div className="alert">{records.error.message}</div>}
+      {records.data && records.data.players.length === 0 && <div className="empty">Noch keine abgeschlossenen Spiele.</div>}
+      {records.data && records.data.players.length > 0 && <RecordsView records={records.data} />}
+    </>
   )
 }
 

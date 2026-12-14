@@ -1,4 +1,4 @@
-import type { Game, Info, Player, PlayerFrameStats, PlayerStats, SaveGameRequest, ScoreHistoryEntry, Team, TeamStats } from './types.ts'
+import type { Game, Info, Player, PlayerFrameStats, PlayerStats, RecordBook, SaveGameRequest, ScoreHistoryEntry, Team, TeamStats } from './types.ts'
 
 export class ApiError extends Error {
   readonly status: number
@@ -56,6 +56,7 @@ export const api = {
   scoreHistory: () => request<ScoreHistoryEntry[]>('GET', '/api/stats/history'),
   frameStats: () => request<PlayerFrameStats[]>('GET', '/api/stats/frames'),
   teamStats: () => request<TeamStats[]>('GET', '/api/stats/teams'),
+  records: () => request<RecordBook>('GET', '/api/stats/records'),
   players: {
     list: () => request<Player[]>('GET', '/api/players'),
     create: (name: string, teamId: number | null = null) => request<Player>('POST', '/api/players', { name, teamId }),

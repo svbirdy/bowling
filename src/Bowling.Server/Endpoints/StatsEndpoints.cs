@@ -80,6 +80,16 @@ public static class StatsEndpoints
                 .ToList();
         }).WithTags("Statistik");
 
+        // Rekorde (Bestenlisten) und Meilensteine über alle abgeschlossenen Spiele.
+        api.MapGet("/stats/records", async (BowlingDbContext db, CancellationToken ct) =>
+        {
+            var entries = await db.GameEntries.AsNoTracking()
+                .Where(e => e.IsComplete)
+                .Select(e => new RecordInput(e.GameId, e.Game.PlayedOn, e.PlayerId, e.Player.Name, e.Rolls, e.Score, e.Strikes, e.Spares))
+                .ToListAsync(ct);
+            return RecordBook.Build(entries);
+        }).WithTags("Statistik");
+
         // Teamvergleich nach aktueller Teamzugehörigkeit; Spieler ohne Team bleiben außen vor.
         api.MapGet("/stats/teams", async (BowlingDbContext db, CancellationToken ct) =>
         {

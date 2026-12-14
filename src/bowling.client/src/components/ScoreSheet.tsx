@@ -1,4 +1,6 @@
+import { MILESTONE_ICONS } from '../lib/milestones.ts'
 import type { ScoreState } from '../lib/scoring.ts'
+import type { MilestoneEvent } from '../lib/types.ts'
 
 interface Props {
   name: string
@@ -6,10 +8,12 @@ interface Props {
   active?: boolean
   onSelect?: () => void
   onRemove?: () => void
+  /** In diesem Spiel erreichte Meilensteine und Bestleistungen */
+  highlights?: MilestoneEvent[]
 }
 
 /** Klassischer Bowling-Spielzettel mit 10 Frames. */
-export function ScoreSheet({ name, state, active = false, onSelect, onRemove }: Props) {
+export function ScoreSheet({ name, state, active = false, onSelect, onRemove, highlights = [] }: Props) {
   const interactive = !!onSelect
   return (
     <div
@@ -37,6 +41,18 @@ export function ScoreSheet({ name, state, active = false, onSelect, onRemove }: 
           </button>
         )}
       </div>
+      {highlights.length > 0 && (
+        <ul className="sheet__highlights" aria-label={`Meilensteine von ${name} in diesem Spiel`}>
+          {highlights.map((h) => (
+            <li key={h.key} className="highlight" title={h.detail}>
+              <span className="badge" aria-hidden="true">
+                {MILESTONE_ICONS[h.key]}
+              </span>
+              {h.title}
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="sheet__frames">
         {state.frames.map((frame) => (
           <div
