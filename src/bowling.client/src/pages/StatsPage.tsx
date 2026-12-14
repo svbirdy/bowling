@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import '../lib/charts.ts'
 import { FrameAnalysis } from '../components/FrameAnalysis.tsx'
+import { HeadToHeadView } from '../components/HeadToHeadView.tsx'
 import { PlayerComparisonChart } from '../components/PlayerComparisonChart.tsx'
 import { PlayerRadar } from '../components/PlayerRadar.tsx'
 import { RecordsView } from '../components/RecordsView.tsx'
@@ -19,6 +20,7 @@ const TABS: { tab: StatsTab; href: string; label: string }[] = [
   { tab: 'teams', href: '#/stats/teams', label: 'Teams' },
   { tab: 'profile', href: '#/stats/profile', label: 'Profil' },
   { tab: 'records', href: '#/stats/records', label: 'Rekorde' },
+  { tab: 'duels', href: '#/stats/duels', label: 'Duelle' },
 ]
 
 export function StatsPage({ tab }: { tab: StatsTab }) {
@@ -49,11 +51,22 @@ const TAB_CONTENT: Record<StatsTab, () => React.JSX.Element> = {
   teams: TeamsTab,
   profile: ProfileTab,
   records: RecordsTab,
+  duels: DuelsTab,
 }
 
 function TabContent({ tab }: { tab: StatsTab }) {
   const Content = TAB_CONTENT[tab]
   return <Content />
+}
+
+function DuelsTab() {
+  const history = useAsync(() => api.scoreHistory(), [])
+  return (
+    <>
+      {history.error && <div className="alert">{history.error.message}</div>}
+      {history.data && <HeadToHeadView history={history.data} />}
+    </>
+  )
 }
 
 function RecordsTab() {

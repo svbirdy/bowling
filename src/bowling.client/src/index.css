@@ -1072,3 +1072,135 @@ label > textarea {
   height: 1.25rem;
   font-size: 0.65rem;
 }
+
+/* Direkter Vergleich */
+.duel-matrix {
+  border-collapse: separate;
+  border-spacing: 3px;
+  font-variant-numeric: tabular-nums;
+  margin: 0 auto;
+}
+
+.duel-matrix th {
+  font-size: 0.8rem;
+  font-weight: 600;
+}
+
+.duel-matrix__corner {
+  text-align: left;
+  vertical-align: bottom;
+  min-width: 7rem;
+}
+
+.duel-matrix__col {
+  vertical-align: bottom;
+  text-align: center;
+  min-width: 3.6rem;
+  max-width: 4.5rem;
+  padding-bottom: 0.25rem;
+  line-height: 1.15;
+}
+
+.duel-matrix__row {
+  text-align: right;
+  padding-right: 0.5rem;
+  white-space: nowrap;
+}
+
+.duel-matrix td {
+  height: 2.4rem;
+  text-align: center;
+}
+
+.duel-matrix__cell {
+  padding: 0;
+}
+
+.duel-matrix__cell button {
+  width: 100%;
+  height: 100%;
+  min-height: 2.4rem;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.duel-matrix__cell button:hover {
+  border-color: rgb(20 33 61 / 0.35);
+}
+
+.duel-matrix__cell button.is-selected {
+  border-color: var(--navy);
+  box-shadow: 0 0 0 2px var(--amber);
+}
+
+.duel-matrix__ties {
+  font-size: 0.7rem;
+  font-weight: 600;
+  margin-left: 0.15rem;
+  opacity: 0.8;
+}
+
+.duel-matrix__self {
+  background: repeating-linear-gradient(45deg, var(--bg), var(--bg) 4px, var(--border) 4px, var(--border) 5px);
+  border-radius: 6px;
+}
+
+.duel-matrix__empty {
+  color: var(--muted);
+  background: var(--bg);
+  border-radius: 6px;
+}
+
+.duel-matrix__total {
+  padding-left: 0.75rem;
+  text-align: left !important;
+  white-space: nowrap;
+}
+
+.duel-legend {
+  display: grid;
+  grid-template-columns: repeat(9, 1fr);
+  gap: 2px;
+  width: 100%;
+  max-width: 420px;
+  align-self: center;
+}
+
+.duel-legend__step {
+  height: 10px;
+  border-radius: 2px;
+}
+
+.duel-legend__labels {
+  grid-column: 1 / -1;
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.duel-detail {
+  display: grid;
+  grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: start;
+}
+
+.chart-box--duel {
+  height: 300px;
+  margin-top: 0.5rem;
+}
+
+.duel-detail__note {
+  margin-top: 0.5rem;
+}
+
+@media (max-width: 860px) {
+  .duel-detail {
+    grid-template-columns: 1fr;
+  }
+}
