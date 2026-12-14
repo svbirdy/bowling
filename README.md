@@ -7,7 +7,7 @@ erfassen (mit Live-Wertung inkl. Strike/Spare-Bonus und 10. Frame) und Statistik
 |-----------|-----------------------------------------------------------------|
 | Frontend  | React 19.3, TypeScript 7.0, Vite 8.4 (`src/bowling.client`)     |
 | Backend   | ASP.NET Core / .NET 11, EF Core 11 + SQLite (`src/Bowling.Server`) |
-| Tests     | xUnit (`tests/Bowling.Server.Tests`) – Wertungslogik; Vitest (`npm test` in `src/bowling.client`) – Handicap, Quoten; Playwright + axe (`npm run test:a11y`) – WCAG 2.2 AA auf allen Seiten, läuft samt Kontrasttest bei jedem Push in GitHub Actions |
+| Tests     | xUnit (`tests/Bowling.Server.Tests`) – Wertungslogik; Vitest (`npm test` in `src/bowling.client`) – Handicap, Quoten, Farbkontraste (beide in GitHub Actions, Workflow „Tests“); Playwright + axe (`npm run test:a11y`) – WCAG 2.2 AA auf allen Seiten, läuft samt Kontrasttest bei jedem Push in GitHub Actions |
 
 ## Entwickeln in VS Code
 
