@@ -63,6 +63,31 @@ public sealed class DemoDataSeederTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Consistent_players_vary_clearly_less_than_erratic_ones()
+    {
+        await using var db = await CreateDatabaseAsync();
+        await DemoDataSeeder.SeedAsync(db, Options);
+
+        var scores = (await db.GameEntries.AsNoTracking()
+                .Where(e => e.IsComplete)
+                .Select(e => new { e.Player.Name, e.Score })
+                .ToListAsync())
+            .GroupBy(e => e.Name)
+            .ToDictionary(g => g.Key, g => StandardDeviation(g.Select(e => (double)e.Score).ToList()));
+
+        // Dieter ist sehr konstant, Carla und Emil sehr wechselhaft.
+        Assert.True(scores["Dieter"] < 20, $"Dieter: ±{scores["Dieter"]:0.0}");
+        Assert.True(scores["Carla"] > 1.6 * scores["Dieter"], $"Carla ±{scores["Carla"]:0.0} vs. Dieter ±{scores["Dieter"]:0.0}");
+        Assert.True(scores["Emil"] > 1.6 * scores["Dieter"], $"Emil ±{scores["Emil"]:0.0} vs. Dieter ±{scores["Dieter"]:0.0}");
+    }
+
+    private static double StandardDeviation(IReadOnlyList<double> values)
+    {
+        var mean = values.Average();
+        return Math.Sqrt(values.Sum(v => (v - mean) * (v - mean)) / (values.Count - 1));
+    }
+
+    [Fact]
     public async Task Same_options_produce_same_data()
     {
         await using var first = await CreateDatabaseAsync();

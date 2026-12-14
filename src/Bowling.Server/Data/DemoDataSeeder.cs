@@ -32,16 +32,16 @@ public static class DemoDataSeeder
 
     private static readonly Profile[] Profiles =
     [
-        new("Anna", "Strike Force", 0.80, 0.05, 0.80, 0.90),
+        new("Anna", "Strike Force", 0.80, 0.05, 0.85, 0.90),
         new("Jonas", "Strike Force", 0.55, 0.15, 0.50, 0.75),
         new("Mia", "Strike Force", 0.40, 0.25, 0.60, 0.70),
-        new("Bernd", "Pin Pirates", 0.65, -0.05, 0.70, 0.85),
-        new("Carla", "Pin Pirates", 0.70, 0.00, 0.40, 0.80),
+        new("Bernd", "Pin Pirates", 0.65, -0.05, 0.80, 0.85),
+        new("Carla", "Pin Pirates", 0.70, 0.00, 0.15, 0.80),
         new("Tim", "Pin Pirates", 0.30, 0.20, 0.50, 0.65),
-        new("Dieter", "Die Kegelrobben", 0.50, 0.00, 0.90, 0.95),
-        new("Emil", "Die Kegelrobben", 0.35, 0.10, 0.30, 0.70),
+        new("Dieter", "Die Kegelrobben", 0.50, 0.00, 0.95, 0.95),
+        new("Emil", "Die Kegelrobben", 0.35, 0.10, 0.20, 0.70),
         new("Frieda", "Die Kegelrobben", 0.60, 0.10, 0.60, 0.60),
-        new("Gast Paul", null, 0.25, 0.00, 0.40, 0.25),
+        new("Gast Paul", null, 0.25, 0.00, 0.30, 0.25),
         new("Lena", null, 0.45, 0.30, 0.50, 0.40),
     ];
 
@@ -149,13 +149,14 @@ public static class DemoDataSeeder
     private static List<int> GenerateRolls(Random random, Profile profile, double progress)
     {
         // Tagesform: Grundstärke + Trend über die Zeit + Schwankung je nach Konstanz.
-        var spread = 0.04 + (1 - profile.Consistency) * 0.16;
+        // Unkonstante Spieler haben gute und schlechte Tage: die Tagesform streut mit fallender Konstanz stark zu.
+        var spread = 0.01 + Math.Pow(1 - profile.Consistency, 1.3) * 0.6;
         var skill = Math.Clamp(profile.Skill + profile.Trend * progress + NextGaussian(random) * spread, 0, 1);
 
         var rolls = new List<int>(21);
         for (var frame = 1; frame <= BowlingScorer.FrameCount; frame++)
         {
-            var first = FirstBall(random, skill);
+            var first = FirstBall(random, skill, profile.Consistency);
             rolls.Add(first);
 
             if (frame < BowlingScorer.FrameCount)
@@ -167,28 +168,30 @@ public static class DemoDataSeeder
             // 10. Frame: nach Strike oder Spare gibt es einen dritten Wurf.
             if (first == BowlingScorer.Pins)
             {
-                var second = FirstBall(random, skill);
+                var second = FirstBall(random, skill, profile.Consistency);
                 rolls.Add(second);
-                rolls.Add(second == BowlingScorer.Pins ? FirstBall(random, skill) : SecondBall(random, skill, BowlingScorer.Pins - second));
+                rolls.Add(second == BowlingScorer.Pins ? FirstBall(random, skill, profile.Consistency) : SecondBall(random, skill, BowlingScorer.Pins - second));
             }
             else
             {
                 var second = SecondBall(random, skill, BowlingScorer.Pins - first);
                 rolls.Add(second);
-                if (first + second == BowlingScorer.Pins) rolls.Add(FirstBall(random, skill));
+                if (first + second == BowlingScorer.Pins) rolls.Add(FirstBall(random, skill, profile.Consistency));
             }
         }
 
         return rolls;
     }
 
-    private static int FirstBall(Random random, double skill)
+    private static int FirstBall(Random random, double skill, double consistency)
     {
         var strikeChance = 0.02 + 0.30 * skill;
         if (random.NextDouble() < strikeChance) return BowlingScorer.Pins;
 
         var mean = 4.8 + 3.0 * skill;
-        return (int)Math.Clamp(Math.Round(mean + NextGaussian(random) * 1.6), 0, BowlingScorer.Pins - 1);
+        // Konstante Spieler treffen ihre Linie zuverlässiger: weniger Streuung im ersten Wurf.
+        var deviation = 0.6 + (1 - consistency) * 2.2;
+        return (int)Math.Clamp(Math.Round(mean + NextGaussian(random) * deviation), 0, BowlingScorer.Pins - 1);
     }
 
     private static int SecondBall(Random random, double skill, int standing)
