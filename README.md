@@ -27,7 +27,18 @@ Alternativ über **Ausführen und Debuggen (F5)**, ohne zusätzliche Erweiterung
 - *Bowling: Produktiv (Backend + Frontend)* – Release-Build inkl. React → wwwroot, Start mit Production,
   Browser öffnet sich.
 
-Stoppen (Umschalt+F5) beendet jeweils alles gemeinsam. Für Breakpoints im C#-Code wird die
+Stoppen (Umschalt+F5) beendet jeweils alles gemeinsam.
+
+### Hot Reload im Debug-Modus
+
+- **Frontend**: Vite tauscht geänderte Komponenten per Fast Refresh aus, der Zustand (z. B. ein offener Spielzettel) bleibt erhalten.
+- **Typfehler**: Die Debug-Tasks starten zusätzlich `npm run typecheck:watch` (`tsc -b --watch`). Typfehler erscheinen
+  laufend unter *Probleme*, nicht erst beim Produktiv-Build. Vite selbst prüft keine Typen.
+- **Backend**: `dotnet watch` spielt Änderungen per Hot Reload ein oder startet neu. In beiden Fällen bekommen die Browser das
+  über `/api/events` mit (Hot Reload: der Server trennt die Live-Verbindungen; Neustart: die Verbindung bricht ab) und
+  laden ihre Daten nach etwa 1 s mit dem neuen Code. Statistikseiten laden dabei ohne den Hinweis „anderes Gerät“ neu.
+- Solange das Backend nicht läuft, antwortet `/api` über Vite mit einer 503 und einer lesbaren Meldung. Das Vite-Terminal
+  zeigt dann einen kurzen Hinweis statt eines Stacktraces pro Anfrage. Für Breakpoints im C#-Code wird die
 C#-Erweiterung (`ms-dotnettools.csharp`) benötigt; sie ist nicht Voraussetzung.
 
 Weitere Tasks: `frontend: build (wwwroot)`, `prod: publish (Release)`, `test: Backend`, `netzwerk: Firewall freigeben (Admin)`.

@@ -8,8 +8,8 @@
   "tasks": [
     {
       "label": "Bowling: Debug starten",
-      "detail": "Backend (dotnet watch, Development, Port 5081) + Vite-Dev-Server (Port 5173) mit Hot Reload",
-      "dependsOn": ["backend: watch (Debug)", "frontend: dev (Vite)"],
+      "detail": "Backend (dotnet watch, Development, Port 5081) + Vite-Dev-Server (Port 5173) mit Hot Reload + laufende Typprüfung",
+      "dependsOn": ["backend: watch (Debug)", "frontend: dev (Vite)", "frontend: typecheck (watch)"],
       "dependsOrder": "parallel",
       "group": { "kind": "build", "isDefault": true },
       // Läuft, sobald Backend und Vite bereit sind: öffnet die App im Standardbrowser.
@@ -63,7 +63,7 @@
     {
       "label": "Bowling: Demodaten starten",
       "detail": "Wie \"Debug starten\" (Port 5081), aber mit eigener Datenbank App_Data/bowling.demo.db, die beim ersten Start mit Testdaten gefüllt wird",
-      "dependsOn": ["backend: watch (Demodaten)", "frontend: dev (Vite)"],
+      "dependsOn": ["backend: watch (Demodaten)", "frontend: dev (Vite)", "frontend: typecheck (watch)"],
       "dependsOrder": "parallel",
       // Läuft, sobald Backend und Vite bereit sind: öffnet die App im Standardbrowser.
       "type": "process",
@@ -142,6 +142,17 @@
         "pattern": { "regexp": "^__never_matches__$" },
         "background": { "activeBegin": true, "beginsPattern": "VITE v|vite", "endsPattern": "Hostname:|ready in" }
       }
+    },
+    {
+      // Vite übersetzt TypeScript nur und prüft keine Typen. Diese Aufgabe meldet Typfehler laufend unter „Probleme“.
+      "label": "frontend: typecheck (watch)",
+      "type": "shell",
+      "command": "npm run typecheck:watch",
+      "options": { "cwd": "${workspaceFolder}/src/bowling.client" },
+      "dependsOn": ["frontend: npm install"],
+      "isBackground": true,
+      "presentation": { "group": "bowling-debug", "panel": "dedicated", "reveal": "silent" },
+      "problemMatcher": "$tsc-watch"
     },
     {
       "label": "backend: build (Debug)",

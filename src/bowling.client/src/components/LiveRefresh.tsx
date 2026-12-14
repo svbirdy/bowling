@@ -22,12 +22,17 @@ export function LiveRefresh({ auto = false, children }: Props) {
   const [epoch, setEpoch] = useState(0)
   const [stale, setStale] = useState(false)
 
-  useDataChanges((change) => changesResults(change) && setStale(true))
-
   const refresh = () => {
     setStale(false)
     setEpoch((e) => e + 1)
   }
+
+  useDataChanges((change) => {
+    // Entwicklung: Ein `resync` heißt hier fast immer, dass dotnet watch das Backend neu gestartet oder per Hot Reload
+    // geändert hat. Dann gleich mit dem neuen Backend-Code laden, ohne Hinweis auf „ein anderes Gerät“.
+    if (import.meta.env.DEV && change.source === 'resync') refresh()
+    else if (changesResults(change)) setStale(true)
+  })
 
   useEffect(() => {
     if (!auto || !stale) return

@@ -17,17 +17,19 @@ public static class EventEndpoints
     /// </summary>
     public static RouteGroupBuilder MapEventEndpoints(this RouteGroupBuilder api)
     {
-        api.MapGet("/events", (ChangeFeed feed, IHostApplicationLifetime lifetime, HttpContext http) =>
+        api.MapGet("/events", (ChangeFeed feed, IHostApplicationLifetime lifetime, IWebHostEnvironment env, HttpContext http) =>
         {
             http.Response.Headers["X-Accel-Buffering"] = "no";
-            return TypedResults.ServerSentEvents(Stream(feed, http.RequestAborted, lifetime.ApplicationStopping));
+            // Entwicklung: Nach einem Neustart von dotnet watch schnell wieder verbinden.
+            var retry = env.IsDevelopment() ? TimeSpan.FromSeconds(1) : TimeSpan.FromSeconds(3);
+            return TypedResults.ServerSentEvents(Stream(feed, retry, http.RequestAborted, lifetime.ApplicationStopping));
         }).WithTags("Live");
 
         return api;
     }
 
     private static async IAsyncEnumerable<SseItem<DataChangeDto?>> Stream(
-        ChangeFeed feed, CancellationToken requestAborted, CancellationToken stopping,
+        ChangeFeed feed, TimeSpan retry, CancellationToken requestAborted, CancellationToken stopping,
         [EnumeratorCancellation] CancellationToken enumeration = default)
     {
         // Beim Herunterfahren nicht auf offene Verbindungen warten.
@@ -36,7 +38,7 @@ public static class EventEndpoints
         using var subscription = feed.Subscribe();
         var reader = subscription.Reader;
 
-        yield return new SseItem<DataChangeDto?>(null, "ready") { ReconnectionInterval = TimeSpan.FromSeconds(3) };
+        yield return new SseItem<DataChangeDto?>(null, "ready") { ReconnectionInterval = retry };
 
         Task<bool>? waiting = null;
         while (!ct.IsCancellationRequested)

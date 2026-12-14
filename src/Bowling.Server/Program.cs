@@ -43,6 +43,16 @@ using (var scope = app.Services.CreateScope())
     }
 }
 
+// Entwicklung: Nach einem Hot Reload (dotnet watch, ohne Neustart) die Live-Verbindungen trennen. Die Browser
+// verbinden sich neu und laden ihre Daten mit dem geänderten Backend-Code.
+if (app.Environment.IsDevelopment())
+{
+    var feed = app.Services.GetRequiredService<ChangeFeed>();
+    Action disconnect = feed.DisconnectAll;
+    HotReloadNotifier.Updated += disconnect;
+    app.Lifetime.ApplicationStopping.Register(() => HotReloadNotifier.Updated -= disconnect);
+}
+
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 

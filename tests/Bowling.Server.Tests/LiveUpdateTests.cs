@@ -253,4 +253,22 @@ public sealed class ChangeFeedTests
         Assert.Equal(0, feed.SubscriberCount);
         Assert.False(subscription.Reader.TryRead(out _));
     }
+
+    [Fact]
+    public async Task DisconnectAll_ends_every_stream_after_pending_changes()
+    {
+        var feed = new ChangeFeed();
+        using var first = feed.Subscribe();
+        using var second = feed.Subscribe();
+        feed.Publish(new DataChangeDto("game", "updated", 1, null, null));
+
+        feed.DisconnectAll();
+
+        foreach (var subscription in new[] { first, second })
+        {
+            var received = 0;
+            await foreach (var _ in subscription.Reader.ReadAllAsync()) received++;
+            Assert.Equal(1, received);
+        }
+    }
 }

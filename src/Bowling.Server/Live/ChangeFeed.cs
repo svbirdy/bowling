@@ -65,6 +65,18 @@ public sealed class ChangeFeed
             origin.Length is > 0 and <= MaxClientIdLength ? origin : null, affectsResults));
     }
 
+    /// <summary>
+    /// Beendet alle Ströme. Die Browser verbinden sich neu und laden alles frisch (in der Entwicklung nach einem Hot
+    /// Reload des Backends).
+    /// </summary>
+    public void DisconnectAll()
+    {
+        Channel<DataChangeDto>[] subscribers;
+        lock (_gate) subscribers = [.. _subscribers];
+
+        foreach (var channel in subscribers) channel.Writer.TryComplete();
+    }
+
     private void Remove(Channel<DataChangeDto> channel)
     {
         lock (_gate) _subscribers.Remove(channel);

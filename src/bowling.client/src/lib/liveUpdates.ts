@@ -5,8 +5,11 @@ import type { ServerChange } from './types.ts'
 /** Der Server schickt alle 20 s ein `ping`. Bleibt so lange alles still, gilt die Verbindung als tot. */
 export const LIVE_STALE_AFTER_MS = 50_000
 const WATCHDOG_INTERVAL_MS = 10_000
-/** Hat der Browser aufgegeben (z. B. Server gestoppt), wird nach dieser Pause selbst neu verbunden. */
-const RECONNECT_DELAY_MS = 5_000
+/**
+ * Hat der Browser aufgegeben (z. B. Server gestoppt), wird nach dieser Pause selbst neu verbunden. In der Entwicklung
+ * kürzer, damit die Seite nach einem Neustart von dotnet watch gleich wieder aktuell ist.
+ */
+const RECONNECT_DELAY_MS = import.meta.env.DEV ? 1_000 : 5_000
 
 export type LiveStatus = 'connecting' | 'live' | 'offline'
 
