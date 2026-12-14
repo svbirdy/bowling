@@ -17,3 +17,10 @@ export function today(): string {
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`
 }
+
+const percentFormat = new Intl.NumberFormat('de-DE', { style: 'percent', maximumFractionDigits: 0 })
+
+/** Anteil 0–1 → „42 %" */
+export function formatPercent(value: number): string {
+  return percentFormat.format(value)
+}

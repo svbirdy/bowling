@@ -43,6 +43,31 @@ public sealed class StatsApiTests : IAsyncLifetime
         Assert.Equal("Bernd", history[1].PlayerName);
     }
 
+    [Fact]
+    public async Task Frame_stats_are_grouped_per_player_and_skip_unfinished_games()
+    {
+        var anna = await CreatePlayerAsync("Anna");
+        var bernd = await CreatePlayerAsync("Bernd");
+        await CreatePlayerAsync("Carla"); // ohne Spiele → nicht in der Auswertung
+
+        int[] perfect = [.. Enumerable.Repeat(10, 12)];
+        int[] allSpares = [.. Enumerable.Repeat(5, 21)];
+
+        await CreateGameAsync(new DateOnly(2026, 4, 1), (anna.Id, perfect), (bernd.Id, [10, 10]));
+        await CreateGameAsync(new DateOnly(2026, 4, 2), (anna.Id, allSpares));
+
+        var stats = (await _client.GetFromJsonAsync<List<PlayerFrameStatsDto>>("/api/stats/frames"))!;
+
+        var a = Assert.Single(stats);
+        Assert.Equal(anna.Id, a.PlayerId);
+        Assert.Equal(2, a.Games);
+        Assert.Equal(10, a.Frames.Count);
+        Assert.All(a.Frames, f => Assert.Equal((1, 1, 0), (f.Strikes, f.Spares, f.Open)));
+        Assert.Equal(30 + 15, a.Frames[0].ScoreSum);
+        Assert.Equal(10, a.FirstBallCounts[10]);
+        Assert.Equal(10, a.FirstBallCounts[5]);
+    }
+
     private async Task<PlayerDto> CreatePlayerAsync(string name)
     {
         var response = await _client.PostAsJsonAsync("/api/players", new SavePlayerRequest(name, null));

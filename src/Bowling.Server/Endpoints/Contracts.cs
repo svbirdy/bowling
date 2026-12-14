@@ -1,3 +1,5 @@
+using Bowling.Server.Domain;
+
 namespace Bowling.Server.Endpoints;
 
 public sealed record InfoDto(
@@ -50,6 +52,14 @@ public sealed record SaveGameRequest(
 
 /// <summary>Ein abgeschlossenes Ergebnis eines Spielers in einem Spiel (für Verlaufsdiagramme).</summary>
 public sealed record ScoreHistoryEntryDto(int GameId, DateOnly PlayedOn, int PlayerId, string PlayerName, int Score);
+
+/// <summary>Auswertung auf Frame-Ebene für einen Spieler (Rohsummen; Quoten berechnet der Client).</summary>
+public sealed record PlayerFrameStatsDto(
+    int PlayerId,
+    string PlayerName,
+    int Games,
+    IReadOnlyList<FrameTotals> Frames,
+    IReadOnlyList<int> FirstBallCounts);
 
 public sealed record PlayerStatsDto(
     int PlayerId,

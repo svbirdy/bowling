@@ -1,22 +1,57 @@
 import '../lib/charts.ts'
+import { FrameAnalysis } from '../components/FrameAnalysis.tsx'
 import { PlayerComparisonChart } from '../components/PlayerComparisonChart.tsx'
 import { ScoreTrendChart } from '../components/ScoreTrendChart.tsx'
 import { api } from '../lib/api.ts'
 import { formatDate, formatNumber } from '../lib/format.ts'
+import type { StatsTab } from '../lib/router.ts'
 import { useAsync } from '../lib/useAsync.ts'
 
-export function StatsPage() {
+const TABS: { tab: StatsTab; href: string; label: string }[] = [
+  { tab: 'overview', href: '#/stats', label: 'Übersicht' },
+  { tab: 'frames', href: '#/stats/frames', label: 'Frames' },
+]
+
+export function StatsPage({ tab }: { tab: StatsTab }) {
+  return (
+    <section className="stack">
+      <div className="page-header">
+        <div className="row row--wrap">
+          <h1>Statistik</h1>
+          <nav className="segmented" aria-label="Statistik-Bereiche">
+            {TABS.map((t) => (
+              <a key={t.tab} href={t.href} aria-current={t.tab === tab ? 'page' : undefined}>
+                {t.label}
+              </a>
+            ))}
+          </nav>
+        </div>
+        <span className="muted small">Berücksichtigt nur abgeschlossene Spiele</span>
+      </div>
+
+      {tab === 'frames' ? <FramesTab /> : <OverviewTab />}
+    </section>
+  )
+}
+
+function FramesTab() {
+  const frames = useAsync(() => api.frameStats(), [])
+  return (
+    <>
+      {frames.error && <div className="alert">{frames.error.message}</div>}
+      {frames.data?.length === 0 && <div className="empty">Noch keine abgeschlossenen Spiele.</div>}
+      {!!frames.data?.length && <FrameAnalysis stats={frames.data} />}
+    </>
+  )
+}
+
+function OverviewTab() {
   const stats = useAsync(() => api.stats(), [])
   const history = useAsync(() => api.scoreHistory(), [])
   const error = stats.error ?? history.error
 
   return (
-    <section className="stack">
-      <div className="page-header">
-        <h1>Statistik</h1>
-        <span className="muted small">Berücksichtigt nur abgeschlossene Spiele</span>
-      </div>
-
+    <>
       {error && <div className="alert">{error.message}</div>}
       {stats.data?.length === 0 && <div className="empty">Noch keine Spieler vorhanden.</div>}
 
@@ -73,6 +108,6 @@ export function StatsPage() {
           </table>
         </div>
       )}
-    </section>
+    </>
   )
 }

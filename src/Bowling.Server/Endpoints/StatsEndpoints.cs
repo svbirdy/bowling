@@ -1,4 +1,5 @@
 using Bowling.Server.Data;
+using Bowling.Server.Domain;
 using Bowling.Server.Hosting;
 using Microsoft.EntityFrameworkCore;
 
@@ -76,6 +77,27 @@ public static class StatsEndpoints
                 .OrderBy(e => e.PlayedOn)
                 .ThenBy(e => e.GameId)
                 .ThenBy(e => e.PlayerName)
+                .ToList();
+        }).WithTags("Statistik");
+
+        // Auswertung je Frame (Punkte, Strike/Spare/offen, erster Wurf) pro Spieler mit abgeschlossenen Spielen.
+        api.MapGet("/stats/frames", async (BowlingDbContext db, CancellationToken ct) =>
+        {
+            var entries = await db.GameEntries.AsNoTracking()
+                .Where(e => e.IsComplete)
+                .Select(e => new { e.PlayerId, PlayerName = e.Player.Name, e.Rolls })
+                .ToListAsync(ct);
+
+            return entries
+                .GroupBy(e => (e.PlayerId, e.PlayerName))
+                .Select(g =>
+                {
+                    var stats = new FrameStatistics();
+                    foreach (var e in g) stats.Add(e.Rolls);
+                    return new PlayerFrameStatsDto(g.Key.PlayerId, g.Key.PlayerName, stats.Games, stats.Frames, stats.FirstBallCounts);
+                })
+                .Where(s => s.Games > 0)
+                .OrderBy(s => s.PlayerName)
                 .ToList();
         }).WithTags("Statistik");
 

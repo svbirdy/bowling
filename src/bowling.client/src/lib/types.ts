@@ -78,3 +78,22 @@ export interface ScoreHistoryEntry {
   playerName: string
   score: number
 }
+
+export interface FrameTotals {
+  /** Frame-Nummer 1–10 */
+  number: number
+  /** Summe der Frame-Punkte inkl. Bonus */
+  scoreSum: number
+  strikes: number
+  spares: number
+  open: number
+}
+
+export interface PlayerFrameStats {
+  playerId: number
+  playerName: string
+  games: number
+  frames: FrameTotals[]
+  /** Häufigkeit des ersten Wurfs je Frame, Index = umgeworfene Pins (0–10) */
+  firstBallCounts: number[]
+}
