@@ -1,10 +1,11 @@
 /**
- * Alle Farben der App an einer Stelle. Nirgends sonst stehen Farbwerte.
+ * Alle Farben der App an einer Stelle. Nirgends sonst stehen Farbwerte: colors.test.ts prüft das, prüft die
+ * Kontraste nach WCAG 2.2 AA und vergleicht die Oberflächenfarben mit den CSS-Variablen in index.css.
  */
 
 /**
  * Farben der Oberfläche. index.css führt sie als CSS-Variablen im :root-Block (aus `navy2` wird `--navy-2`); dort
- * stehen sie doppelt, damit die Seite schon vor dem ersten Skript richtig gefärbt ist.
+ * stehen sie doppelt, damit die Seite schon vor dem ersten Skript richtig gefärbt ist. Der Test hält beide gleich.
  */
 export const UI = {
   navy: '#14213d',
@@ -34,10 +35,11 @@ export type UiToken = keyof typeof UI
 export const cssVar = (token: UiToken) => `--${token.replace(/([A-Z]|\d+)/g, '-$1').toLowerCase()}`
 
 /**
- * Kategorische Farben für Spieler in Diagrammen, in fester Reihenfolge (auf Farbenblindheit geprüft).
+ * Kategorische Farben für Spieler in Diagrammen, in fester Reihenfolge (auf Farbenblindheit geprüft). Jede
+ * erreicht auf Karten (Weiß) mindestens 3:1, wie WCAG 1.4.11 es für Grafiken verlangt.
  * Ein Spieler bekommt einen Platz und behält ihn – Farben werden nie neu verteilt.
  */
-export const SERIES_COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'] as const
+export const SERIES_COLORS = ['#257de0', '#eb6a26', '#00a582', '#cb8200', '#db6e9b', '#008a17', '#6a4ce2', '#ec4647'] as const
 
 /** Weitere Farben in Diagrammen */
 export const CHART = {
@@ -55,15 +57,15 @@ export const CHART = {
   /** Rand um Punkte und Balkensegmente, trennt sie vom Nachbarn */
   separator: UI.surface,
   /** Vergleichswert der ganzen Gruppe (gestrichelt) */
-  group: '#98a2b3',
+  group: '#8993a3',
   /** Offene Frames in der Frame-Analyse */
-  open: '#d0d5dd',
+  open: '#8d9199',
   /** Über bzw. unter dem Vergleichswert, vorne bzw. hinten im Duell */
   ahead: '#338ced',
   behind: '#ec6061',
   /** Spannweite (schlechtestes bis bestes Spiel) im Spielervergleich */
-  range: '#84b9f3',
-  rangeHover: '#519ced',
+  range: '#6195cd',
+  rangeHover: '#4f86c6',
   /** Schnitt-Markierung im Spieler- und Teamvergleich */
   average: UI.navy,
 } as const
@@ -79,7 +81,7 @@ export const DUEL = {
 } as const
 
 /** Anwesenheit: 1, 2 und 3+ Spiele an einem Abend */
-export const ATTENDANCE_SHADES = ['#84b9f3', '#338ced', '#1b64be'] as const
+export const ATTENDANCE_SHADES = ['#338ced', '#1b64be', '#143f7a'] as const
 
 /** Relative Leuchtdichte einer Farbe #rrggbb nach WCAG 2.2. */
 export function relativeLuminance(hex: string): number {

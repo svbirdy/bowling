@@ -10,3 +10,11 @@
   in die Liste der Route aufnehmen.
 - Nach Änderungen an Oberfläche oder Farben `npm run test:a11y` ausführen. Verstöße in der App beheben, Regeln im
   Test nicht abschalten.
+
+## Farben
+
+- Alle Farbwerte stehen in `src/bowling.client/src/lib/colors.ts`. Komponenten und CSS verwenden nur diese Tokens
+  bzw. die CSS-Variablen; Transparenz per `color-mix(in srgb, var(--x) N%, transparent)`.
+- Die Oberflächenfarben (`UI`) stehen zusätzlich im `:root`-Block von `index.css`; beide müssen gleich bleiben.
+- `npm test` prüft mit `colors.test.ts` Kontraste (Text 4,5:1, Grafiken 3:1), den Gleichlauf mit `index.css` und
+  dass sonst nirgends Farbwerte stehen. Eine neue Farbe für Text oder Diagramme dort in die passende Liste aufnehmen.

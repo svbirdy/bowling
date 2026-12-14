@@ -1,5 +1,5 @@
 :root {
-  /* Farben: Spiegel von UI in src/lib/colors.ts (dort beschrieben). */
+  /* Farben: Spiegel von UI in src/lib/colors.ts (dort beschrieben); colors.test.ts prüft, dass beide gleich sind. */
   --navy: #14213d;
   --navy-2: #1f3263;
   --amber: #fca311;
