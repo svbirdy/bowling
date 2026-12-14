@@ -217,7 +217,15 @@ function OpponentsCard({ opponents, range }: { opponents: OpponentRecord[]; rang
 
 function MilestonesCard({ records, playerId, isFiltered }: { records: RecordBook; playerId: number; isFiltered: boolean }) {
   const reached = new Map(records.players.find((p) => p.playerId === playerId)?.milestones.map((m) => [m.key, m]) ?? [])
-  const events = records.events.filter((e) => e.playerId === playerId).slice(-RECENT_EVENTS).reverse()
+  const playerEvents = records.events.filter((e) => e.playerId === playerId)
+  const events = playerEvents.slice(-RECENT_EVENTS).reverse()
+  const descriptions = new Map(records.definitions.map((d) => [d.key, d.description]))
+  // Letztes Erreichen je Meilenstein – nur, soweit die Ereignisse im gewählten Zeitraum liegen.
+  const latest = new Map(playerEvents.map((e) => [e.key, e]))
+  const chipTitle = (key: string) => {
+    const e = latest.get(key)
+    return e ? `${descriptions.get(key)} – zuletzt ${e.detail} am ${formatDate(e.playedOn)}` : descriptions.get(key)
+  }
   const placements = records.categories.flatMap((c) => {
     const index = c.top.findIndex((e) => e.playerId === playerId)
     return index < 0 ? [] : [{ category: c, rank: index + 1, entry: c.top[index] }]
@@ -234,7 +242,7 @@ function MilestonesCard({ records, playerId, isFiltered }: { records: RecordBook
         {records.definitions.map((d) => {
           const m = reached.get(d.key)
           return (
-            <li key={d.key} className={m ? 'milestone-chip' : 'milestone-chip milestone-chip--missing'} title={d.description}>
+            <li key={d.key} className={m ? 'milestone-chip' : 'milestone-chip milestone-chip--missing'} title={chipTitle(d.key)}>
               <span className="badge" aria-hidden="true">
                 {MILESTONE_ICONS[d.key]}
               </span>
@@ -281,7 +289,7 @@ function MilestonesCard({ records, playerId, isFiltered }: { records: RecordBook
           <h3>Zuletzt erreicht</h3>
           <ul className="milestone-feed">
             {events.map((e, i) => (
-              <li key={`${e.gameId}-${e.key}-${i}`} title={records.definitions.find((d) => d.key === e.key)?.description}>
+              <li key={`${e.gameId}-${e.key}-${i}`} title={`${descriptions.get(e.key)} – ${e.detail}`}>
                 <span className="badge" aria-hidden="true">
                   {MILESTONE_ICONS[e.key]}
                 </span>
