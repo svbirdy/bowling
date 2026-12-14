@@ -21,7 +21,24 @@ var app = builder.Build();
 
 using (var scope = app.Services.CreateScope())
 {
-    await scope.ServiceProvider.GetRequiredService<BowlingDbContext>().EnsureSchemaAsync();
+    var db = scope.ServiceProvider.GetRequiredService<BowlingDbContext>();
+    await db.EnsureSchemaAsync();
+
+    // Demodaten: nur mit Database:SeedDemoData=true und nur in eine leere Datenbank.
+    if (app.Configuration.GetValue<bool>(DemoDataSeeder.ConfigKey))
+    {
+        var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Bowling");
+        if (await DemoDataSeeder.SeedAsync(db) is { } seeded)
+        {
+            logger.LogInformation(
+                "Demodaten angelegt: {Teams} Teams, {Players} Spieler, {Games} Spiele, {Entries} Spielzettel.",
+                seeded.Teams, seeded.Players, seeded.Games, seeded.Entries);
+        }
+        else
+        {
+            logger.LogInformation("Demodaten übersprungen: Die Datenbank enthält bereits Daten.");
+        }
+    }
 }
 
 app.UseExceptionHandler();

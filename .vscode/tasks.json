@@ -45,6 +45,36 @@
       }
     },
 
+    {
+      "label": "Bowling: Demodaten starten",
+      "detail": "Wie \"Debug starten\", aber mit eigener Datenbank App_Data/bowling.demo.db, die beim ersten Start mit Testdaten gefüllt wird",
+      "dependsOn": ["backend: watch (Demodaten)", "frontend: dev (Vite)"],
+      "dependsOrder": "parallel",
+      // Läuft, sobald Backend und Vite bereit sind: öffnet die App im Standardbrowser.
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-Command",
+        "$port = if ($env:BOWLING_DEV_PORT) { $env:BOWLING_DEV_PORT } else { 5173 }; Start-Process \"http://$($env:COMPUTERNAME.ToLower()):$port/\""
+      ],
+      "presentation": { "reveal": "never" },
+      "problemMatcher": []
+    },
+    {
+      "label": "demo: Demodatenbank löschen",
+      "detail": "Löscht App_Data/bowling.demo.db – beim nächsten Start von \"Bowling: Demodaten\" werden neue Demodaten angelegt",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-Command",
+        "Remove-Item -Path '${workspaceFolder}/src/Bowling.Server/App_Data/bowling.demo.db*' -ErrorAction SilentlyContinue; Write-Host 'Demodatenbank gelöscht.'"
+      ],
+      "presentation": { "reveal": "always" },
+      "problemMatcher": []
+    },
+
     // ---------- Debug-Bausteine ----------
     {
       "label": "backend: watch (Debug)",
@@ -53,6 +83,27 @@
       "args": ["watch", "run", "--project", "${workspaceFolder}/src/Bowling.Server/Bowling.Server.csproj", "--launch-profile", "Debug"],
       "options": {
         "env": { "DOTNET_WATCH_RESTART_ON_RUDE_EDIT": "true", "DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER": "1" }
+      },
+      "isBackground": true,
+      "presentation": { "group": "bowling-debug", "panel": "dedicated", "reveal": "always" },
+      "problemMatcher": {
+        "base": "$msCompile",
+        "background": { "activeBegin": true, "beginsPattern": "dotnet watch", "endsPattern": "Im Netzwerk erreichbar|Build failed|Fehler beim Buildvorgang" }
+      }
+    },
+    {
+      "label": "backend: watch (Demodaten)",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["watch", "run", "--project", "${workspaceFolder}/src/Bowling.Server/Bowling.Server.csproj", "--launch-profile", "Debug"],
+      "options": {
+        "env": {
+          "DOTNET_WATCH_RESTART_ON_RUDE_EDIT": "true",
+          "DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER": "1",
+          // Relativ zum Server-Projekt: src/Bowling.Server/App_Data/bowling.demo.db
+          "Database__Path": "App_Data/bowling.demo.db",
+          "Database__SeedDemoData": "true"
+        }
       },
       "isBackground": true,
       "presentation": { "group": "bowling-debug", "panel": "dedicated", "reveal": "always" },

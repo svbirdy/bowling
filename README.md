@@ -60,10 +60,25 @@ Ports ändern: `Network:Port` / `Network:DevServerPort` in `appsettings.json` bz
 SQLite: Debug → `src/Bowling.Server/App_Data/bowling.dev.db`, Produktiv-Task → `data/bowling.db`
 (einstellbar über `Database:Path`). Das Schema wird beim Start automatisch angelegt.
 
+### Demodaten
+
+Mit `Database:SeedDemoData=true` füllt der Server beim Start eine **leere** Datenbank mit Testdaten
+(`Data/DemoDataSeeder.cs`): 3 Teams, 11 Spieler (2 ohne Team) mit unterschiedlicher Stärke, Konstanz und
+Formkurve sowie ein halbes Jahr wöchentlicher Spielabende mit 1–3 Spielen; am letzten Abend läuft noch ein Spiel.
+Die Würfe werden einzeln nach den Regeln erzeugt und mit dem `BowlingScorer` ausgewertet. Gleicher Startwert
+ergibt dieselben Daten. Enthält die Datenbank schon Spieler, Teams oder Spiele, passiert nichts.
+
+- VS Code: Task **Bowling: Demodaten starten** (oder F5-Konfiguration **Bowling: Demodaten (Backend + Frontend)**) – eigene Datenbank `App_Data/bowling.demo.db`,
+  die Entwicklungsdaten bleiben unberührt. Neu würfeln: Task **demo: Demodatenbank löschen**, dann neu starten.
+- Kommandozeile:
+  `dotnet run --project src/Bowling.Server -- --Database:Path=App_Data/bowling.demo.db --Database:SeedDemoData=true`
+- Im Code/Test: `await DemoDataSeeder.SeedAsync(db, new DemoDataOptions(Seed: 1, Weeks: 12));`
+
 ## API (Auszug)
 
 `GET /api/info` · `GET|POST /api/players` · `PUT|DELETE /api/players/{id}` ·
-`GET|POST /api/games` (`?playerId=`) · `GET|PUT|DELETE /api/games/{id}` · `GET /api/stats`
+`GET|POST /api/games` (`?playerId=`) · `GET|PUT|DELETE /api/games/{id}` · `GET|POST /api/teams` ·
+`GET /api/stats` · `GET /api/stats/history` · `GET /api/stats/frames` · `GET /api/stats/teams`
 
 Ein Spiel wird als Liste der umgeworfenen Pins pro Wurf gespeichert, z. B. `[10, 7, 3, 9, 0]`;
 Punkte, Strikes und Spares berechnet der Server (`Domain/BowlingScorer.cs`).

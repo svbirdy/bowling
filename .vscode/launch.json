@@ -29,6 +29,23 @@
       "presentation": { "group": "2-teile", "order": 1 }
     },
     {
+      // Wie "Backend: Entwicklung", aber mit eigener Datenbank, die beim ersten Start mit Demodaten gefüllt wird.
+      // Neu anlegen: Task "demo: Demodatenbank löschen" ausführen und neu starten.
+      "name": "Backend: Demodaten (dotnet watch)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "dotnet watch run --project src/Bowling.Server/Bowling.Server.csproj --launch-profile Debug",
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "DOTNET_WATCH_RESTART_ON_RUDE_EDIT": "true",
+        "DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER": "1",
+        "Database__Path": "App_Data/bowling.demo.db",
+        "Database__SeedDemoData": "true"
+      },
+      "presentation": { "group": "2-teile", "order": 3 }
+    },
+    {
       "name": "Frontend: Entwicklung (Vite)",
       "type": "node-terminal",
       "request": "launch",
@@ -66,6 +83,12 @@
       "configurations": ["Backend: Entwicklung (dotnet watch)", "Frontend: Entwicklung (Vite)"],
       "stopAll": true,
       "presentation": { "group": "1-bowling", "order": 1 }
+    },
+    {
+      "name": "Bowling: Demodaten (Backend + Frontend)",
+      "configurations": ["Backend: Demodaten (dotnet watch)", "Frontend: Entwicklung (Vite)"],
+      "stopAll": true,
+      "presentation": { "group": "1-bowling", "order": 3 }
     }
   ]
 }
