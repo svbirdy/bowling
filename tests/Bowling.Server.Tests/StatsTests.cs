@@ -30,7 +30,7 @@ public sealed class StatsApiTests : IAsyncLifetime
         var later = await CreateGameAsync(new DateOnly(2026, 3, 2), (anna.Id, allOnes), (bernd.Id, unfinished));
         var earlier = await CreateGameAsync(new DateOnly(2026, 3, 1), (anna.Id, gutter), (bernd.Id, allOnes));
 
-        var history = (await _client.GetFromJsonAsync<List<ScoreHistoryEntryDto>>("/api/stats/history"))!;
+        var history = (await _client.GetFromJsonAsync<ScoreHistoryPageDto>("/api/stats/history"))!.Items;
 
         Assert.Equal(
             [
@@ -138,7 +138,7 @@ public sealed class StatsApiTests : IAsyncLifetime
         var stats = (await _client.GetFromJsonAsync<List<PlayerStatsDto>>($"/api/stats?{range}"))!;
         Assert.Equal((1, 40.0), (stats.Single().GamesCompleted, stats.Single().Average));
 
-        var history = (await _client.GetFromJsonAsync<List<ScoreHistoryEntryDto>>($"/api/stats/history?{range}"))!;
+        var history = (await _client.GetFromJsonAsync<ScoreHistoryPageDto>($"/api/stats/history?{range}"))!.Items;
         Assert.Equal([40], history.Select(h => h.Score));
 
         var frames = (await _client.GetFromJsonAsync<List<PlayerFrameStatsDto>>($"/api/stats/frames?{range}"))!;
@@ -151,8 +151,8 @@ public sealed class StatsApiTests : IAsyncLifetime
         Assert.Equal(40, records.Categories[0].Top.Single().Value);
 
         // Offene Grenzen: nur "from" bzw. nur "to".
-        Assert.Equal([40, 60], (await _client.GetFromJsonAsync<List<ScoreHistoryEntryDto>>("/api/stats/history?from=2026-02-10"))!.Select(h => h.Score));
-        Assert.Equal([20, 40], (await _client.GetFromJsonAsync<List<ScoreHistoryEntryDto>>("/api/stats/history?to=2026-02-10"))!.Select(h => h.Score));
+        Assert.Equal([40, 60], (await _client.GetFromJsonAsync<ScoreHistoryPageDto>("/api/stats/history?from=2026-02-10"))!.Items.Select(h => h.Score));
+        Assert.Equal([20, 40], (await _client.GetFromJsonAsync<ScoreHistoryPageDto>("/api/stats/history?to=2026-02-10"))!.Items.Select(h => h.Score));
     }
 
     private async Task<TeamDto> CreateTeamAsync(string name)

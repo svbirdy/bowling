@@ -5,7 +5,8 @@ import { MilestoneLegend } from './MilestoneLegend.tsx'
 import { playerHref } from '../lib/router.ts'
 import type { MilestoneDefinition, MilestoneEvent, RecordBook } from '../lib/types.ts'
 
-const FEED_LENGTH = 12
+/** Länge der Liste „Neueste Meilensteine“; so viele Ereignisse genügen vom Server. */
+export const FEED_LENGTH = 12
 
 interface Props {
   records: RecordBook

@@ -47,6 +47,21 @@ export interface Game {
   entries: GameEntry[]
 }
 
+/** Eine Seite der Spieleliste: ganze Spieltage, der neueste zuerst. */
+export interface GamePage {
+  items: Game[]
+  /** Für die nächste Seite als `before` übergeben; null, wenn es keine älteren Spiele gibt */
+  nextBefore: string | null
+}
+
+/** Vorschläge für den Spiel-Editor */
+export interface GameSuggestions {
+  /** Zuletzt verwendete Orte, der neueste zuerst */
+  locations: string[]
+  /** Aufstellung des letzten Spiels */
+  lastLineup: { id: number; name: string }[]
+}
+
 export interface SaveGameRequest {
   playedOn: string
   location: string | null
@@ -77,6 +92,13 @@ export interface ScoreHistoryEntry {
   playerId: number
   playerName: string
   score: number
+}
+
+/** Eine Seite der Ergebnis-Historie: alle Ergebnisse ganzer Spiele, chronologisch. */
+export interface ScoreHistoryPage {
+  items: ScoreHistoryEntry[]
+  /** Für die nächste Seite als `after` übergeben; null, wenn es keine weiteren gibt */
+  next: string | null
 }
 
 export interface FrameTotals {

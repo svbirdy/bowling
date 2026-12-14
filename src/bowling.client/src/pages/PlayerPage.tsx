@@ -17,6 +17,8 @@ import { buildProfiles, MIN_GAMES } from '../lib/playerProfile.ts'
 import { playerHref } from '../lib/router.ts'
 import type { PlayerStats, RecordBook } from '../lib/types.ts'
 import { useAsync } from '../lib/useAsync.ts'
+import { useScoreHistory } from '../lib/useScoreHistory.ts'
+import { HistoryProgress } from '../components/HistoryProgress.tsx'
 
 const RECENT_GAMES = 15
 const RECENT_EVENTS = 10
@@ -34,9 +36,9 @@ export function PlayerPage({ playerId, range }: Props) {
 
   const players = useAsync(() => api.players.list(), [])
   const stats = useAsync(() => api.stats(dates), deps)
-  const history = useAsync(() => api.scoreHistory(dates), deps)
+  const history = useScoreHistory(dates)
   const frames = useAsync(() => api.frameStats(dates), deps)
-  const records = useAsync(() => api.records(dates), deps)
+  const records = useAsync(() => api.records(dates, { playerId, events: RECENT_EVENTS }), [...deps, playerId])
 
   const player = players.data?.find((p) => p.id === playerId)
   const own = stats.data?.find((s) => s.playerId === playerId)
@@ -85,6 +87,7 @@ export function PlayerPage({ playerId, range }: Props) {
       </div>
 
       {error && <div className="alert">{error.message}</div>}
+      <HistoryProgress history={history} />
 
       {own && derived && own.gamesCompleted === 0 && (
         <div className="empty">

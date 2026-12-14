@@ -7,23 +7,105 @@ namespace Bowling.Server.Endpoints;
 
 public static class GameEndpoints
 {
+    /// <summary>Spieltage je Seite der Spieleliste, wenn nichts angegeben ist.</summary>
+    public const int DefaultPageDays = 10;
+
+    public const int MaxPageDays = 100;
+
+    /// <summary>Obergrenze für laufende Spiele (schützt vor riesigen Antworten bei vielen nie beendeten Spielen).</summary>
+    public const int MaxRunningGames = 50;
+
+    public const int MaxLocationSuggestions = 20;
+
     public static RouteGroupBuilder MapGameEndpoints(this RouteGroupBuilder api)
     {
         var group = api.MapGroup("/games").WithTags("Spiele");
 
-        group.MapGet("/", async (int? playerId, BowlingDbContext db, CancellationToken ct) =>
+        // Spiele seitenweise nach Spieltagen, der neueste Tag zuerst. Eine Seite enthält immer ganze Spieltage;
+        // die nächste Seite folgt mit before = NextBefore (null: keine älteren Spiele).
+        group.MapGet("/", async Task<Results<Ok<GamePageDto>, ValidationProblem>> (
+            int? playerId, DateOnly? before, int? days, BowlingDbContext db, CancellationToken ct) =>
         {
-            var query = Query(db);
-            if (playerId is { } pid)
+            var dayCount = days ?? DefaultPageDays;
+            if (dayCount is < 1 or > MaxPageDays)
             {
-                query = query.Where(g => g.Entries.Any(e => e.PlayerId == pid));
+                return TypedResults.ValidationProblem(new Dictionary<string, string[]>
+                {
+                    ["days"] = [$"Es können 1 bis {MaxPageDays} Spieltage auf einmal geladen werden."],
+                });
             }
+
+            IQueryable<Game> Filter(IQueryable<Game> games)
+            {
+                if (playerId is { } pid) games = games.Where(g => g.Entries.Any(e => e.PlayerId == pid));
+                if (before is { } end) games = games.Where(g => g.PlayedOn < end);
+                return games;
+            }
+
+            // Einen Spieltag mehr als angefordert abfragen, um zu wissen, ob es ältere gibt.
+            var dates = await Filter(db.Games.AsNoTracking())
+                .Select(g => g.PlayedOn)
+                .Distinct()
+                .OrderByDescending(d => d)
+                .Take(dayCount + 1)
+                .ToListAsync(ct);
+            if (dates.Count == 0) return TypedResults.Ok(new GamePageDto([], null));
+
+            var hasMore = dates.Count > dayCount;
+            var oldest = dates[Math.Min(dayCount, dates.Count) - 1];
+            var games = await Filter(Query(db))
+                .Where(g => g.PlayedOn >= oldest)
+                .OrderByDescending(g => g.PlayedOn)
+                .ThenByDescending(g => g.Id)
+                .AsSplitQuery()
+                .ToListAsync(ct);
+            return TypedResults.Ok(new GamePageDto([.. games.Select(ToDto)], hasMore ? oldest : null));
+        });
+
+        // Laufende Spiele (mindestens ein Spieler ist noch nicht fertig), unabhängig davon, welche Seite geladen ist.
+        group.MapGet("/running", async (int? playerId, BowlingDbContext db, CancellationToken ct) =>
+        {
+            var query = Query(db).Where(g => g.Entries.Any(e => !e.IsComplete));
+            if (playerId is { } pid) query = query.Where(g => g.Entries.Any(e => e.PlayerId == pid));
 
             var games = await query
                 .OrderByDescending(g => g.PlayedOn)
                 .ThenByDescending(g => g.Id)
+                .Take(MaxRunningGames)
+                .AsSplitQuery()
                 .ToListAsync(ct);
             return games.Select(ToDto).ToList();
+        });
+
+        // Vorschläge für den Spiel-Editor: zuletzt verwendete Orte und die Aufstellung des letzten Spiels.
+        group.MapGet("/suggestions", async (int? excludeGameId, BowlingDbContext db, CancellationToken ct) =>
+        {
+            var others = db.Games.AsNoTracking().Where(g => excludeGameId == null || g.Id != excludeGameId);
+
+            var locations = await others
+                .Where(g => g.Location != null && g.Location != "")
+                .GroupBy(g => g.Location!)
+                .Select(g => new { Location = g.Key, LastOn = g.Max(x => x.PlayedOn), LastId = g.Max(x => x.Id) })
+                .OrderByDescending(x => x.LastOn)
+                .ThenByDescending(x => x.LastId)
+                .Take(MaxLocationSuggestions)
+                .Select(x => x.Location)
+                .ToListAsync(ct);
+
+            var lastGameId = await others
+                .OrderByDescending(g => g.PlayedOn)
+                .ThenByDescending(g => g.Id)
+                .Select(g => (int?)g.Id)
+                .FirstOrDefaultAsync(ct);
+            var lineup = lastGameId is { } id
+                ? await db.GameEntries.AsNoTracking()
+                    .Where(e => e.GameId == id)
+                    .OrderBy(e => e.Position)
+                    .Select(e => new TeamMemberDto(e.PlayerId, e.Player.Name))
+                    .ToListAsync(ct)
+                : [];
+
+            return new GameSuggestionsDto(locations, lineup);
         });
 
         group.MapGet("/{id:int}", async Task<Results<Ok<GameDto>, NotFound>> (int id, BowlingDbContext db, CancellationToken ct) =>

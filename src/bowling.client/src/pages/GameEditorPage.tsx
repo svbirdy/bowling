@@ -40,8 +40,8 @@ function toDraft(game: Game): Draft {
 
 export function GameEditorPage({ gameId }: Props) {
   const players = useAsync(() => api.players.list(), [])
-  // Frühere Spiele: Vorschläge für Ort/Bahn und die Aufstellung des letzten Spiels
-  const previousGames = useAsync(() => api.games.list(), [])
+  // Vorschläge für Ort/Bahn und die Aufstellung des letzten Spiels (ohne dieses Spiel)
+  const suggestions = useAsync(() => api.games.suggestions(gameId), [gameId])
   const [draft, setDraft] = useState<Draft>(emptyDraft)
   const [savedJson, setSavedJson] = useState(() => JSON.stringify(emptyDraft()))
   const [loading, setLoading] = useState(gameId !== undefined)
@@ -60,10 +60,7 @@ export function GameEditorPage({ gameId }: Props) {
     () =>
       gameId === undefined
         ? Promise.resolve(null)
-        : api.records().then((r) => ({
-            events: r.events.filter((e) => e.gameId === gameId),
-            definitions: r.definitions,
-          })),
+        : api.records({}, { gameId }).then((r) => ({ events: r.events, definitions: r.definitions })),
     [gameId, savedJson],
   )
 
@@ -239,12 +236,9 @@ export function GameEditorPage({ gameId }: Props) {
   if (loading) return <p className="muted">Lade Spiel …</p>
 
   const available = (players.data ?? []).filter((p) => !draft.participants.some((x) => x.playerId === p.id))
-  const others = (previousGames.data ?? []).filter((g) => g.id !== gameId)
-  const locations = [...new Set(others.map((g) => g.location?.trim()).filter((l): l is string => !!l))]
+  const locations = suggestions.data?.locations ?? []
   // Aufstellung des letzten Spiels, nur Spieler, die es noch gibt
-  const lastLineup = (others[0]?.entries ?? [])
-    .filter((e) => (players.data ?? []).some((p) => p.id === e.playerId))
-    .map((e) => ({ id: e.playerId, name: e.playerName }))
+  const lastLineup = (suggestions.data?.lastLineup ?? []).filter((e) => (players.data ?? []).some((p) => p.id === e.id))
 
   return (
     <section className="stack">

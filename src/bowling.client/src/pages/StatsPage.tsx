@@ -9,7 +9,7 @@ import { HeadToHeadView } from '../components/HeadToHeadView.tsx'
 import { PlayerComparisonChart } from '../components/PlayerComparisonChart.tsx'
 import { PlayerRadar } from '../components/PlayerRadar.tsx'
 import { RangeFilter } from '../components/RangeFilter.tsx'
-import { RecordsView } from '../components/RecordsView.tsx'
+import { FEED_LENGTH, RecordsView } from '../components/RecordsView.tsx'
 import { ScoreDistributionChart } from '../components/ScoreDistributionChart.tsx'
 import { ScoreTrendChart } from '../components/ScoreTrendChart.tsx'
 import { TeamComparison } from '../components/TeamComparison.tsx'
@@ -20,6 +20,8 @@ import { FORM_WINDOW, formByPlayer } from '../lib/form.ts'
 import { buildProfiles, MIN_GAMES } from '../lib/playerProfile.ts'
 import { playerHref, statsHref, type StatsTab } from '../lib/router.ts'
 import { useAsync } from '../lib/useAsync.ts'
+import { useScoreHistory } from '../lib/useScoreHistory.ts'
+import { HistoryProgress } from '../components/HistoryProgress.tsx'
 
 const TABS: { tab: StatsTab; label: string }[] = [
   { tab: 'overview', label: 'Übersicht' },
@@ -87,9 +89,10 @@ function emptyText(isFiltered: boolean) {
 }
 
 function DuelsTab({ range, isFiltered }: TabProps) {
-  const history = useAsync(() => api.scoreHistory(range), [range.from, range.to])
+  const history = useScoreHistory(range)
   return (
     <>
+      <HistoryProgress history={history} />
       {history.error && <div className="alert">{history.error.message}</div>}
       {history.data?.length === 0 && <div className="empty">{emptyText(isFiltered)}</div>}
       {!!history.data?.length && <HeadToHeadView history={history.data} />}
@@ -98,7 +101,7 @@ function DuelsTab({ range, isFiltered }: TabProps) {
 }
 
 function RecordsTab({ range, isFiltered }: TabProps) {
-  const records = useAsync(() => api.records(range), [range.from, range.to])
+  const records = useAsync(() => api.records(range, { events: FEED_LENGTH }), [range.from, range.to])
   return (
     <>
       {records.error && <div className="alert">{records.error.message}</div>}
@@ -110,7 +113,7 @@ function RecordsTab({ range, isFiltered }: TabProps) {
 
 function ProfileTab({ range, isFiltered }: TabProps) {
   const frames = useAsync(() => api.frameStats(range), [range.from, range.to])
-  const history = useAsync(() => api.scoreHistory(range), [range.from, range.to])
+  const history = useScoreHistory(range)
   const error = frames.error ?? history.error
   const profiles = useMemo(
     () => (frames.data && history.data ? buildProfiles(frames.data, history.data) : null),
@@ -119,6 +122,7 @@ function ProfileTab({ range, isFiltered }: TabProps) {
 
   return (
     <>
+      <HistoryProgress history={history} />
       {error && <div className="alert">{error.message}</div>}
       {profiles && !profiles.group && (
         <div className="empty">
@@ -166,12 +170,13 @@ function FramesTab({ range, isFiltered }: TabProps) {
 
 function OverviewTab({ range, rangeKey, isFiltered }: TabProps) {
   const stats = useAsync(() => api.stats(range), [range.from, range.to])
-  const history = useAsync(() => api.scoreHistory(range), [range.from, range.to])
+  const history = useScoreHistory(range)
   const error = stats.error ?? history.error
   const forms = useMemo(() => (history.data ? formByPlayer(history.data) : null), [history.data])
 
   return (
     <>
+      <HistoryProgress history={history} />
       {error && <div className="alert">{error.message}</div>}
       {stats.data?.length === 0 && <div className="empty">Noch keine Spieler vorhanden.</div>}
       {!!stats.data?.length && history.data?.length === 0 && <div className="empty">{emptyText(isFiltered)}</div>}
@@ -243,9 +248,10 @@ function OverviewTab({ range, rangeKey, isFiltered }: TabProps) {
 }
 
 function EveningsTab({ range, rangeKey, isFiltered }: TabProps) {
-  const history = useAsync(() => api.scoreHistory(range), [range.from, range.to])
+  const history = useScoreHistory(range)
   return (
     <>
+      <HistoryProgress history={history} />
       {history.error && <div className="alert">{history.error.message}</div>}
       {history.data?.length === 0 && <div className="empty">{emptyText(isFiltered)}</div>}
       {!!history.data?.length && <EveningView history={history.data} range={rangeKey} />}
@@ -254,9 +260,10 @@ function EveningsTab({ range, rangeKey, isFiltered }: TabProps) {
 }
 
 function AttendanceTab({ range, rangeKey, isFiltered }: TabProps) {
-  const history = useAsync(() => api.scoreHistory(range), [range.from, range.to])
+  const history = useScoreHistory(range)
   return (
     <>
+      <HistoryProgress history={history} />
       {history.error && <div className="alert">{history.error.message}</div>}
       {history.data?.length === 0 && <div className="empty">{emptyText(isFiltered)}</div>}
       {!!history.data?.length && <AttendanceView history={history.data} range={rangeKey} />}
@@ -266,9 +273,10 @@ function AttendanceTab({ range, rangeKey, isFiltered }: TabProps) {
 
 function HandicapTab({ range, rangeKey, isFiltered }: TabProps) {
   // Immer alle Spiele laden: Das Handicap eines Abends hängt von den Spielen davor ab, auch vor dem Zeitraum.
-  const history = useAsync(() => api.scoreHistory(), [])
+  const history = useScoreHistory()
   return (
     <>
+      <HistoryProgress history={history} />
       {history.error && <div className="alert">{history.error.message}</div>}
       {history.data && <HandicapView history={history.data} range={range} rangeKey={rangeKey} isFiltered={isFiltered} />}
     </>

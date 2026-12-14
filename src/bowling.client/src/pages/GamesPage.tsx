@@ -1,10 +1,11 @@
-import { useMemo } from 'react'
+import { useEffect, useMemo, useRef } from 'react'
 import { api } from '../lib/api.ts'
 import { formatDate, formatNumber } from '../lib/format.ts'
 import { groupGameDays, isRunning, type GameDay } from '../lib/gameDays.ts'
 import { gamesHref, navigate } from '../lib/router.ts'
 import type { Game } from '../lib/types.ts'
 import { useAsync } from '../lib/useAsync.ts'
+import { usePagedGames } from '../lib/usePagedGames.ts'
 
 interface Props {
   /** Nur Spiele dieses Spielers (aus der URL, ?spieler=) */
@@ -15,9 +16,16 @@ const gamesLabel = (n: number) => `${n} ${n === 1 ? 'Spiel' : 'Spiele'}`
 
 export function GamesPage({ playerId }: Props) {
   const players = useAsync(() => api.players.list(), [])
-  const games = useAsync(() => api.games.list(playerId), [playerId])
-  const days = useMemo(() => groupGameDays(games.data ?? []), [games.data])
-  const running = days.flatMap((d) => d.games.filter((g) => isRunning(g.game)).map((g) => ({ ...g, date: d.date })))
+  const games = usePagedGames(playerId)
+  const days = useMemo(() => groupGameDays(games.games ?? []), [games.games])
+  // Laufende Spiele kommen eigens vom Server, damit auch ältere, noch nicht nachgeladene Spiele erscheinen.
+  const runningGames = useAsync(() => api.games.running(playerId), [playerId])
+  const running = useMemo(() => {
+    const numbers = new Map(days.flatMap((d) => d.games.map((g) => [g.game.id, g.number] as const)))
+    return (runningGames.data ?? [])
+      .filter(isRunning)
+      .map((game) => ({ game, date: game.playedOn, number: numbers.get(game.id) }))
+  }, [days, runningGames.data])
   const playerName = players.data?.find((p) => p.id === playerId)?.name
 
   return (
@@ -43,9 +51,8 @@ export function GamesPage({ playerId }: Props) {
         </div>
       </div>
 
-      {games.error && <div className="alert">{games.error.message}</div>}
-      {games.loading && !games.data && <p className="muted">Lade Spiele …</p>}
-      {games.data?.length === 0 &&
+      {games.loading && !games.games && <p className="muted">Lade Spiele …</p>}
+      {games.games?.length === 0 &&
         (playerId === undefined ? (
           <div className="empty">
             Noch keine Spiele erfasst. <a href="#/games/new">Jetzt das erste Spiel anlegen</a>.
@@ -64,7 +71,8 @@ export function GamesPage({ playerId }: Props) {
               <li key={game.id}>
                 <span>
                   <strong>
-                    {formatDate(date)} · Spiel {number}
+                    {formatDate(date)}
+                    {number !== undefined && ` · Spiel ${number}`}
                   </strong>
                   <span className="muted small">
                     {' '}
@@ -83,7 +91,47 @@ export function GamesPage({ playerId }: Props) {
       {days.map((day) => (
         <GameDaySection key={day.date} day={day} />
       ))}
+
+      {games.error && (
+        <div className="alert">
+          {games.error.message}{' '}
+          <button type="button" className="button" onClick={games.loadMore}>
+            Erneut versuchen
+          </button>
+        </div>
+      )}
+      {games.hasMore && !games.error && <LoadMore loading={games.loading} onLoad={games.loadMore} />}
     </section>
+  )
+}
+
+/**
+ * Lädt ältere Spieltage nach, sobald das Ende der Liste in Sichtweite kommt; der Knopf bleibt als Rückfallebene
+ * (z. B. ohne IntersectionObserver oder für die Tastaturbedienung).
+ */
+function LoadMore({ loading, onLoad }: { loading: boolean; onLoad: () => void }) {
+  const sentinel = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const element = sentinel.current
+    if (!element || typeof IntersectionObserver === 'undefined') return
+    const observer = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && onLoad(), {
+      rootMargin: '400px 0px',
+    })
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [onLoad, loading])
+
+  return (
+    <div ref={sentinel} className="load-more">
+      {loading ? (
+        <p className="muted">Lade ältere Spiele …</p>
+      ) : (
+        <button type="button" className="button" onClick={onLoad}>
+          Ältere Spiele laden
+        </button>
+      )}
+    </div>
   )
 }
 

@@ -42,6 +42,13 @@ public sealed record GameDto(
     DateTime UpdatedAtUtc,
     IReadOnlyList<GameEntryDto> Entries);
 
+/// <summary>Eine Seite der Spieleliste: ganze Spieltage, der neueste zuerst.</summary>
+/// <param name="NextBefore">Für die nächste Seite als <c>before</c> übergeben; <c>null</c>, wenn es keine älteren Spiele gibt.</param>
+public sealed record GamePageDto(IReadOnlyList<GameDto> Items, DateOnly? NextBefore);
+
+/// <summary>Vorschläge für ein Spiel: zuletzt verwendete Orte (neueste zuerst) und die Aufstellung des letzten Spiels.</summary>
+public sealed record GameSuggestionsDto(IReadOnlyList<string> Locations, IReadOnlyList<TeamMemberDto> LastLineup);
+
 public sealed record SaveGameEntryRequest(int PlayerId, IReadOnlyList<int>? Rolls);
 
 public sealed record SaveGameRequest(
@@ -52,6 +59,10 @@ public sealed record SaveGameRequest(
 
 /// <summary>Ein abgeschlossenes Ergebnis eines Spielers in einem Spiel (für Verlaufsdiagramme).</summary>
 public sealed record ScoreHistoryEntryDto(int GameId, DateOnly PlayedOn, int PlayerId, string PlayerName, int Score);
+
+/// <summary>Eine Seite der Ergebnis-Historie: alle Ergebnisse ganzer Spiele, chronologisch.</summary>
+/// <param name="Next">Für die nächste Seite als <c>after</c> übergeben; <c>null</c>, wenn es keine weiteren Spiele gibt.</param>
+public sealed record ScoreHistoryPageDto(IReadOnlyList<ScoreHistoryEntryDto> Items, string? Next);
 
 /// <summary>Auswertung auf Frame-Ebene für einen Spieler (Rohsummen; Quoten berechnet der Client).</summary>
 public sealed record PlayerFrameStatsDto(

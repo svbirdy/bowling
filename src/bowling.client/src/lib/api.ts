@@ -1,5 +1,5 @@
 import { rangeQuery, type DateRange } from './dateRange.ts'
-import type { Game, Info, Player, PlayerFrameStats, PlayerStats, RecordBook, SaveGameRequest, ScoreHistoryEntry, Team, TeamStats } from './types.ts'
+import type { Game, GamePage, GameSuggestions, ScoreHistoryPage, Info, Player, PlayerFrameStats, PlayerStats, RecordBook, SaveGameRequest, Team, TeamStats } from './types.ts'
 
 export class ApiError extends Error {
   readonly status: number
@@ -43,6 +43,23 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   return data as T
 }
 
+export interface RecordEventFilter {
+  gameId?: number
+  playerId?: number
+  /** nur die neuesten N Ereignisse */
+  events?: number
+}
+
+/** Baut einen Query-String; leere Werte (undefined, null, '') werden weggelassen. */
+export function query(params: Record<string, string | number | null | undefined>): string {
+  const search = new URLSearchParams()
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && value !== '') search.set(key, String(value))
+  }
+  const q = search.toString()
+  return q ? `?${q}` : ''
+}
+
 function safeJson(text: string): unknown {
   try {
     return JSON.parse(text)
@@ -55,15 +72,21 @@ export const api = {
   info: () => request<Info>('GET', '/api/info'),
   // Statistik: optional auf einen Zeitraum (Spieldatum) beschränkt.
   stats: (range: DateRange = {}) => request<PlayerStats[]>('GET', `/api/stats${rangeQuery(range)}`),
-  scoreHistory: (range: DateRange = {}) => request<ScoreHistoryEntry[]>('GET', `/api/stats/history${rangeQuery(range)}`),
+  // Ergebnis-Historie seitenweise nach ganzen Spielen; `after` ist das next der vorigen Seite.
+  scoreHistoryPage: (range: DateRange = {}, after?: string | null, games?: number) =>
+    request<ScoreHistoryPage>('GET', `/api/stats/history${query({ ...range, after, games })}`),
   frameStats: (range: DateRange = {}) => request<PlayerFrameStats[]>('GET', `/api/stats/frames${rangeQuery(range)}`),
   teamStats: (range: DateRange = {}) => request<TeamStats[]>('GET', `/api/stats/teams${rangeQuery(range)}`),
-  records: (range: DateRange = {}) => request<RecordBook>('GET', `/api/stats/records${rangeQuery(range)}`),
+  // Rekorde; die Meilenstein-Ereignisse lassen sich auf ein Spiel/einen Spieler und die neuesten N beschränken.
+  records: (range: DateRange = {}, events: RecordEventFilter = {}) =>
+    request<RecordBook>('GET', `/api/stats/records${query({ ...range, ...events })}`),
   players: {
     list: () => request<Player[]>('GET', '/api/players'),
     create: (name: string, teamId: number | null = null) => request<Player>('POST', '/api/players', { name, teamId }),
-    update: (id: number, name: string, teamId: number | null) => request<Player>('PUT', `/api/players/${id}`, { name, teamId }),
-    remove: (id: number) => request<void>('DELETE', `/api/players/${id}`),
+    // Umbenennen und Löschen ändern auch Auswertungen (Spielernamen in der Historie).
+    update: (id: number, name: string, teamId: number | null) =>
+      changing(request<Player>('PUT', `/api/players/${id}`, { name, teamId })),
+    remove: (id: number) => changing(request<void>('DELETE', `/api/players/${id}`)),
   },
   teams: {
     list: () => request<Team[]>('GET', '/api/teams'),
@@ -72,10 +95,32 @@ export const api = {
     remove: (id: number) => request<void>('DELETE', `/api/teams/${id}`),
   },
   games: {
-    list: (playerId?: number) => request<Game[]>('GET', playerId ? `/api/games?playerId=${playerId}` : '/api/games'),
+    // Seitenweise nach Spieltagen; `before` ist das nextBefore der vorigen Seite.
+    page: (options: { playerId?: number; before?: string | null; days?: number } = {}) =>
+      request<GamePage>('GET', `/api/games${query(options)}`),
+    running: (playerId?: number) => request<Game[]>('GET', `/api/games/running${query({ playerId })}`),
+    suggestions: (excludeGameId?: number) => request<GameSuggestions>('GET', `/api/games/suggestions${query({ excludeGameId })}`),
     get: (id: number) => request<Game>('GET', `/api/games/${id}`),
-    create: (game: SaveGameRequest) => request<Game>('POST', '/api/games', game),
-    update: (id: number, game: SaveGameRequest) => request<Game>('PUT', `/api/games/${id}`, game),
-    remove: (id: number) => request<void>('DELETE', `/api/games/${id}`),
+    create: (game: SaveGameRequest) => changing(request<Game>('POST', '/api/games', game)),
+    update: (id: number, game: SaveGameRequest) => changing(request<Game>('PUT', `/api/games/${id}`, game)),
+    remove: (id: number) => changing(request<void>('DELETE', `/api/games/${id}`)),
   },
+}
+
+const dataChangedListeners = new Set<() => void>()
+
+/**
+ * Meldet, wenn dieser Client Spiele oder Spieler geändert hat (z. B. um zwischengespeicherte Auswertungen zu verwerfen).
+ * Liefert eine Funktion zum Abmelden.
+ */
+export function onDataChanged(listener: () => void): () => void {
+  dataChangedListeners.add(listener)
+  return () => dataChangedListeners.delete(listener)
+}
+
+/** Benachrichtigt nach einer erfolgreichen Änderung alle Interessenten. */
+async function changing<T>(result: Promise<T>): Promise<T> {
+  const value = await result
+  for (const listener of dataChangedListeners) listener()
+  return value
 }
