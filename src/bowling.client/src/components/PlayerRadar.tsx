@@ -3,11 +3,12 @@ import { Radar } from 'react-chartjs-2'
 import type { ChartData, ChartOptions } from 'chart.js'
 import { SERIES_COLORS } from '../lib/charts.ts'
 import { axisPosition, MIN_GAMES, PROFILE_AXES, type PlayerProfile, type ProfileValues } from '../lib/playerProfile.ts'
+import { CHART } from '../lib/colors.ts'
 
 /** Überlagerte Flächen sind nur mit wenigen Farben sicher unterscheidbar. */
 const MAX_SELECTED = 3
 const DEFAULT_SELECTED = 2
-const GROUP_COLOR = '#98a2b3'
+const GROUP_COLOR = CHART.group
 
 interface Props {
   players: PlayerProfile[]
@@ -62,7 +63,7 @@ export function PlayerRadar({ players, group, playerId }: Props) {
         pointRadius: s.isGroup ? 0 : 3,
         pointHoverRadius: 6,
         pointBackgroundColor: s.color,
-        pointBorderColor: '#ffffff',
+        pointBorderColor: CHART.separator,
         pointBorderWidth: 1.5,
       })),
     }
@@ -75,9 +76,9 @@ export function PlayerRadar({ players, group, playerId }: Props) {
           min: 0,
           max: 100,
           ticks: { display: false, stepSize: 25 },
-          grid: { color: '#e4e7ec' },
-          angleLines: { color: '#e4e7ec' },
-          pointLabels: { color: '#1b1f2a', font: { size: 13, weight: 600 } },
+          grid: { color: CHART.radarGrid },
+          angleLines: { color: CHART.radarGrid },
+          pointLabels: { color: CHART.labelStrong, font: { size: 13, weight: 600 } },
         },
       },
       plugins: {

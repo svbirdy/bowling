@@ -7,12 +7,13 @@ import { formatDate, formatNumber } from '../lib/format.ts'
 import { playerHref } from '../lib/router.ts'
 import type { RangeKey } from '../lib/dateRange.ts'
 import type { ScoreHistoryEntry } from '../lib/types.ts'
+import { CHART } from '../lib/colors.ts'
 
 const DEFAULT_SELECTION = 4
 const ALL = -1
 /** Zweipolig: über dem eigenen Abendschnitt blau, darunter rot (wie im direkten Vergleich). */
-const ABOVE_COLOR = '#338ced'
-const BELOW_COLOR = '#ec6061'
+const ABOVE_COLOR = CHART.ahead
+const BELOW_COLOR = CHART.behind
 
 interface Props {
   history: ScoreHistoryEntry[]
@@ -112,7 +113,7 @@ function EveningChart({ evening }: { evening: Evening }) {
             borderWidth: 2,
             pointRadius: 5,
             pointHoverRadius: 7,
-            pointBorderColor: '#ffffff',
+            pointBorderColor: CHART.separator,
             pointBorderWidth: 2,
             spanGaps: true,
           }
@@ -321,7 +322,7 @@ function GameNumberChart({ stats }: { stats: GameNumberStat[] }) {
         max: limit,
         ticks: { precision: 0, callback: (v) => signed(Number(v)) },
         title: { display: true, text: 'Punkte zum eigenen Abendschnitt' },
-        grid: { color: (ctx) => (ctx.tick.value === 0 ? '#98a2b3' : '#e9ecf2') },
+        grid: { color: (ctx) => (ctx.tick.value === 0 ? CHART.zeroLine : CHART.grid) },
       },
     },
     plugins: {

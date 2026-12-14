@@ -8,6 +8,7 @@ import { DEFAULT_HANDICAP, handicapAverage, handicapFor, handicapStandings, type
 import { playerHref } from '../lib/router.ts'
 import type { ScoreHistoryEntry } from '../lib/types.ts'
 import { useHandicapSettings } from '../lib/useHandicapSettings.ts'
+import { CHART } from '../lib/colors.ts'
 
 const SCORE_COLOR = SERIES_COLORS[0]
 const HANDICAP_COLOR = SERIES_COLORS[3]
@@ -111,7 +112,7 @@ function HandicapChart({ rows, base }: { rows: HandicapRow[]; base: number }) {
         label: 'Schnitt ohne Handicap',
         data: rows.map((r) => r.ratedScratchAverage!),
         backgroundColor: SCORE_COLOR,
-        borderColor: '#ffffff',
+        borderColor: CHART.separator,
         borderWidth: { right: 2 },
         borderSkipped: false,
         borderRadius: { topLeft: 4, bottomLeft: 4 },

@@ -5,9 +5,10 @@ import { formatDate, formatNumber, formatPercent } from '../lib/format.ts'
 import { formatShortDate } from '../lib/charts.ts'
 import { buildHeadToHead, colorShare, DUEL_SCALE, duelColor, type HeadToHead, type PairRecord } from '../lib/headToHead.ts'
 import type { ScoreHistoryEntry } from '../lib/types.ts'
+import { CHART } from '../lib/colors.ts'
 
-const AHEAD_COLOR = '#338ced'
-const BEHIND_COLOR = '#ec6061'
+const AHEAD_COLOR = CHART.ahead
+const BEHIND_COLOR = CHART.behind
 const RECENT_MEETINGS = 10
 
 interface Props {
@@ -166,7 +167,7 @@ function PairDetail({ h2h, a, b, onSwap }: { h2h: HeadToHead; a: number; b: numb
       x: { grid: { display: false }, ticks: { autoSkip: true, maxRotation: 0 } },
       y: {
         ticks: { precision: 0, callback: (v) => (Number(v) > 0 ? `+${v}` : `${v}`) },
-        grid: { color: (ctx) => (ctx.tick.value === 0 ? '#98a2b3' : '#e9ecf2') },
+        grid: { color: (ctx) => (ctx.tick.value === 0 ? CHART.zeroLine : CHART.grid) },
       },
     },
     plugins: {

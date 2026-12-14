@@ -4,9 +4,10 @@ import type { ChartData, ChartOptions, Plugin } from 'chart.js'
 import { formatDate, formatNumber, formatPercent } from '../lib/format.ts'
 import { formatShortDate, SERIES_COLORS } from '../lib/charts.ts'
 import type { TeamStats } from '../lib/types.ts'
+import { CHART } from '../lib/colors.ts'
 
-const MEMBER_COLOR = '#14213d' // --navy
-const OVERFLOW_COLOR = '#98a2b3'
+const MEMBER_COLOR = CHART.average
+const OVERFLOW_COLOR = CHART.group
 const ROW_HEIGHT = 60
 
 interface Props {
@@ -55,7 +56,7 @@ function TeamAverageChart({ teams, colors }: { teams: TeamStats[]; colors: Map<n
           showLine: false,
           pointRadius: 5,
           pointHoverRadius: 7,
-          pointBorderColor: '#ffffff',
+          pointBorderColor: CHART.separator,
           pointBorderWidth: 2,
           borderColor: MEMBER_COLOR,
           backgroundColor: MEMBER_COLOR,
@@ -80,7 +81,7 @@ function TeamAverageChart({ teams, colors }: { teams: TeamStats[]; colors: Map<n
       interaction: { mode: 'nearest', intersect: true },
       scales: {
         x: { beginAtZero: true, ticks: { precision: 0 } },
-        y: { grid: { display: false }, ticks: { color: '#1b1f2a', font: { weight: 600 } } },
+        y: { grid: { display: false }, ticks: { color: CHART.labelStrong, font: { weight: 600 } } },
       },
       plugins: {
         legend: { display: false }, // Untertitel erklärt Balken und Punkte; Namen stehen an den Punkten.
@@ -147,7 +148,7 @@ function TeamTrendChart({ teams, colors }: { teams: TeamStats[]; colors: Map<num
           borderWidth: 2,
           pointRadius: 4,
           pointHoverRadius: 6,
-          pointBorderColor: '#ffffff',
+          pointBorderColor: CHART.separator,
           pointBorderWidth: 2,
           spanGaps: true,
         }
@@ -269,7 +270,7 @@ const memberLabels: Plugin<'bar' | 'line'> = {
     const { ctx } = chart
     ctx.save()
     ctx.font = "600 11px system-ui, 'Segoe UI', Roboto, sans-serif"
-    ctx.fillStyle = '#1b1f2a'
+    ctx.fillStyle = CHART.labelStrong
     ctx.textAlign = 'center'
     const seen = new Map<string, number>()
     meta.data.forEach((element, i) => {

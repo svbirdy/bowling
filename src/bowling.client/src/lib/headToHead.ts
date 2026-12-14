@@ -1,4 +1,5 @@
 import type { ScoreHistoryEntry } from './types.ts'
+import { DUEL, readableText } from './colors.ts'
 
 /** Eine gemeinsame Partie zweier Spieler, aus Sicht von Spieler A. */
 export interface Meeting {
@@ -104,9 +105,7 @@ export const colorShare = (r: { wins: number; losses: number; ties: number }) =>
  * Zweipolige Skala für den Anteil gewonnener Duelle: Blau = vorne, Rot = hinten, Grau = ausgeglichen.
  * Abgestufte Klassen statt stufenloser Farben, damit die Unterschiede eindeutig ablesbar sind.
  */
-const AHEAD = ['#cce3fd', '#84b9f3', '#338ced', '#1b64be']
-const BEHIND = ['#fbd3d3', '#f4a0a0', '#ec6061', '#c42f30']
-const EVEN = '#efefef'
+const { ahead: AHEAD, behind: BEHIND, even: EVEN } = DUEL
 
 export const DUEL_SCALE = [
   { label: 'deutlich hinten', color: BEHIND[3] },
@@ -123,9 +122,7 @@ export const DUEL_SCALE = [
 /** Hintergrund- und Textfarbe für einen Anteil 0–1. */
 export function duelColor(share: number): { background: string; color: string } {
   const d = share - 0.5
-  const step = Math.abs(d) < 0.05 ? -1 : Math.abs(d) < 0.15 ? 0 : Math.abs(d) < 0.25 ? 1 : Math.abs(d) < 0.35 ? 2 : 3
-  if (step < 0) return { background: EVEN, color: '#1b1f2a' }
-  const background = (d > 0 ? AHEAD : BEHIND)[step]
-  // Weiße Schrift nur auf der dunkelsten Stufe: Erst dort reicht der Kontrast für WCAG AA (4,5:1).
-  return { background, color: step >= 3 ? '#ffffff' : '#1b1f2a' }
+  const step: number = Math.abs(d) < 0.05 ? -1 : Math.abs(d) < 0.15 ? 0 : Math.abs(d) < 0.25 ? 1 : Math.abs(d) < 0.35 ? 2 : 3
+  const background = step < 0 ? EVEN : (d > 0 ? AHEAD : BEHIND)[step]
+  return { background, color: readableText(background, DUEL.text, DUEL.textOnDark) }
 }

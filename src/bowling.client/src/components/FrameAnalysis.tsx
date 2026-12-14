@@ -5,12 +5,13 @@ import { combineFrameStats, summarizeFrames, type FrameSummary } from '../lib/fr
 import { formatNumber, formatPercent } from '../lib/format.ts'
 import { SERIES_COLORS } from '../lib/charts.ts'
 import type { PlayerFrameStats } from '../lib/types.ts'
+import { CHART } from '../lib/colors.ts'
 
 const PLAYER_COLOR = SERIES_COLORS[0]
-const GROUP_COLOR = '#98a2b3'
+const GROUP_COLOR = CHART.group
 const STRIKE_COLOR = SERIES_COLORS[0]
 const SPARE_COLOR = SERIES_COLORS[1]
-const OPEN_COLOR = '#d0d5dd'
+const OPEN_COLOR = CHART.open
 const ALL = 0
 
 const FRAME_LABELS = Array.from({ length: 10 }, (_, i) => String(i + 1))
@@ -122,7 +123,7 @@ function comparisonData(name: string, labels: string[], mine: number[], compare:
               borderDash: [5, 4],
               pointRadius: 4,
               pointHoverRadius: 6,
-              pointBorderColor: '#ffffff',
+              pointBorderColor: CHART.separator,
               pointBorderWidth: 2,
             },
           ]
@@ -174,7 +175,7 @@ function PointsPerFrameChart({ name, mine, compare }: ChartProps) {
 }
 
 function OutcomeChart({ mine }: { mine: FrameSummary }) {
-  const segment = { borderColor: '#ffffff', borderWidth: { top: 2 }, borderSkipped: false as const, maxBarThickness: 32 }
+  const segment = { borderColor: CHART.separator, borderWidth: { top: 2 }, borderSkipped: false as const, maxBarThickness: 32 }
   const data: ChartData<'bar', number[], string> = {
     labels: FRAME_LABELS,
     datasets: [

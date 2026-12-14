@@ -4,10 +4,11 @@ import type { ChartData, ChartOptions } from 'chart.js'
 import { formatNumber, formatPercent } from '../lib/format.ts'
 import { SERIES_COLORS } from '../lib/charts.ts'
 import type { ScoreHistoryEntry } from '../lib/types.ts'
+import { CHART } from '../lib/colors.ts'
 
 const BIN_WIDTH = 10
 const PLAYER_COLOR = SERIES_COLORS[0]
-const GROUP_COLOR = '#98a2b3'
+const GROUP_COLOR = CHART.group
 const ALL = 0
 
 interface Props {
@@ -88,7 +89,7 @@ export function ScoreDistributionChart({ history }: Props) {
               borderDash: [5, 4],
               pointRadius: 3,
               pointHoverRadius: 5,
-              pointBorderColor: '#ffffff',
+              pointBorderColor: CHART.separator,
               pointBorderWidth: 1.5,
               tension: 0.3,
             },

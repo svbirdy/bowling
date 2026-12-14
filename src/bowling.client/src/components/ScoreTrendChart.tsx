@@ -4,6 +4,7 @@ import type { ChartData, ChartOptions } from 'chart.js'
 import { formatDate, formatNumber } from '../lib/format.ts'
 import { formatShortDate, MAX_SERIES, movingAverage, SERIES_COLORS } from '../lib/charts.ts'
 import type { ScoreHistoryEntry } from '../lib/types.ts'
+import { CHART } from '../lib/colors.ts'
 
 const AVERAGE_WINDOW = 5
 const DEFAULT_SELECTION = 4
@@ -76,7 +77,7 @@ export function ScoreTrendChart({ history }: Props) {
           borderWidth: 2,
           pointRadius: mode === 'average' ? 0 : 4,
           pointHoverRadius: 6,
-          pointBorderColor: '#ffffff',
+          pointBorderColor: CHART.separator,
           pointBorderWidth: 2,
           tension: mode === 'average' ? 0.3 : 0,
           spanGaps: true,

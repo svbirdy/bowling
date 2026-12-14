@@ -5,10 +5,11 @@ import { formatShortDate, movingAverage, SERIES_COLORS } from '../lib/charts.ts'
 import { formatDate, formatNumber } from '../lib/format.ts'
 import type { PlayerGame } from '../lib/playerDetail.ts'
 import { navigate } from '../lib/router.ts'
+import { CHART } from '../lib/colors.ts'
 
 const AVERAGE_WINDOW = 5
 const PLAYER_COLOR = SERIES_COLORS[0]
-const GROUP_COLOR = '#98a2b3'
+const GROUP_COLOR = CHART.group
 
 interface Props {
   games: PlayerGame[]
@@ -27,7 +28,7 @@ export function PlayerFormChart({ games, groupAverage }: Props) {
           label: 'Einzelspiele',
           data: scores,
           showLine: false,
-          borderColor: '#ffffff',
+          borderColor: CHART.separator,
           backgroundColor: PLAYER_COLOR,
           pointRadius: 4,
           pointHoverRadius: 7,

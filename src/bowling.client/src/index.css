@@ -1,19 +1,23 @@
 :root {
+  /* Farben: Spiegel von UI in src/lib/colors.ts (dort beschrieben). */
   --navy: #14213d;
   --navy-2: #1f3263;
   --amber: #fca311;
   --amber-soft: #fff3dc;
+  --amber-text: #8a5300;
   --bg: #f4f5f8;
   --surface: #ffffff;
+  --on-dark: #ffffff;
   --border: #dde1ea;
   --text: #1b1f2a;
   --muted: #667085;
   --danger: #c0392b;
   --danger-soft: #fdecea;
-  --success: #17744a; /* dunkel genug für WCAG AA auf Weiß und --success-soft */
+  --success: #17744a;
   --success-soft: #e6f6ee;
+  --empty: #efefef;
   --radius: 10px;
-  --shadow: 0 1px 2px rgb(20 33 61 / 0.06), 0 2px 8px rgb(20 33 61 / 0.05);
+  --shadow: 0 1px 2px color-mix(in srgb, var(--navy) 6%, transparent), 0 2px 8px color-mix(in srgb, var(--navy) 5%, transparent);
   /* Um so viel rücken klebende Elemente nach unten, damit sie nicht unter der fixierten Kopfleiste verschwinden.
      --topbar-h misst die App nach (siehe App.tsx), falls die Leiste doch einmal umbricht. */
   --sticky-top: var(--topbar-h, 65px);
@@ -60,7 +64,7 @@ a {
   gap: 1.5rem;
   padding: 0.75rem 1.5rem;
   background: var(--navy);
-  color: white;
+  color: var(--on-dark);
   flex-wrap: wrap;
 }
 
@@ -68,7 +72,7 @@ a {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  color: white;
+  color: var(--on-dark);
   text-decoration: none;
   font-weight: 700;
   font-size: 1.2rem;
@@ -87,15 +91,15 @@ a {
 }
 
 .nav__link {
-  color: rgb(255 255 255 / 0.8);
+  color: color-mix(in srgb, var(--on-dark) 80%, transparent);
   text-decoration: none;
   padding: 0.4rem 0.8rem;
   border-radius: 999px;
 }
 
 .nav__link:hover {
-  color: white;
-  background: rgb(255 255 255 / 0.1);
+  color: var(--on-dark);
+  background: color-mix(in srgb, var(--on-dark) 10%, transparent);
 }
 
 .nav__link--active {
@@ -236,7 +240,7 @@ a {
   border-radius: var(--radius);
   background: var(--danger-soft);
   color: var(--danger);
-  border: 1px solid rgb(192 57 43 / 0.25);
+  border: 1px solid color-mix(in srgb, var(--danger) 25%, transparent);
 }
 
 .error-text {
@@ -251,7 +255,7 @@ textarea {
   padding: 0.45rem 0.6rem;
   border: 1px solid var(--border);
   border-radius: 8px;
-  background: white;
+  background: var(--surface);
   color: inherit;
   min-width: 0;
 }
@@ -316,7 +320,7 @@ label > textarea {
   padding: 0.45rem 0.9rem;
   border-radius: 8px;
   border: 1px solid var(--border);
-  background: white;
+  background: var(--surface);
   color: var(--text);
   cursor: pointer;
   text-decoration: none;
@@ -335,7 +339,7 @@ label > textarea {
 .button--primary {
   background: var(--navy);
   border-color: var(--navy);
-  color: white;
+  color: var(--on-dark);
 }
 
 .button--primary:hover:not(:disabled) {
@@ -384,7 +388,7 @@ label > textarea {
 
 .chip--live {
   background: var(--amber-soft);
-  color: #8a5300;
+  color: var(--amber-text);
 }
 
 .chip--done {
@@ -394,7 +398,7 @@ label > textarea {
 
 .chip--warn {
   background: var(--amber-soft);
-  color: #8a5300;
+  color: var(--amber-text);
 }
 
 /* Spieleliste */
@@ -574,7 +578,7 @@ label > textarea {
 
 .sheet--active {
   border-color: var(--amber);
-  box-shadow: 0 0 0 3px rgb(252 163 17 / 0.2);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--amber) 20%, transparent);
 }
 
 .sheet__name {
@@ -631,7 +635,7 @@ label > textarea {
   font-size: 0.7rem;
   text-align: center;
   background: var(--navy);
-  color: white;
+  color: var(--on-dark);
   padding: 0.1rem 0;
 }
 
@@ -682,7 +686,7 @@ label > textarea {
 
 .frame--total {
   background: var(--navy);
-  color: white;
+  color: var(--on-dark);
 }
 
 .frame--total .frame__number {
@@ -748,13 +752,13 @@ label > textarea {
 .pin-button--special {
   background: var(--navy);
   border-color: var(--navy);
-  color: white;
+  color: var(--on-dark);
 }
 
 .pin-button--special:hover:not(:disabled) {
   background: var(--navy-2);
   border-color: var(--navy-2);
-  color: white;
+  color: var(--on-dark);
 }
 
 .pinpad__actions {
@@ -1250,7 +1254,7 @@ label > textarea {
   padding: 0.1rem 0.6rem 0.1rem 0.15rem;
   border-radius: 999px;
   background: var(--amber-soft);
-  color: #8a5300;
+  color: var(--amber-text);
   font-size: 0.8rem;
   font-weight: 600;
 }
@@ -1317,7 +1321,7 @@ label > textarea {
 }
 
 .duel-matrix__cell button:hover {
-  border-color: rgb(20 33 61 / 0.35);
+  border-color: color-mix(in srgb, var(--navy) 35%, transparent);
 }
 
 .duel-matrix__cell button.is-selected {
@@ -1659,7 +1663,7 @@ a.attendance__mark:hover {
 }
 
 .attendance__mark--absent {
-  background: #efefef;
+  background: var(--empty);
 }
 
 .attendance__mark--before {
@@ -1729,7 +1733,7 @@ a.attendance__mark:hover {
   padding: 0.1rem 0.45rem;
   border-radius: 999px;
   background: var(--amber-soft);
-  color: #8a5300;
+  color: var(--amber-text);
   font-weight: 700;
   text-align: center;
 }
@@ -1772,6 +1776,6 @@ a.attendance__mark:hover {
   border: 1px solid var(--amber);
   border-radius: var(--radius);
   background: var(--amber-soft);
-  color: #8a5300;
+  color: var(--amber-text);
   box-shadow: var(--shadow);
 }

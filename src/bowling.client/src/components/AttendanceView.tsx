@@ -4,9 +4,10 @@ import type { RangeKey } from '../lib/dateRange.ts'
 import { formatDate, formatNumber, formatPercent } from '../lib/format.ts'
 import { playerHref } from '../lib/router.ts'
 import type { ScoreHistoryEntry } from '../lib/types.ts'
+import { ATTENDANCE_SHADES } from '../lib/colors.ts'
 
 /** Eine Farbe, hell → dunkel: je mehr Spiele an dem Abend, desto kräftiger. */
-const GAME_SHADES = ['#84b9f3', '#338ced', '#1b64be']
+const GAME_SHADES = ATTENDANCE_SHADES
 const monthFormat = new Intl.DateTimeFormat('de-DE', { month: 'short', year: '2-digit' })
 
 interface Props {

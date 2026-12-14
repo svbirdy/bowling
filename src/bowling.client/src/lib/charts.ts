@@ -1,3 +1,4 @@
+import { CHART, SERIES_COLORS } from './colors.ts'
 import {
   BarController,
   BarElement,
@@ -31,19 +32,15 @@ Chart.register(
 )
 
 Chart.defaults.font.family = "system-ui, 'Segoe UI', Roboto, sans-serif"
-Chart.defaults.color = '#667085' // --muted
-Chart.defaults.borderColor = '#e9ecf2' // dezente Gitterlinien
-Chart.defaults.plugins.tooltip.backgroundColor = '#14213d' // --navy
+Chart.defaults.color = CHART.label
+Chart.defaults.borderColor = CHART.grid
+Chart.defaults.plugins.tooltip.backgroundColor = CHART.tooltip
 Chart.defaults.plugins.tooltip.padding = 10
 Chart.defaults.plugins.tooltip.cornerRadius = 8
 Chart.defaults.plugins.legend.labels.usePointStyle = true
 Chart.defaults.plugins.legend.labels.boxHeight = 8
 
-/**
- * Kategorische Farben in fester Reihenfolge (auf Farbenblindheit geprüft).
- * Ein Spieler bekommt einen Platz und behält ihn – Farben werden nie neu verteilt.
- */
-export const SERIES_COLORS = ['#257de0', '#f47230', '#00b894', '#f2a600', '#ee7fac', '#008a17', '#6a4ce2', '#ec4647'] as const
+export { SERIES_COLORS }
 
 export const MAX_SERIES = SERIES_COLORS.length
 

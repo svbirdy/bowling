@@ -3,9 +3,10 @@ import { Chart } from 'react-chartjs-2'
 import type { ChartData, ChartOptions } from 'chart.js'
 import { formatNumber } from '../lib/format.ts'
 import type { PlayerStats } from '../lib/types.ts'
+import { CHART } from '../lib/colors.ts'
 
-const RANGE_COLOR = '#84b9f3'
-const AVERAGE_COLOR = '#14213d' // --navy
+const RANGE_COLOR = CHART.range
+const AVERAGE_COLOR = CHART.average
 const ROW_HEIGHT = 36
 
 interface Props {
@@ -48,7 +49,7 @@ export function PlayerComparisonChart({ stats }: Props) {
           label: 'Spanne schwächstes – bestes Spiel',
           data: rows.map((s) => [s.worst!, s.best!]),
           backgroundColor: RANGE_COLOR,
-          hoverBackgroundColor: '#519ced',
+          hoverBackgroundColor: CHART.rangeHover,
           borderRadius: 4,
           borderSkipped: false,
           barThickness: 16,
@@ -64,7 +65,7 @@ export function PlayerComparisonChart({ stats }: Props) {
       scales: {
         // Spannen brauchen keine Null-Basis: Achse knapp unter dem schwächsten Spiel beginnen lassen.
         x: { min: Math.max(0, Math.floor(Math.min(...rows.map((s) => s.worst!)) / 10) * 10 - 10), ticks: { precision: 0 } },
-        y: { grid: { display: false }, ticks: { color: '#1b1f2a', font: { weight: 600 } } },
+        y: { grid: { display: false }, ticks: { color: CHART.labelStrong, font: { weight: 600 } } },
       },
       plugins: {
         legend: { position: 'top', align: 'start' },
