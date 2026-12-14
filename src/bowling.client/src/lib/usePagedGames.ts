@@ -17,6 +17,25 @@ export interface PagedGames {
    * Ist schon die erste Seite fehlgeschlagen, wird sie erneut versucht.
    */
   loadMore: () => void
+  /** Übernimmt ein neues oder geändertes Spiel (z. B. von einem anderen Gerät) in die geladene Liste. */
+  upsert: (game: Game) => void
+  /** Entfernt ein gelöschtes Spiel aus der Liste. */
+  remove: (id: number) => void
+  /** Lädt die Liste von vorn (z. B. nach einer Verbindungsunterbrechung). */
+  reset: () => void
+}
+
+/**
+ * Fügt ein Spiel in die geladenen Spiele ein oder ersetzt es dort. Es gehört hinein, wenn es zum Spielerfilter passt
+ * und sein Spieltag im geladenen Bereich liegt (ältere Spieltage kommen mit der nächsten Seite). Sortiert wie der
+ * Server: neuester Spieltag zuerst, innerhalb eines Tages die höhere ID zuerst.
+ */
+export function mergeGame(games: Game[], game: Game, playerId: number | undefined, nextBefore: string | null): Game[] {
+  const rest = games.filter((g) => g.id !== game.id)
+  const matchesFilter = playerId === undefined || game.entries.some((e) => e.playerId === playerId)
+  const inLoadedRange = nextBefore === null || game.playedOn >= nextBefore
+  if (!matchesFilter || !inLoadedRange) return rest.length === games.length ? games : rest
+  return [...rest, game].sort((a, b) => b.playedOn.localeCompare(a.playedOn) || b.id - a.id)
 }
 
 interface State {
@@ -88,11 +107,35 @@ export function usePagedGames(playerId: number | undefined, days = PAGE_DAYS): P
     else if (hasMore) fetchPage(nextBefore, true)
   }, [current, hasMore, nextBefore, fetchPage])
 
+  const upsert = useCallback(
+    (game: Game) =>
+      setState((prev) => {
+        if (prev.key !== key || !prev.started) return prev
+        const games = mergeGame(prev.games, game, playerId, prev.nextBefore)
+        return games === prev.games ? prev : { ...prev, games }
+      }),
+    [key, playerId],
+  )
+
+  const remove = useCallback(
+    (id: number) =>
+      setState((prev) => (prev.games.some((g) => g.id === id) ? { ...prev, games: prev.games.filter((g) => g.id !== id) } : prev)),
+    [],
+  )
+
+  const reset = useCallback(() => {
+    inFlight.current = null
+    fetchPage(null, false)
+  }, [fetchPage])
+
   return {
     games: current ? state.games : undefined,
     hasMore,
     loading: loading || (!current && !error),
     error,
     loadMore,
+    upsert,
+    remove,
+    reset,
   }
 }

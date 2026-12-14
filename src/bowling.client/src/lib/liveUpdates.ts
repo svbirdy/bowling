@@ -1,5 +1,5 @@
-import { useSyncExternalStore } from 'react'
-import { clientId, emitDataChanged, type DataChange } from './api.ts'
+import { useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react'
+import { clientId, emitDataChanged, onDataChanged, type DataChange } from './api.ts'
 import type { ServerChange } from './types.ts'
 
 /** Der Server schickt alle 20 s ein `ping`. Bleibt so lange alles still, gilt die Verbindung als tot. */
@@ -47,6 +47,19 @@ export function useLiveStatus(): LiveStatus {
     getLiveStatus,
   )
 }
+
+/** Ruft `listener` bei jeder Änderung auf, solange die Komponente angezeigt wird (immer mit der aktuellen Fassung). */
+export function useDataChanges(listener: (change: DataChange) => void) {
+  const current = useRef(listener)
+  useLayoutEffect(() => {
+    current.current = listener
+  })
+  useEffect(() => onDataChanged((change) => current.current(change)), [])
+}
+
+/** Änderungen anderer Geräte, nach denen Auswertungen neu geladen werden sollten (oder: Verbindung war unterbrochen). */
+export const changesResults = (change: DataChange) =>
+  change.source === 'resync' || (change.source === 'remote' && change.affectsResults)
 
 /**
  * Verbindet sich mit /api/events und reicht Änderungen anderer Geräte an `onDataChanged` weiter. Eigene Änderungen

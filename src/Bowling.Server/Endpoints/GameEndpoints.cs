@@ -123,7 +123,7 @@ public static class GameEndpoints
             db.Games.Add(game);
             await db.SaveChangesAsync(ct);
             var saved = await Query(db).FirstAsync(g => g.Id == game.Id, ct);
-            feed.Publish(http, "game", "created", saved.Id, saved.UpdatedAtUtc);
+            feed.Publish(http, "game", "created", saved.Id, saved.UpdatedAtUtc, affectsResults: ResultKey(saved).Length > 0);
             return TypedResults.Created($"/api/games/{game.Id}", ToDto(saved));
         });
 
@@ -140,6 +140,7 @@ public static class GameEndpoints
                 return TypedResults.Conflict(ToDto(await Query(db).FirstAsync(g => g.Id == id, ct)));
             }
 
+            var resultsBefore = ResultKey(game);
             if (await Apply(game, request, db, ct) is { } problem) return problem;
 
             game.UpdatedAtUtc = NextStamp(game.UpdatedAtUtc);
@@ -155,17 +156,18 @@ public static class GameEndpoints
             }
 
             var saved = await Query(db).FirstAsync(g => g.Id == id, ct);
-            feed.Publish(http, "game", "updated", id, saved.UpdatedAtUtc);
+            feed.Publish(http, "game", "updated", id, saved.UpdatedAtUtc, affectsResults: ResultKey(saved) != resultsBefore);
             return TypedResults.Ok(ToDto(saved));
         });
 
         group.MapDelete("/{id:int}", async Task<Results<NoContent, NotFound>> (
             int id, BowlingDbContext db, ChangeFeed feed, HttpContext http, CancellationToken ct) =>
         {
+            var hadResults = await db.GameEntries.AnyAsync(e => e.GameId == id && e.IsComplete, ct);
             var deleted = await db.Games.Where(g => g.Id == id).ExecuteDeleteAsync(ct);
             if (deleted == 0) return TypedResults.NotFound();
 
-            feed.Publish(http, "game", "deleted", id);
+            feed.Publish(http, "game", "deleted", id, affectsResults: hadResults);
             return TypedResults.NoContent();
         });
 
@@ -185,6 +187,18 @@ public static class GameEndpoints
     {
         var now = DateTime.UtcNow;
         return now.Ticks > previous.Ticks ? now : new DateTime(previous.Ticks + 1, DateTimeKind.Utc);
+    }
+
+    /// <summary>
+    /// Was die Auswertungen von diesem Spiel sehen: Datum und die Würfe der abgeschlossenen Spielzettel. Leer, solange
+    /// keiner abgeschlossen ist. Ändert sich der Schlüssel, ändern sich Statistiken, Historie und Rekorde.
+    /// </summary>
+    internal static string ResultKey(Game game)
+    {
+        var complete = game.Entries.Where(e => e.IsComplete).OrderBy(e => e.PlayerId).ToList();
+        return complete.Count == 0
+            ? string.Empty
+            : $"{game.PlayedOn:O}|{string.Join(";", complete.Select(e => $"{e.PlayerId}:{string.Join(",", e.Rolls)}"))}";
     }
 
     private static IQueryable<Game> Query(BowlingDbContext db) =>

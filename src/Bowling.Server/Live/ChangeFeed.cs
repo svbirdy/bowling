@@ -7,7 +7,11 @@ namespace Bowling.Server.Live;
 /// <param name="Action"><c>created</c>, <c>updated</c> oder <c>deleted</c>.</param>
 /// <param name="UpdatedAtUtc">Neuer Stand eines Spiels (sonst <c>null</c>).</param>
 /// <param name="Origin">Kennung des Browser-Tabs, der die Änderung ausgelöst hat (Header <c>X-Client-Id</c>).</param>
-public sealed record DataChangeDto(string Entity, string Action, int Id, DateTime? UpdatedAtUtc, string? Origin);
+/// <param name="AffectsResults">
+/// Ändert die Auswertungen: abgeschlossene Ergebnisse (Spieler, Punkte, Datum), Namen oder Teams. Ein weiterer Wurf in
+/// einem laufenden Spiel tut das nicht – Statistikseiten müssen dann nicht neu laden.
+/// </param>
+public sealed record DataChangeDto(string Entity, string Action, int Id, DateTime? UpdatedAtUtc, string? Origin, bool AffectsResults = true);
 
 /// <summary>
 /// Verteilt Änderungen an alle verbundenen Geräte (siehe <c>GET /api/events</c>). Jeder Abonnent hat einen begrenzten
@@ -54,11 +58,11 @@ public sealed class ChangeFeed
     }
 
     /// <summary>Meldet eine Änderung; der Ursprung wird aus dem Header der auslösenden Anfrage gelesen.</summary>
-    public void Publish(HttpContext http, string entity, string action, int id, DateTime? updatedAtUtc = null)
+    public void Publish(HttpContext http, string entity, string action, int id, DateTime? updatedAtUtc = null, bool affectsResults = true)
     {
         var origin = http.Request.Headers[ClientIdHeader].ToString();
         Publish(new DataChangeDto(entity, action, id, updatedAtUtc,
-            origin.Length is > 0 and <= MaxClientIdLength ? origin : null));
+            origin.Length is > 0 and <= MaxClientIdLength ? origin : null, affectsResults));
     }
 
     private void Remove(Channel<DataChangeDto> channel)

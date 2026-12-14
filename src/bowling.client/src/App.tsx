@@ -1,3 +1,4 @@
+import { LiveRefresh } from './components/LiveRefresh.tsx'
 import { NetworkBadge } from './components/NetworkBadge.tsx'
 import { api } from './lib/api.ts'
 import { useRoute, type Route } from './lib/router.ts'
@@ -24,9 +25,18 @@ function Page({ route }: { route: Route }) {
     case 'players':
       return <PlayersPage />
     case 'player':
-      return <PlayerPage key={route.id} playerId={route.id} range={route.range} />
+      return (
+        <LiveRefresh key={route.id}>
+          <PlayerPage playerId={route.id} range={route.range} />
+        </LiveRefresh>
+      )
     case 'stats':
-      return <StatsPage tab={route.tab} range={route.range} />
+      // Der Spielabend wird am Abend selbst verfolgt: dort neue Ergebnisse sofort zeigen.
+      return (
+        <LiveRefresh auto={route.tab === 'evenings'}>
+          <StatsPage tab={route.tab} range={route.range} />
+        </LiveRefresh>
+      )
     default:
       return <GamesPage playerId={route.playerId} />
   }

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react'
-import { api } from '../lib/api.ts'
+import { api, ApiError } from '../lib/api.ts'
+import { useDataChanges } from '../lib/liveUpdates.ts'
 import { formatDate, formatNumber } from '../lib/format.ts'
 import { groupGameDays, isRunning, type GameDay } from '../lib/gameDays.ts'
 import { gamesHref, navigate } from '../lib/router.ts'
@@ -11,6 +12,9 @@ interface Props {
   /** Nur Spiele dieses Spielers (aus der URL, ?spieler=) */
   playerId?: number
 }
+
+/** So lange werden Meldungen über geänderte Spiele gesammelt, bevor sie geholt werden. */
+const LIVE_BATCH_MS = 300
 
 const gamesLabel = (n: number) => `${n} ${n === 1 ? 'Spiel' : 'Spiele'}`
 
@@ -27,6 +31,41 @@ export function GamesPage({ playerId }: Props) {
       .map((game) => ({ game, date: game.playedOn, number: numbers.get(game.id) }))
   }, [days, runningGames.data])
   const playerName = players.data?.find((p) => p.id === playerId)?.name
+
+  // Live: Änderungen anderer Geräte übernehmen. Kurz hintereinander eintreffende Meldungen (ein Wurf nach dem anderen)
+  // werden gesammelt; jedes geänderte Spiel wird dann einmal geholt.
+  const changedGames = useRef(new Set<number>())
+  const flushTimer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  const { upsert, remove, reset } = games
+  const reloadRunning = runningGames.reload
+  const reloadPlayers = players.reload
+  useEffect(() => () => clearTimeout(flushTimer.current), [])
+  useDataChanges((change) => {
+    if (change.source === 'local') return
+    if (change.source === 'resync') {
+      reset()
+      reloadRunning()
+      reloadPlayers()
+      return
+    }
+    if (change.entity === 'player') reloadPlayers()
+    if (change.entity !== 'game') return
+    if (change.action === 'deleted') {
+      remove(change.id)
+      reloadRunning()
+      return
+    }
+    changedGames.current.add(change.id)
+    clearTimeout(flushTimer.current)
+    flushTimer.current = setTimeout(() => {
+      const ids = [...changedGames.current]
+      changedGames.current.clear()
+      reloadRunning()
+      for (const id of ids) {
+        api.games.get(id).then(upsert, (e: unknown) => e instanceof ApiError && e.status === 404 && remove(id))
+      }
+    }, LIVE_BATCH_MS)
+  })
 
   return (
     <section className="stack">

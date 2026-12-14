@@ -96,8 +96,8 @@ function store(key: string, data: ScoreHistoryEntry[]) {
 }
 
 // Änderungen an Spielen oder Spielern, eigene wie die anderer Geräte, machen jede gespeicherte Historie ungültig.
-// Teams kommen in der Historie nicht vor.
+// Teams kommen in der Historie nicht vor, Würfe in laufenden Spielen auch nicht.
 onDataChanged((change) => {
-  if (change?.source === 'remote' && change.entity === 'team') return
+  if (change?.source === 'remote' && (change.entity === 'team' || !change.affectsResults)) return
   invalidateHistory()
 })

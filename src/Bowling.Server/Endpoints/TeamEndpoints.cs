@@ -37,7 +37,7 @@ public static class TeamEndpoints
             var team = new Team { Name = name! };
             db.Teams.Add(team);
             await db.SaveChangesAsync(ct);
-            feed.Publish(http, "team", "created", team.Id);
+            feed.Publish(http, "team", "created", team.Id, affectsResults: false);
             return TypedResults.Created($"/api/teams/{team.Id}", ToDto(team));
         });
 

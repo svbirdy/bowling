@@ -79,6 +79,8 @@ export interface ServerChange {
   updatedAtUtc: string | null
   /** Tab-Kennung des Auslösers */
   origin: string | null
+  /** Ändert Auswertungen (abgeschlossene Ergebnisse, Namen, Teams) – ein weiterer Wurf in einem laufenden Spiel nicht. */
+  affectsResults: boolean
 }
 
 export interface PlayerStats {

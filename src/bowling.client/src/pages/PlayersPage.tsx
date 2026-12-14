@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api } from '../lib/api.ts'
+import { useDataChanges } from '../lib/liveUpdates.ts'
 import { playerHref } from '../lib/router.ts'
 import type { Player, Team } from '../lib/types.ts'
 import { useAsync } from '../lib/useAsync.ts'
@@ -7,6 +8,13 @@ import { useAsync } from '../lib/useAsync.ts'
 export function PlayersPage() {
   const players = useAsync(() => api.players.list(), [])
   const teams = useAsync(() => api.teams.list(), [])
+  // Spieler und Teams, die auf anderen Geräten angelegt oder geändert wurden, sofort zeigen
+  useDataChanges((change) => {
+    if (change.source === 'resync' || (change.source === 'remote' && change.entity !== 'game')) {
+      players.reload()
+      teams.reload()
+    }
+  })
   const [name, setName] = useState('')
   const [teamId, setTeamId] = useState<number | null>(null)
   const [teamName, setTeamName] = useState('')

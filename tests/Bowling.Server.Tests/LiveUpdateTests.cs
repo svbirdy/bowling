@@ -117,6 +117,42 @@ public sealed class LiveUpdateApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Only_changes_to_finished_results_are_flagged_as_affecting_results()
+    {
+        using var stream = await OpenEventsAsync();
+        Assert.Equal("ready", (await stream.NextAsync()).Event);
+        int[] complete = [.. Enumerable.Repeat(1, 20)];
+        int[] completeOther = [.. Enumerable.Repeat(2, 20)];
+
+        var game = await CreateGameAsync(); // Spieler anlegen: nein, laufendes Spiel anlegen: nein
+        var current = game.UpdatedAtUtc;
+        async Task<DateTime> Put(int[] rolls, DateOnly? playedOn = null)
+        {
+            var response = await _client.PutAsJsonAsync($"/api/games/{game.Id}", new SaveGameRequest(
+                playedOn ?? game.PlayedOn, null, null, [new SaveGameEntryRequest(game.Entries[0].PlayerId, rolls)], current));
+            Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+            return current = (await response.Content.ReadFromJsonAsync<GameDto>())!.UpdatedAtUtc;
+        }
+
+        await Put(MoreRolls);                                 // weiterer Wurf: nein
+        await Put(complete);                                  // Spiel beendet: ja
+        await Put(complete);                                  // nichts geändert: nein
+        await Put(completeOther);                             // Würfe korrigiert: ja
+        await Put(completeOther, new DateOnly(2026, 1, 2));   // Datum geändert: ja
+        await Put(Unfinished);                                // wieder offen: ja
+        Assert.Equal(HttpStatusCode.NoContent, (await _client.DeleteAsync($"/api/games/{game.Id}")).StatusCode); // laufend gelöscht: nein
+
+        var flags = new List<bool>();
+        for (var i = 0; i < 9; i++)
+        {
+            var item = await stream.NextAsync();
+            flags.Add(JsonSerializer.Deserialize<DataChangeDto>(item.Data, Json)!.AffectsResults);
+        }
+
+        Assert.Equal([false, false, false, true, false, true, true, true, false], flags);
+    }
+
+    [Fact]
     public async Task Closing_the_stream_unsubscribes()
     {
         var feed = _factory.Services.GetRequiredService<ChangeFeed>();

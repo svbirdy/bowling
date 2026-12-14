@@ -35,7 +35,7 @@ public static class PlayerEndpoints
             var player = new Player { Name = name!, Team = team };
             db.Players.Add(player);
             await db.SaveChangesAsync(ct);
-            feed.Publish(http, "player", "created", player.Id);
+            feed.Publish(http, "player", "created", player.Id, affectsResults: false);
             return TypedResults.Created($"/api/players/{player.Id}",
                 new PlayerDto(player.Id, player.Name, team?.Id, team?.Name, player.CreatedAtUtc, 0));
         });

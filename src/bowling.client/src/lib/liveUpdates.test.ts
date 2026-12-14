@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DataChange } from './api.ts'
 
-vi.mock('./api.ts', () => ({ clientId: 'own-tab', emitDataChanged: () => {} }))
+vi.mock('./api.ts', () => ({ clientId: 'own-tab', emitDataChanged: () => {}, onDataChanged: () => () => {} }))
 
 const { getLiveStatus, LIVE_STALE_AFTER_MS, startLiveUpdates } = await import('./liveUpdates.ts')
 
