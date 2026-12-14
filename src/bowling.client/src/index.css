@@ -1047,10 +1047,14 @@ label > textarea {
 
 /* Legende der Meilensteine */
 .milestone-legend {
-  margin: 0 1rem 0.75rem;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   padding: 0.5rem 0.75rem;
+}
+
+/* In der Tabellenkarte fehlt das Karten-Padding. */
+.table-wrap > .milestone-legend {
+  margin: 0 1rem 0.75rem;
 }
 
 .milestone-legend summary {

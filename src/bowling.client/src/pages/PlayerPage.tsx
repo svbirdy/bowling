@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import '../lib/charts.ts'
 import { FormArrow } from '../components/FormArrow.tsx'
 import { FrameAnalysis } from '../components/FrameAnalysis.tsx'
+import { MilestoneLegend } from '../components/MilestoneLegend.tsx'
 import { PlayerFormChart } from '../components/PlayerFormChart.tsx'
 import { PlayerRadar } from '../components/PlayerRadar.tsx'
 import { RangeFilter } from '../components/RangeFilter.tsx'
@@ -248,6 +249,8 @@ function MilestonesCard({ records, playerId, isFiltered }: { records: RecordBook
         })}
       </ul>
 
+      <MilestoneLegend definitions={records.definitions} />
+
       {placements.length > 0 && (
         <div className="stack stack--tight">
           <h3>In den Bestenlisten</h3>
@@ -278,7 +281,7 @@ function MilestonesCard({ records, playerId, isFiltered }: { records: RecordBook
           <h3>Zuletzt erreicht</h3>
           <ul className="milestone-feed">
             {events.map((e, i) => (
-              <li key={`${e.gameId}-${e.key}-${i}`}>
+              <li key={`${e.gameId}-${e.key}-${i}`} title={records.definitions.find((d) => d.key === e.key)?.description}>
                 <span className="badge" aria-hidden="true">
                   {MILESTONE_ICONS[e.key]}
                 </span>
