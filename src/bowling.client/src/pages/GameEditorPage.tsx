@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { PinPad } from '../components/PinPad.tsx'
+import { MilestoneLegend } from '../components/MilestoneLegend.tsx'
 import { ScoreSheet } from '../components/ScoreSheet.tsx'
 import { api, ApiError } from '../lib/api.ts'
 import { today } from '../lib/format.ts'
@@ -50,7 +51,10 @@ export function GameEditorPage({ gameId }: Props) {
 
   // Meilensteine und Bestleistungen dieses Spiels (nach jedem Speichern neu geladen).
   const highlights = useAsync(
-    () => (gameId === undefined ? Promise.resolve([]) : api.records().then((r) => r.events.filter((e) => e.gameId === gameId))),
+    () =>
+      gameId === undefined
+        ? Promise.resolve({ events: [], definitions: [] })
+        : api.records().then((r) => ({ events: r.events.filter((e) => e.gameId === gameId), definitions: r.definitions })),
     [gameId, savedJson],
   )
 
@@ -258,9 +262,10 @@ export function GameEditorPage({ gameId }: Props) {
                 active={p.playerId === activeId}
                 onSelect={() => setActiveId(p.playerId)}
                 onRemove={() => removePlayer(p.playerId)}
-                highlights={highlights.data?.filter((h) => h.playerId === p.playerId)}
+                highlights={highlights.data?.events.filter((h) => h.playerId === p.playerId)}
               />
             ))}
+            {highlights.data && highlights.data.events.length > 0 && <MilestoneLegend definitions={highlights.data.definitions} />}
           </div>
           {active && activeState && (
             <aside className="editor__side">
