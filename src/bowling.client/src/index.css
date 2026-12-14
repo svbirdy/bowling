@@ -10,7 +10,7 @@
   --muted: #667085;
   --danger: #c0392b;
   --danger-soft: #fdecea;
-  --success: #1e8e5a;
+  --success: #17744a; /* dunkel genug für WCAG AA auf Weiß und --success-soft */
   --success-soft: #e6f6ee;
   --radius: 10px;
   --shadow: 0 1px 2px rgb(20 33 61 / 0.06), 0 2px 8px rgb(20 33 61 / 0.05);
@@ -585,6 +585,17 @@ label > textarea {
 
 .sheet__player {
   font-weight: 700;
+}
+
+/* Name als Schaltfläche zum Auswählen des Spielers: sieht aus wie Text. */
+.sheet__select {
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 700;
+  color: inherit;
+  cursor: pointer;
 }
 
 .sheet__error {
@@ -1318,7 +1329,6 @@ label > textarea {
   font-size: 0.7rem;
   font-weight: 600;
   margin-left: 0.15rem;
-  opacity: 0.8;
 }
 
 .duel-matrix__self {
@@ -1476,9 +1486,15 @@ label > textarea {
   font-size: 0.9rem;
 }
 
+/* Nicht erreicht: mit Grautönen statt Transparenz gedämpft, damit der Text lesbar bleibt (WCAG AA). */
 .milestone-chip--missing {
-  opacity: 0.45;
   border-style: dashed;
+  color: var(--muted);
+}
+
+.milestone-chip--missing .badge {
+  background: var(--bg);
+  color: var(--muted);
 }
 
 /* Formpfeil */
@@ -1620,9 +1636,26 @@ label > textarea {
   vertical-align: middle;
 }
 
+/* Als Link mindestens 24 × 24 px groß (WCAG 2.5.8): Rand aus Innenabstand, der nicht gefärbt wird und den der
+   negative Außenabstand im Layout wieder ausgleicht. Das sichtbare Kästchen bleibt so groß wie die übrigen. */
+a.attendance__mark {
+  box-sizing: content-box;
+  padding: 0.2rem;
+  margin: -0.2rem;
+  border-radius: 7px;
+  background-clip: content-box;
+}
+
+.attendance__sticky .player-link {
+  display: inline-block;
+  min-width: 24px;
+  padding-block: 3px;
+  margin-block: -3px;
+}
+
 a.attendance__mark:hover {
   outline: 2px solid var(--navy);
-  outline-offset: 1px;
+  outline-offset: -2px; /* knapp um das sichtbare Kästchen, nicht um den unsichtbaren Rand */
 }
 
 .attendance__mark--absent {

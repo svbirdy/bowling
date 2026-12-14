@@ -22,16 +22,18 @@ export function ScoreSheet({ name, state, active = false, onSelect, onRemove, hi
     return condition ? `${condition} – ${h.detail}` : h.detail
   }
   return (
-    <div
-      className={`sheet${active ? ' sheet--active' : ''}${interactive ? ' sheet--interactive' : ''}`}
-      onClick={onSelect}
-      role={interactive ? 'button' : undefined}
-      tabIndex={interactive ? 0 : undefined}
-      aria-pressed={interactive ? active : undefined}
-      onKeyDown={interactive ? (e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onSelect?.()) : undefined}
-    >
+    // Mit der Maus wählt ein Klick irgendwo auf den Zettel den Spieler. Für Tastatur und Screenreader ist der Name die
+    // Schaltfläche (der ganze Zettel kann keine sein, weil er die Entfernen-Schaltfläche enthält); ihr Klick
+    // erreicht ebenfalls den Handler des Zettels.
+    <div className={`sheet${active ? ' sheet--active' : ''}${interactive ? ' sheet--interactive' : ''}`} onClick={onSelect}>
       <div className="sheet__name">
-        <span className="sheet__player">{name}</span>
+        {interactive ? (
+          <button type="button" className="sheet__player sheet__select" aria-pressed={active}>
+            {name}
+          </button>
+        ) : (
+          <span className="sheet__player">{name}</span>
+        )}
         {state.isComplete ? <span className="chip chip--done">fertig</span> : active ? <span className="chip chip--live">am Zug</span> : null}
         {onRemove && (
           <button

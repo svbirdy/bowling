@@ -115,7 +115,8 @@ function Matrix({ h2h, selected, onSelect }: { h2h: HeadToHead; selected: [numbe
                       className={isSelected ? 'is-selected' : undefined}
                       aria-pressed={isSelected}
                       title={describe(a.name, b.name, r)}
-                      aria-label={describe(a.name, b.name, r)}
+                      // Sichtbarer Text vorn im Namen, damit Sprachsteuerung die Schaltfläche findet (WCAG 2.5.3).
+                      aria-label={`${balance(r)}${r.ties > 0 ? `=${r.ties}` : ''} – ${describe(a.name, b.name, r)}`}
                       onClick={() => onSelect([a.id, b.id])}
                     >
                       {balance(r)}

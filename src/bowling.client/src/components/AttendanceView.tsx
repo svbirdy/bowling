@@ -139,7 +139,8 @@ function Cell({ cell, date, name }: { cell: AttendanceCell; date: string; name: 
   return (
     <a
       className="attendance__mark"
-      style={{ background: shade }}
+      // backgroundColor statt background: Die Kurzform würde background-clip aus dem CSS zurücksetzen.
+      style={{ backgroundColor: shade }}
       href={`#/games/${cell.firstGameId}`}
       title={`${formatDate(date)}: ${name} · ${cell.games} ${cell.games === 1 ? 'Spiel' : 'Spiele'} · Ø ${formatNumber(cell.average)}`}
     >

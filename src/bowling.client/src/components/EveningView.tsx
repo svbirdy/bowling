@@ -264,7 +264,8 @@ function GameNumberCard({ evenings }: { evenings: Evening[] }) {
       ) : (
         <div className="evening-effect">
           <GameNumberChart stats={stats} />
-          <div className="table-wrap">
+          {/* Fokussierbar, damit sich die Tabelle auf schmalen Bildschirmen auch per Tastatur seitlich scrollen lässt. */}
+          <div className="table-wrap" tabIndex={0} role="region" aria-label="Ergebnisse nach Spiel des Abends">
             <table className="table">
               <thead>
                 <tr>

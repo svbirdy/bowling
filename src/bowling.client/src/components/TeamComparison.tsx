@@ -198,7 +198,8 @@ function TeamTrendChart({ teams, colors }: { teams: TeamStats[]; colors: Map<num
 
 function TeamTable({ teams, colors }: { teams: TeamStats[]; colors: Map<number, string> }) {
   return (
-    <div className="card table-wrap">
+    // Fokussierbar, damit sich die Tabelle auf schmalen Bildschirmen auch per Tastatur seitlich scrollen lässt.
+    <div className="card table-wrap" tabIndex={0} role="region" aria-label="Teamtabelle">
       <table className="table">
         <thead>
           <tr>

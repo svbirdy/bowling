@@ -126,5 +126,6 @@ export function duelColor(share: number): { background: string; color: string } 
   const step = Math.abs(d) < 0.05 ? -1 : Math.abs(d) < 0.15 ? 0 : Math.abs(d) < 0.25 ? 1 : Math.abs(d) < 0.35 ? 2 : 3
   if (step < 0) return { background: EVEN, color: '#1b1f2a' }
   const background = (d > 0 ? AHEAD : BEHIND)[step]
-  return { background, color: step >= 2 ? '#ffffff' : '#1b1f2a' }
+  // Weiße Schrift nur auf der dunkelsten Stufe: Erst dort reicht der Kontrast für WCAG AA (4,5:1).
+  return { background, color: step >= 3 ? '#ffffff' : '#1b1f2a' }
 }
