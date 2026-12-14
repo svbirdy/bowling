@@ -226,32 +226,6 @@ export function GameEditorPage({ gameId }: Props) {
     setHistory([])
   }
 
-  // Tastatureingabe für den aktiven Spieler
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
-        e.preventDefault()
-        if (canSave) void save()
-        return
-      }
-      const target = e.target as HTMLElement | null
-      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
-      if (e.ctrlKey || e.metaKey || e.altKey || !activeState) return
-      if (e.key === 'Backspace') {
-        e.preventDefault()
-        undo()
-        return
-      }
-      const pins = inputToPins(e.key, activeState)
-      if (pins !== null) {
-        e.preventDefault()
-        roll(pins)
-      }
-    }
-    window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
-  })
-
   const addPlayers = (toAdd: { id: number; name: string }[]) => {
     setDraft((d) => {
       const fresh = toAdd.filter(
@@ -344,6 +318,33 @@ export function GameEditorPage({ gameId }: Props) {
   }
 
   const canSave = !saving && !gone && draft.participants.length > 0 && !hasInvalid && (dirty || gameId === undefined)
+
+  // Tastatureingabe für den aktiven Spieler
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        if (canSave) void save()
+        return
+      }
+      const target = e.target as HTMLElement | null
+      if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
+      if (e.ctrlKey || e.metaKey || e.altKey || !activeState) return
+      if (e.key === 'Backspace') {
+        e.preventDefault()
+        undo()
+        return
+      }
+      const pins = inputToPins(e.key, activeState)
+      if (pins !== null) {
+        e.preventDefault()
+        roll(pins)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  })
+
   // Bestehende Spiele werden automatisch gespeichert – außer bei einem Konflikt, bis der geklärt ist.
   const canAutoSave =
     gameId !== undefined && !loading && !gone && !conflict && draft.participants.length > 0 && !hasInvalid && JSON.stringify(draft) !== failedJson
