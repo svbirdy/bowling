@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 88 64" role="img" aria-label="BHDQ Bowling World">
+  <defs>
+    <radialGradient id="ball" cx="0.32" cy="0.25" r="0.85">
+      <stop offset="0" stop-color="#f6505a"/>
+      <stop offset="1" stop-color="#a80f26"/>
+    </radialGradient>
+    <!-- Buchstaben als Linienzüge (Ursprung oben links, Versalhöhe 12) -->
+    <g id="letters">
+      <path d="M0 6H4.5a3 3 0 0 1 0 6H0V0H4a3 3 0 0 1 0 6"/>
+      <path d="M11.5 0V12M18.5 0V12M11.5 6H18.5"/>
+      <path d="M22.5 0V12H24.5a6 6 0 0 0 0-12Z"/>
+      <circle cx="40.5" cy="6" r="6"/>
+      <path d="M42.25 9.75L46 13.5"/>
+    </g>
+  </defs>
+
+  <!-- Bewegungsstreifen -->
+  <g stroke="#fca311" stroke-width="3" stroke-linecap="round">
+    <path d="M9 13H21"/>
+    <path d="M3 20.5H16"/>
+    <path d="M12 6H27" opacity="0.6"/>
+  </g>
+
+  <circle cx="45" cy="29" r="26" fill="url(#ball)"/>
+  <g fill="#14213d">
+    <circle cx="49" cy="10.5" r="2.8"/>
+    <circle cx="57" cy="13" r="2.8"/>
+    <circle cx="51.5" cy="18.5" r="3.2"/>
+  </g>
+
+  <g transform="translate(12 29) rotate(-5) scale(1.5) skewX(-14)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <use href="#letters" stroke="#14213d" stroke-width="6.4"/>
+    <use href="#letters" stroke="#fff" stroke-width="3.4"/>
+  </g>
+</svg>
