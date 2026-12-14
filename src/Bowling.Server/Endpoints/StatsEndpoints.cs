@@ -80,6 +80,62 @@ public static class StatsEndpoints
                 .ToList();
         }).WithTags("Statistik");
 
+        // Teamvergleich nach aktueller Teamzugehörigkeit; Spieler ohne Team bleiben außen vor.
+        api.MapGet("/stats/teams", async (BowlingDbContext db, CancellationToken ct) =>
+        {
+            var teams = await db.Teams.AsNoTracking()
+                .Include(t => t.Players)
+                .OrderBy(t => t.Name)
+                .ToListAsync(ct);
+            var entries = await db.GameEntries.AsNoTracking()
+                .Where(e => e.IsComplete && e.Player.TeamId != null)
+                .Select(e => new { e.GameId, e.Game.PlayedOn, e.PlayerId, PlayerName = e.Player.Name, TeamId = e.Player.TeamId!.Value, e.Score, e.Strikes, e.Spares })
+                .ToListAsync(ct);
+
+            // Duelle: je Spiel der Schnitt jedes beteiligten Teams.
+            var duels = entries
+                .GroupBy(e => e.GameId)
+                .Select(g => g.GroupBy(e => e.TeamId).ToDictionary(t => t.Key, t => t.Average(e => e.Score)))
+                .Where(byTeam => byTeam.Count > 1)
+                .ToList();
+
+            return teams
+                .Select(team =>
+                {
+                    var own = entries.Where(e => e.TeamId == team.Id).ToList();
+                    var count = own.Count;
+                    var best = own.OrderByDescending(e => e.Score).FirstOrDefault();
+                    var played = duels.Where(d => d.ContainsKey(team.Id)).ToList();
+
+                    return new TeamStatsDto(
+                        team.Id,
+                        team.Name,
+                        team.Players
+                            .OrderBy(p => p.Name)
+                            .Select(p =>
+                            {
+                                var scores = own.Where(e => e.PlayerId == p.Id).Select(e => e.Score).ToList();
+                                return new TeamMemberStatsDto(p.Id, p.Name, scores.Count, scores.Count > 0 ? Math.Round(scores.Average(), 1) : null);
+                            })
+                            .ToList(),
+                        count,
+                        count > 0 ? Math.Round(own.Average(e => e.Score), 1) : null,
+                        best?.Score,
+                        best?.PlayerName,
+                        count > 0 ? Math.Round((double)own.Sum(e => e.Strikes) / count, 1) : null,
+                        count > 0 ? Math.Round((double)own.Sum(e => e.Spares) / count, 1) : null,
+                        played.Count,
+                        played.Count(d => d[team.Id] == d.Values.Max()),
+                        own.GroupBy(e => e.PlayedOn)
+                            .OrderBy(g => g.Key)
+                            .Select(g => new TeamDayDto(g.Key, Math.Round(g.Average(e => e.Score), 1), g.Count()))
+                            .ToList());
+                })
+                .OrderByDescending(t => t.Average ?? -1)
+                .ThenBy(t => t.TeamName)
+                .ToList();
+        }).WithTags("Statistik");
+
         // Auswertung je Frame (Punkte, Strike/Spare/offen, erster Wurf) pro Spieler mit abgeschlossenen Spielen.
         api.MapGet("/stats/frames", async (BowlingDbContext db, CancellationToken ct) =>
         {

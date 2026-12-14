@@ -61,6 +61,30 @@ public sealed record PlayerFrameStatsDto(
     IReadOnlyList<FrameTotals> Frames,
     IReadOnlyList<int> FirstBallCounts);
 
+public sealed record TeamMemberStatsDto(int PlayerId, string PlayerName, int GamesCompleted, double? Average);
+
+/// <summary>Teamschnitt an einem Spieltag (alle abgeschlossenen Spiele der Mitglieder an diesem Datum).</summary>
+public sealed record TeamDayDto(DateOnly PlayedOn, double Average, int GamesCompleted);
+
+/// <summary>
+/// Statistik eines Teams nach aktueller Teamzugehörigkeit der Spieler.
+/// Ein Duell ist ein Spiel, an dem mindestens zwei Teams teilgenommen haben; gewonnen hat das Team mit dem höheren Schnitt
+/// (bei Gleichstand alle besten).
+/// </summary>
+public sealed record TeamStatsDto(
+    int TeamId,
+    string TeamName,
+    IReadOnlyList<TeamMemberStatsDto> Members,
+    int GamesCompleted,
+    double? Average,
+    int? Best,
+    string? BestBy,
+    double? StrikesPerGame,
+    double? SparesPerGame,
+    int DuelsPlayed,
+    int DuelsWon,
+    IReadOnlyList<TeamDayDto> History);
+
 public sealed record PlayerStatsDto(
     int PlayerId,
     string PlayerName,

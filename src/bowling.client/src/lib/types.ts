@@ -97,3 +97,35 @@ export interface PlayerFrameStats {
   /** Häufigkeit des ersten Wurfs je Frame, Index = umgeworfene Pins (0–10) */
   firstBallCounts: number[]
 }
+
+export interface TeamMemberStats {
+  playerId: number
+  playerName: string
+  gamesCompleted: number
+  average: number | null
+}
+
+export interface TeamDay {
+  /** ISO-Datum (YYYY-MM-DD) */
+  playedOn: string
+  average: number
+  gamesCompleted: number
+}
+
+/** Teamstatistik nach aktueller Teamzugehörigkeit der Spieler. */
+export interface TeamStats {
+  teamId: number
+  teamName: string
+  members: TeamMemberStats[]
+  gamesCompleted: number
+  average: number | null
+  best: number | null
+  bestBy: string | null
+  strikesPerGame: number | null
+  sparesPerGame: number | null
+  /** Spiele, an denen mindestens ein weiteres Team teilgenommen hat */
+  duelsPlayed: number
+  /** Davon mit dem höchsten Teamschnitt (Gleichstand zählt für alle Besten) */
+  duelsWon: number
+  history: TeamDay[]
+}

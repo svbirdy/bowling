@@ -68,9 +68,55 @@ public sealed class StatsApiTests : IAsyncLifetime
         Assert.Equal(10, a.FirstBallCounts[5]);
     }
 
-    private async Task<PlayerDto> CreatePlayerAsync(string name)
+    [Fact]
+    public async Task Team_stats_use_current_membership_and_count_duels()
     {
-        var response = await _client.PostAsJsonAsync("/api/players", new SavePlayerRequest(name, null));
+        var red = await CreateTeamAsync("Rot");
+        var blue = await CreateTeamAsync("Blau");
+        var empty = await CreateTeamAsync("Leer");
+        var anna = await CreatePlayerAsync("Anna", red.Id);
+        var bernd = await CreatePlayerAsync("Bernd", red.Id);
+        var carla = await CreatePlayerAsync("Carla", blue.Id);
+        var dieter = await CreatePlayerAsync("Dieter"); // ohne Team → zählt nirgends
+
+        static int[] Pins(int perRoll) => [.. Enumerable.Repeat(perRoll, 20)]; // Ergebnis = 20 × perRoll
+
+        // Rot (40 + 0) / 2 = 20 gegen Blau 20 → Gleichstand, beide gewinnen.
+        await CreateGameAsync(new DateOnly(2026, 5, 1), (anna.Id, Pins(2)), (bernd.Id, Pins(0)), (carla.Id, Pins(1)), (dieter.Id, Pins(3)));
+        // Nur Rot beteiligt → kein Duell.
+        await CreateGameAsync(new DateOnly(2026, 5, 1), (anna.Id, Pins(3)));
+        // Rot 20 gegen Blau 40 → Blau gewinnt.
+        await CreateGameAsync(new DateOnly(2026, 5, 2), (bernd.Id, Pins(1)), (carla.Id, Pins(2)));
+
+        var stats = (await _client.GetFromJsonAsync<List<TeamStatsDto>>("/api/stats/teams"))!;
+
+        Assert.Equal([blue.Id, red.Id, empty.Id], stats.Select(t => t.TeamId));
+
+        var b = stats[0];
+        Assert.Equal((2, 30.0, 40, "Carla", 2, 2), (b.GamesCompleted, b.Average, b.Best, b.BestBy, b.DuelsPlayed, b.DuelsWon));
+
+        var r = stats[1];
+        Assert.Equal((4, 30.0, 60, "Anna", 2, 1), (r.GamesCompleted, r.Average, r.Best, r.BestBy, r.DuelsPlayed, r.DuelsWon));
+        Assert.Equal([("Anna", 2, (double?)50.0), ("Bernd", 2, 10.0)], r.Members.Select(m => (m.PlayerName, m.GamesCompleted, m.Average)));
+        Assert.Equal(
+            [(new DateOnly(2026, 5, 1), 33.3, 3), (new DateOnly(2026, 5, 2), 20.0, 1)],
+            r.History.Select(h => (h.PlayedOn, h.Average, h.GamesCompleted)));
+
+        var e = stats[2];
+        Assert.Equal((0, (double?)null, 0), (e.GamesCompleted, e.Average, e.DuelsPlayed));
+        Assert.Empty(e.Members);
+    }
+
+    private async Task<TeamDto> CreateTeamAsync(string name)
+    {
+        var response = await _client.PostAsJsonAsync("/api/teams", new SaveTeamRequest(name));
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<TeamDto>())!;
+    }
+
+    private async Task<PlayerDto> CreatePlayerAsync(string name, int? teamId = null)
+    {
+        var response = await _client.PostAsJsonAsync("/api/players", new SavePlayerRequest(name, teamId));
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<PlayerDto>())!;
     }

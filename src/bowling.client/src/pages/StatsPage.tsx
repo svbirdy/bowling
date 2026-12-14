@@ -2,6 +2,7 @@ import '../lib/charts.ts'
 import { FrameAnalysis } from '../components/FrameAnalysis.tsx'
 import { PlayerComparisonChart } from '../components/PlayerComparisonChart.tsx'
 import { ScoreTrendChart } from '../components/ScoreTrendChart.tsx'
+import { TeamComparison } from '../components/TeamComparison.tsx'
 import { api } from '../lib/api.ts'
 import { formatDate, formatNumber } from '../lib/format.ts'
 import type { StatsTab } from '../lib/router.ts'
@@ -10,6 +11,7 @@ import { useAsync } from '../lib/useAsync.ts'
 const TABS: { tab: StatsTab; href: string; label: string }[] = [
   { tab: 'overview', href: '#/stats', label: 'Übersicht' },
   { tab: 'frames', href: '#/stats/frames', label: 'Frames' },
+  { tab: 'teams', href: '#/stats/teams', label: 'Teams' },
 ]
 
 export function StatsPage({ tab }: { tab: StatsTab }) {
@@ -29,8 +31,31 @@ export function StatsPage({ tab }: { tab: StatsTab }) {
         <span className="muted small">Berücksichtigt nur abgeschlossene Spiele</span>
       </div>
 
-      {tab === 'frames' ? <FramesTab /> : <OverviewTab />}
+      {tab === 'frames' ? <FramesTab /> : tab === 'teams' ? <TeamsTab /> : <OverviewTab />}
     </section>
+  )
+}
+
+function TeamsTab() {
+  const teams = useAsync(() => api.teamStats(), [])
+  return (
+    <>
+      {teams.error && <div className="alert">{teams.error.message}</div>}
+      {teams.data?.length === 0 && (
+        <div className="empty">
+          Noch keine Teams angelegt. Teams lassen sich auf der <a href="#/players">Spielerseite</a> anlegen und zuordnen.
+        </div>
+      )}
+      {!!teams.data?.length && (
+        <>
+          <p className="muted small note">
+            Zuordnung nach aktueller Teamzugehörigkeit: Wechselt ein Spieler das Team, zählen auch seine früheren Spiele für das neue
+            Team. Spieler ohne Team werden nicht berücksichtigt.
+          </p>
+          <TeamComparison teams={teams.data} />
+        </>
+      )}
+    </>
   )
 }
 
