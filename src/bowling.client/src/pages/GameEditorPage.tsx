@@ -50,11 +50,13 @@ export function GameEditorPage({ gameId }: Props) {
   const [notice, setNotice] = useState<string | null>(null)
 
   // Meilensteine und Bestleistungen dieses Spiels (nach jedem Speichern neu geladen).
+  // Auch bei neuen Spielen laden: Die Legende braucht die Definitionen immer.
   const highlights = useAsync(
     () =>
-      gameId === undefined
-        ? Promise.resolve({ events: [], definitions: [] })
-        : api.records().then((r) => ({ events: r.events.filter((e) => e.gameId === gameId), definitions: r.definitions })),
+      api.records().then((r) => ({
+        events: gameId === undefined ? [] : r.events.filter((e) => e.gameId === gameId),
+        definitions: r.definitions,
+      })),
     [gameId, savedJson],
   )
 
@@ -265,7 +267,7 @@ export function GameEditorPage({ gameId }: Props) {
                 highlights={highlights.data?.events.filter((h) => h.playerId === p.playerId)}
               />
             ))}
-            {highlights.data && highlights.data.events.length > 0 && <MilestoneLegend definitions={highlights.data.definitions} />}
+            {highlights.data && <MilestoneLegend definitions={highlights.data.definitions} />}
           </div>
           {active && activeState && (
             <aside className="editor__side">
