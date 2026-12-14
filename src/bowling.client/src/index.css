@@ -1385,3 +1385,103 @@ label > textarea {
     grid-template-columns: 1fr;
   }
 }
+
+/* Anwesenheit */
+.attendance {
+  overflow-x: auto;
+}
+
+.attendance__table {
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 0.85rem;
+}
+
+.attendance__table th,
+.attendance__table td {
+  padding: 0.2rem 0.15rem;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.attendance__sticky {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+  text-align: left !important;
+  padding-right: 0.75rem !important;
+  font-weight: 600;
+}
+
+.attendance__month {
+  text-align: left !important;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--muted);
+  border-left: 1px solid var(--border);
+  padding-left: 0.3rem !important;
+}
+
+.attendance__day {
+  font-size: 0.7rem;
+  font-weight: 500;
+  color: var(--muted);
+  min-width: 1.5rem;
+}
+
+.attendance__stat {
+  padding-left: 0.9rem !important;
+  text-align: right !important;
+}
+
+.attendance__mark {
+  display: inline-block;
+  width: 1.1rem;
+  height: 1.1rem;
+  border-radius: 4px;
+  vertical-align: middle;
+}
+
+a.attendance__mark:hover {
+  outline: 2px solid var(--navy);
+  outline-offset: 1px;
+}
+
+.attendance__mark--absent {
+  background: #efefef;
+}
+
+.attendance__mark--before {
+  background: transparent;
+  border: 1px dashed var(--border);
+}
+
+.attendance__count {
+  font-size: 0.7rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.attendance__count a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.attendance-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem 0.9rem;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.attendance-legend__item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+}
+
+.attendance-legend .attendance__mark {
+  width: 0.9rem;
+  height: 0.9rem;
+}
