@@ -20,3 +20,12 @@
 - Die Oberflächenfarben (`UI`) stehen zusätzlich im `:root`-Block von `index.css`; beide müssen gleich bleiben.
 - `npm test` prüft mit `colors.test.ts` Kontraste (Text 4,5:1, Grafiken 3:1), den Gleichlauf mit `index.css` und
   dass sonst nirgends Farbwerte stehen. Eine neue Farbe für Text oder Diagramme dort in die passende Liste aufnehmen.
+
+## GitHub: Schutz von main
+
+- Der Regelsatz „main schützen“ steht in `.github/rulesets/main.json`: Pull Request, Pflichtprüfungen, kein
+  Force-Push oder Löschen; Repo-Admins dürfen umgehen (direkte Pushes auf main gehen also weiter).
+- Pflichtprüfungen sind die Jobnamen aus `.github/workflows/` (`name:` des Jobs). Einen Job umbenennen, hinzufügen
+  oder entfernen heißt: `required_status_checks` in `main.json` anpassen und mit
+  `scripts/regelsatz-anwenden.ps1` übertragen. Sonst wartet jeder Pull Request auf eine Prüfung, die nie kommt.
+- GitHub liest `main.json` nicht selbst. `scripts/regelsatz-anwenden.ps1 -Pruefen` zeigt, ob GitHub abweicht.

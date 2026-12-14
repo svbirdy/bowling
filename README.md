@@ -45,6 +45,9 @@ Weitere Tasks: `frontend: build (wwwroot)`, `prod: publish (Release)`, `test: Ba
 
 **GitHub Actions** prüft bei jedem Push auf `main` und bei Pull Requests: „Tests“ (xUnit, Vitest), „Barrierefreiheit“
 (axe auf allen Seiten) und „Build“ (`npm run lint` mit Warnungen als Fehler, `dotnet publish -c Release`).
+Diese fünf Jobs sind Pflichtprüfungen des Regelsatzes „main schützen“ (`.github/rulesets/main.json`): Änderungen an
+`main` nur per Pull Request mit grüner CI, kein Force-Push; Admins dürfen umgehen. Nach Änderungen an der Datei oder
+an Jobnamen `scripts/regelsatz-anwenden.ps1` ausführen (`-Pruefen` vergleicht nur).
 
 ## Erreichbarkeit über den Rechnernamen
 
