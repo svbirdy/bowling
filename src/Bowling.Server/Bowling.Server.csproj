@@ -35,6 +35,9 @@
     <Exec Command="npm run build" WorkingDirectory="$(SpaRoot)" />
     <!-- Die eben erzeugten Dateien existierten bei der Auswertung des Projekts noch nicht: nachträglich aufnehmen. -->
     <ItemGroup>
+      <!-- Umgekehrt hat Vite die Dateien des vorigen Builds gelöscht (neue Hashes im Namen): Sie stehen noch in
+           @(Content) und ließen die Static Web Assets sonst mit „No file exists for the asset“ scheitern. -->
+      <Content Remove="@(Content)" Condition="!Exists('%(FullPath)')" />
       <_SpaBuiltFiles Include="wwwroot\**" Exclude="@(Content)" />
       <Content Include="@(_SpaBuiltFiles)" CopyToPublishDirectory="PreserveNewest" />
     </ItemGroup>
