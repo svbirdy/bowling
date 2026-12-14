@@ -86,6 +86,8 @@ public sealed class BowlingDbContext(DbContextOptions<BowlingDbContext> options)
             e.Property(g => g.Location).HasMaxLength(200);
             e.Property(g => g.Notes).HasMaxLength(2000);
             e.HasIndex(g => g.PlayedOn);
+            // Jede Änderung setzt UpdatedAtUtc neu; gleichzeitige Änderungen desselben Spiels fallen so auf.
+            e.Property(g => g.UpdatedAtUtc).IsConcurrencyToken();
             e.HasMany(g => g.Entries).WithOne(x => x.Game).HasForeignKey(x => x.GameId).OnDelete(DeleteBehavior.Cascade);
         });
 

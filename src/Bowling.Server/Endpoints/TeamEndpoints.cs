@@ -1,4 +1,5 @@
 using Bowling.Server.Data;
+using Bowling.Server.Live;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
@@ -23,7 +24,7 @@ public static class TeamEndpoints
             await LoadAsync(db, id, ct) is { } team ? TypedResults.Ok(ToDto(team)) : TypedResults.NotFound());
 
         group.MapPost("/", async Task<Results<Created<TeamDto>, ValidationProblem, Conflict<string>>> (
-            SaveTeamRequest request, BowlingDbContext db, CancellationToken ct) =>
+            SaveTeamRequest request, BowlingDbContext db, ChangeFeed feed, HttpContext http, CancellationToken ct) =>
         {
             var name = request.Name?.Trim();
             if (PlayerEndpoints.Validate(name) is { } problem) return problem;
@@ -36,11 +37,12 @@ public static class TeamEndpoints
             var team = new Team { Name = name! };
             db.Teams.Add(team);
             await db.SaveChangesAsync(ct);
+            feed.Publish(http, "team", "created", team.Id);
             return TypedResults.Created($"/api/teams/{team.Id}", ToDto(team));
         });
 
         group.MapPut("/{id:int}", async Task<Results<Ok<TeamDto>, NotFound, ValidationProblem, Conflict<string>>> (
-            int id, SaveTeamRequest request, BowlingDbContext db, CancellationToken ct) =>
+            int id, SaveTeamRequest request, BowlingDbContext db, ChangeFeed feed, HttpContext http, CancellationToken ct) =>
         {
             var name = request.Name?.Trim();
             if (PlayerEndpoints.Validate(name) is { } problem) return problem;
@@ -55,17 +57,20 @@ public static class TeamEndpoints
 
             team.Name = name!;
             await db.SaveChangesAsync(ct);
+            feed.Publish(http, "team", "updated", id);
             return TypedResults.Ok(ToDto(team));
         });
 
         // Löschen eines Teams entfernt nur die Zuordnung; die Spieler bleiben erhalten (ON DELETE SET NULL).
-        group.MapDelete("/{id:int}", async Task<Results<NoContent, NotFound>> (int id, BowlingDbContext db, CancellationToken ct) =>
+        group.MapDelete("/{id:int}", async Task<Results<NoContent, NotFound>> (
+            int id, BowlingDbContext db, ChangeFeed feed, HttpContext http, CancellationToken ct) =>
         {
             var team = await LoadAsync(db, id, ct);
             if (team is null) return TypedResults.NotFound();
 
             db.Teams.Remove(team);
             await db.SaveChangesAsync(ct);
+            feed.Publish(http, "team", "deleted", id);
             return TypedResults.NoContent();
         });
 

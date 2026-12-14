@@ -1,23 +1,32 @@
 import { rangeQuery, type DateRange } from './dateRange.ts'
-import type { Game, GamePage, GameSuggestions, ScoreHistoryPage, Info, Player, PlayerFrameStats, PlayerStats, RecordBook, SaveGameRequest, Team, TeamStats } from './types.ts'
+import type { Game, GamePage, GameSuggestions, ScoreHistoryPage, Info, Player, PlayerFrameStats, PlayerStats, RecordBook, SaveGameRequest, ServerChange, Team, TeamStats } from './types.ts'
 
 export class ApiError extends Error {
   readonly status: number
   readonly fieldErrors: Record<string, string[]>
+  /** Antwort des Servers, z. B. bei 409 das aktuelle Spiel */
+  readonly body: unknown
 
-  constructor(status: number, message: string, fieldErrors: Record<string, string[]> = {}) {
+  constructor(status: number, message: string, fieldErrors: Record<string, string[]> = {}, body?: unknown) {
     super(message)
     this.status = status
     this.fieldErrors = fieldErrors
+    this.body = body
   }
 }
+
+/**
+ * Kennung dieses Browser-Tabs. Der Server gibt sie bei Änderungen als Ursprung weiter, damit der Tab seine eigenen
+ * Änderungen im Ereignisstrom erkennt.
+ */
+export const clientId = globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
 
 async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
   let response: Response
   try {
     response = await fetch(url, {
       method,
-      headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+      headers: body === undefined ? { 'X-Client-Id': clientId } : { 'X-Client-Id': clientId, 'Content-Type': 'application/json' },
       body: body === undefined ? undefined : JSON.stringify(body),
     })
   } catch {
@@ -35,7 +44,7 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
       const problem = data as { title?: string; detail?: string; errors?: Record<string, string[]> }
       const errors = problem.errors ?? {}
       const firstError = Object.values(errors).flat()[0]
-      throw new ApiError(response.status, firstError ?? problem.detail ?? problem.title ?? `Fehler ${response.status}`, errors)
+      throw new ApiError(response.status, firstError ?? problem.detail ?? problem.title ?? `Fehler ${response.status}`, errors, data)
     }
     throw new ApiError(response.status, `Fehler ${response.status}: ${response.statusText}`)
   }
@@ -107,20 +116,32 @@ export const api = {
   },
 }
 
-const dataChangedListeners = new Set<() => void>()
+/**
+ * Woher eine Änderung kommt:
+ * - `local`: dieser Tab hat gespeichert
+ * - `remote`: ein anderes Gerät oder ein anderer Tab (über /api/events)
+ * - `resync`: Die Verbindung war unterbrochen. Es kann sich beliebig viel geändert haben.
+ */
+export type DataChange = { source: 'local' } | ({ source: 'remote' } & ServerChange) | { source: 'resync' }
+
+const dataChangedListeners = new Set<(change: DataChange) => void>()
 
 /**
- * Meldet, wenn dieser Client Spiele oder Spieler geändert hat (z. B. um zwischengespeicherte Auswertungen zu verwerfen).
- * Liefert eine Funktion zum Abmelden.
+ * Meldet Änderungen an Spielen, Spielern oder Teams (z. B. um zwischengespeicherte Auswertungen zu verwerfen), aus
+ * diesem Tab und von anderen Geräten. Liefert eine Funktion zum Abmelden.
  */
-export function onDataChanged(listener: () => void): () => void {
+export function onDataChanged(listener: (change: DataChange) => void): () => void {
   dataChangedListeners.add(listener)
   return () => dataChangedListeners.delete(listener)
+}
+
+export function emitDataChanged(change: DataChange) {
+  for (const listener of dataChangedListeners) listener(change)
 }
 
 /** Benachrichtigt nach einer erfolgreichen Änderung alle Interessenten. */
 async function changing<T>(result: Promise<T>): Promise<T> {
   const value = await result
-  for (const listener of dataChangedListeners) listener()
+  emitDataChanged({ source: 'local' })
   return value
 }

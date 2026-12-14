@@ -1,5 +1,6 @@
 using Bowling.Server.Data;
 using Bowling.Server.Domain;
+using Bowling.Server.Live;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
@@ -114,7 +115,7 @@ public static class GameEndpoints
                 : TypedResults.NotFound());
 
         group.MapPost("/", async Task<Results<Created<GameDto>, ValidationProblem>> (
-            SaveGameRequest request, BowlingDbContext db, CancellationToken ct) =>
+            SaveGameRequest request, BowlingDbContext db, ChangeFeed feed, HttpContext http, CancellationToken ct) =>
         {
             var game = new Game();
             if (await Apply(game, request, db, ct) is { } problem) return problem;
@@ -122,30 +123,68 @@ public static class GameEndpoints
             db.Games.Add(game);
             await db.SaveChangesAsync(ct);
             var saved = await Query(db).FirstAsync(g => g.Id == game.Id, ct);
+            feed.Publish(http, "game", "created", saved.Id, saved.UpdatedAtUtc);
             return TypedResults.Created($"/api/games/{game.Id}", ToDto(saved));
         });
 
-        group.MapPut("/{id:int}", async Task<Results<Ok<GameDto>, NotFound, ValidationProblem>> (
-            int id, SaveGameRequest request, BowlingDbContext db, CancellationToken ct) =>
+        // Mit ExpectedUpdatedAtUtc: 409 samt aktuellem Spiel, wenn es inzwischen anderweitig geändert wurde.
+        // Unabhängig davon verhindert das Concurrency-Token, dass zwei gleichzeitige Änderungen einander überschreiben.
+        group.MapPut("/{id:int}", async Task<Results<Ok<GameDto>, NotFound, ValidationProblem, Conflict<GameDto>>> (
+            int id, SaveGameRequest request, BowlingDbContext db, ChangeFeed feed, HttpContext http, CancellationToken ct) =>
         {
             var game = await db.Games.Include(g => g.Entries).FirstOrDefaultAsync(g => g.Id == id, ct);
             if (game is null) return TypedResults.NotFound();
 
+            if (request.ExpectedUpdatedAtUtc is { } expected && !SameInstant(expected, game.UpdatedAtUtc))
+            {
+                return TypedResults.Conflict(ToDto(await Query(db).FirstAsync(g => g.Id == id, ct)));
+            }
+
             if (await Apply(game, request, db, ct) is { } problem) return problem;
 
-            game.UpdatedAtUtc = DateTime.UtcNow;
-            await db.SaveChangesAsync(ct);
+            game.UpdatedAtUtc = NextStamp(game.UpdatedAtUtc);
+            try
+            {
+                await db.SaveChangesAsync(ct);
+            }
+            catch (DbUpdateConcurrencyException)
+            {
+                return await Query(db).FirstOrDefaultAsync(g => g.Id == id, ct) is { } current
+                    ? TypedResults.Conflict(ToDto(current))
+                    : TypedResults.NotFound();
+            }
+
             var saved = await Query(db).FirstAsync(g => g.Id == id, ct);
+            feed.Publish(http, "game", "updated", id, saved.UpdatedAtUtc);
             return TypedResults.Ok(ToDto(saved));
         });
 
-        group.MapDelete("/{id:int}", async Task<Results<NoContent, NotFound>> (int id, BowlingDbContext db, CancellationToken ct) =>
+        group.MapDelete("/{id:int}", async Task<Results<NoContent, NotFound>> (
+            int id, BowlingDbContext db, ChangeFeed feed, HttpContext http, CancellationToken ct) =>
         {
             var deleted = await db.Games.Where(g => g.Id == id).ExecuteDeleteAsync(ct);
-            return deleted == 0 ? TypedResults.NotFound() : TypedResults.NoContent();
+            if (deleted == 0) return TypedResults.NotFound();
+
+            feed.Publish(http, "game", "deleted", id);
+            return TypedResults.NoContent();
         });
 
         return api;
+    }
+
+    /// <summary>
+    /// Vergleicht zwei Zeitpunkte. Aus der Datenbank kommt <see cref="DateTimeKind.Unspecified"/> (gemeint ist UTC), vom
+    /// Client je nach Schreibweise auch UTC oder Ortszeit.
+    /// </summary>
+    internal static bool SameInstant(DateTime a, DateTime b) => AsUtcTicks(a) == AsUtcTicks(b);
+
+    private static long AsUtcTicks(DateTime value) => value.Kind == DateTimeKind.Local ? value.ToUniversalTime().Ticks : value.Ticks;
+
+    /// <summary>Neuer Stand: jetzt, aber immer später als der bisherige, damit jede Änderung einen neuen Stand hat.</summary>
+    private static DateTime NextStamp(DateTime previous)
+    {
+        var now = DateTime.UtcNow;
+        return now.Ticks > previous.Ticks ? now : new DateTime(previous.Ticks + 1, DateTimeKind.Utc);
     }
 
     private static IQueryable<Game> Query(BowlingDbContext db) =>

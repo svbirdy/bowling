@@ -51,11 +51,17 @@ public sealed record GameSuggestionsDto(IReadOnlyList<string> Locations, IReadOn
 
 public sealed record SaveGameEntryRequest(int PlayerId, IReadOnlyList<int>? Rolls);
 
+/// <summary>Spiel anlegen/ändern.</summary>
+/// <param name="ExpectedUpdatedAtUtc">
+/// Beim Ändern: der Stand (<see cref="GameDto.UpdatedAtUtc"/>), auf dem die Änderung beruht. Wurde das Spiel inzwischen
+/// anderweitig geändert, antwortet der Server mit 409 und dem aktuellen Spiel. Ohne Angabe wird nicht geprüft.
+/// </param>
 public sealed record SaveGameRequest(
     DateOnly? PlayedOn,
     string? Location,
     string? Notes,
-    IReadOnlyList<SaveGameEntryRequest>? Entries);
+    IReadOnlyList<SaveGameEntryRequest>? Entries,
+    DateTime? ExpectedUpdatedAtUtc = null);
 
 /// <summary>Ein abgeschlossenes Ergebnis eines Spielers in einem Spiel (für Verlaufsdiagramme).</summary>
 public sealed record ScoreHistoryEntryDto(int GameId, DateOnly PlayedOn, int PlayerId, string PlayerName, int Score);

@@ -1,0 +1,76 @@
+using System.Threading.Channels;
+
+namespace Bowling.Server.Live;
+
+/// <summary>Eine Änderung an Spielen, Spielern oder Teams, wie sie an verbundene Geräte gemeldet wird.</summary>
+/// <param name="Entity"><c>game</c>, <c>player</c> oder <c>team</c>.</param>
+/// <param name="Action"><c>created</c>, <c>updated</c> oder <c>deleted</c>.</param>
+/// <param name="UpdatedAtUtc">Neuer Stand eines Spiels (sonst <c>null</c>).</param>
+/// <param name="Origin">Kennung des Browser-Tabs, der die Änderung ausgelöst hat (Header <c>X-Client-Id</c>).</param>
+public sealed record DataChangeDto(string Entity, string Action, int Id, DateTime? UpdatedAtUtc, string? Origin);
+
+/// <summary>
+/// Verteilt Änderungen an alle verbundenen Geräte (siehe <c>GET /api/events</c>). Jeder Abonnent hat einen begrenzten
+/// Puffer. Kommt ein Gerät nicht hinterher, wird sein Strom beendet. Der Browser verbindet sich dann neu und lädt alles
+/// frisch, statt still Änderungen zu verpassen.
+/// </summary>
+public sealed class ChangeFeed
+{
+    public const int SubscriberBuffer = 256;
+    public const string ClientIdHeader = "X-Client-Id";
+    private const int MaxClientIdLength = 64;
+
+    private readonly Lock _gate = new();
+    private readonly HashSet<Channel<DataChangeDto>> _subscribers = [];
+
+    public int SubscriberCount
+    {
+        get
+        {
+            lock (_gate) return _subscribers.Count;
+        }
+    }
+
+    public Subscription Subscribe()
+    {
+        var channel = Channel.CreateBounded<DataChangeDto>(new BoundedChannelOptions(SubscriberBuffer)
+        {
+            SingleReader = true,
+            FullMode = BoundedChannelFullMode.Wait, // TryWrite schlägt dann fehl → Strom beenden (siehe Publish)
+        });
+        lock (_gate) _subscribers.Add(channel);
+        return new Subscription(this, channel);
+    }
+
+    public void Publish(DataChangeDto change)
+    {
+        Channel<DataChangeDto>[] subscribers;
+        lock (_gate) subscribers = [.. _subscribers];
+
+        foreach (var channel in subscribers)
+        {
+            if (!channel.Writer.TryWrite(change)) channel.Writer.TryComplete();
+        }
+    }
+
+    /// <summary>Meldet eine Änderung; der Ursprung wird aus dem Header der auslösenden Anfrage gelesen.</summary>
+    public void Publish(HttpContext http, string entity, string action, int id, DateTime? updatedAtUtc = null)
+    {
+        var origin = http.Request.Headers[ClientIdHeader].ToString();
+        Publish(new DataChangeDto(entity, action, id, updatedAtUtc,
+            origin.Length is > 0 and <= MaxClientIdLength ? origin : null));
+    }
+
+    private void Remove(Channel<DataChangeDto> channel)
+    {
+        lock (_gate) _subscribers.Remove(channel);
+        channel.Writer.TryComplete();
+    }
+
+    public sealed class Subscription(ChangeFeed feed, Channel<DataChangeDto> channel) : IDisposable
+    {
+        public ChannelReader<DataChangeDto> Reader => channel.Reader;
+
+        public void Dispose() => feed.Remove(channel);
+    }
+}

@@ -1,4 +1,22 @@
+import { useLiveStatus } from '../lib/liveUpdates.ts'
 import type { Info } from '../lib/types.ts'
+
+const liveLabels = {
+  live: ['Live', 'Änderungen anderer Geräte erscheinen sofort.'],
+  connecting: ['Verbinde …', 'Die Verbindung für Live-Updates wird aufgebaut.'],
+  offline: ['Offline', 'Keine Live-Updates – Änderungen anderer Geräte erscheinen erst nach dem Neuladen.'],
+} as const
+
+/** Ob Änderungen anderer Geräte gerade live ankommen. */
+function LiveIndicator() {
+  const status = useLiveStatus()
+  const [label, title] = liveLabels[status]
+  return (
+    <span className={`chip ${status === 'live' ? 'chip--done' : 'chip--warn'}`} title={title}>
+      {label}
+    </span>
+  )
+}
 
 /** Zeigt, unter welcher Adresse (Rechnername + Port) die App im Netzwerk erreichbar ist. */
 export function NetworkBadge({ info }: { info: Info | undefined }) {
@@ -17,6 +35,7 @@ export function NetworkBadge({ info }: { info: Info | undefined }) {
         </a>
       </span>
       {info && <span className="muted small">Rechner {info.hostName} · {info.framework}</span>}
+      <LiveIndicator />
     </div>
   )
 }

@@ -38,6 +38,9 @@ function toDraft(game: Game): Draft {
   }
 }
 
+const isGame = (value: unknown): value is Game =>
+  typeof value === 'object' && value !== null && 'id' in value && 'updatedAtUtc' in value && Array.isArray((value as Game).entries)
+
 export function GameEditorPage({ gameId }: Props) {
   const players = useAsync(() => api.players.list(), [])
   // Vorschläge für Ort/Bahn und die Aufstellung des letzten Spiels (ohne dieses Spiel)
@@ -50,6 +53,10 @@ export function GameEditorPage({ gameId }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  // Stand des Spiels auf dem Server, auf dem der Entwurf beruht (für die Konfliktprüfung beim Speichern)
+  const [version, setVersion] = useState<string | null>(null)
+  // Beim Speichern festgestellt: Ein anderes Gerät hat das Spiel inzwischen geändert – das ist dessen Fassung.
+  const [conflict, setConflict] = useState<Game | null>(null)
   // Spieler-IDs der zuletzt eingetragenen Würfe: Rückgängig nimmt immer den letzten Wurf zurück,
   // auch wenn danach automatisch zum nächsten Spieler gewechselt wurde.
   const [history, setHistory] = useState<number[]>([])
@@ -64,19 +71,24 @@ export function GameEditorPage({ gameId }: Props) {
     [gameId, savedJson],
   )
 
+  /** Übernimmt den Stand des Servers; ungespeicherte Änderungen gehen verloren. */
+  const adopt = (game: Game) => {
+    const loaded = toDraft(game)
+    setDraft(loaded)
+    setSavedJson(JSON.stringify(loaded))
+    setVersion(game.updatedAtUtc)
+    setConflict(null)
+    setHistory([])
+    setActiveId(loaded.participants.find((p) => !scoreGame(p.rolls).isComplete)?.playerId ?? loaded.participants[0]?.playerId ?? null)
+  }
+
   // Bestehendes Spiel laden (die Seite wird je Spiel-ID neu gemountet, siehe App.tsx)
   useEffect(() => {
     if (gameId === undefined) return
     let cancelled = false
     api.games
       .get(gameId)
-      .then((game) => {
-        if (cancelled) return
-        const loaded = toDraft(game)
-        setDraft(loaded)
-        setSavedJson(JSON.stringify(loaded))
-        setActiveId(loaded.participants.find((p) => !scoreGame(p.rolls).isComplete)?.playerId ?? loaded.participants[0]?.playerId ?? null)
-      })
+      .then((game) => !cancelled && adopt(game))
       .catch((e: unknown) => !cancelled && setError(e instanceof Error ? e.message : String(e)))
       .finally(() => !cancelled && setLoading(false))
     return () => {
@@ -195,7 +207,8 @@ export function GameEditorPage({ gameId }: Props) {
     if (activeId === playerId) setActiveId(rest[0]?.playerId ?? null)
   }
 
-  const save = async () => {
+  /** Speichert den Entwurf. `basedOn` überschreibt den Stand, auf dem er beruht (eigene Fassung trotz Konflikt speichern). */
+  const save = async (basedOn: string | null = version) => {
     setSaving(true)
     setError(null)
     try {
@@ -204,16 +217,20 @@ export function GameEditorPage({ gameId }: Props) {
         location: draft.location.trim() || null,
         notes: draft.notes.trim() || null,
         entries: draft.participants.map((p) => ({ playerId: p.playerId, rolls: p.rolls })),
+        expectedUpdatedAtUtc: gameId === undefined ? null : basedOn,
       }
       const saved = gameId === undefined ? await api.games.create(request) : await api.games.update(gameId, request)
       const savedDraft = toDraft(saved)
       setDraft(savedDraft)
       setSavedJson(JSON.stringify(savedDraft))
+      setVersion(saved.updatedAtUtc)
+      setConflict(null)
       setHistory([])
       setNotice('Gespeichert.')
       if (gameId === undefined) navigate(`/games/${saved.id}`)
     } catch (e) {
-      setError(e instanceof ApiError || e instanceof Error ? e.message : String(e))
+      if (e instanceof ApiError && e.status === 409 && isGame(e.body)) setConflict(e.body)
+      else setError(e instanceof ApiError || e instanceof Error ? e.message : String(e))
     } finally {
       setSaving(false)
     }
@@ -255,7 +272,7 @@ export function GameEditorPage({ gameId }: Props) {
           <button
             type="button"
             className="button button--primary"
-            onClick={save}
+            onClick={() => void save()}
             disabled={!canSave}
             title="Speichern (Strg+S)"
           >
@@ -265,6 +282,21 @@ export function GameEditorPage({ gameId }: Props) {
       </div>
 
       {error && <div className="alert">{error}</div>}
+      {conflict && (
+        <div className="alert stack">
+          <span>
+            Dieses Spiel wurde inzwischen auf einem anderen Gerät geändert. Deine Änderungen sind noch nicht gespeichert.
+          </span>
+          <div className="row">
+            <button type="button" className="button" onClick={() => adopt(conflict)} disabled={saving}>
+              Stand vom anderen Gerät laden
+            </button>
+            <button type="button" className="button button--danger" onClick={() => void save(conflict.updatedAtUtc)} disabled={saving}>
+              Meine Fassung trotzdem speichern
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="card form-grid">
         <label>

@@ -67,6 +67,18 @@ export interface SaveGameRequest {
   location: string | null
   notes: string | null
   entries: { playerId: number; rolls: number[] }[]
+  /** Beim Ändern: Stand (updatedAtUtc), auf dem die Änderung beruht – sonst antwortet der Server mit 409 und dem aktuellen Spiel. */
+  expectedUpdatedAtUtc?: string | null
+}
+
+/** Eine Änderung auf dem Server, gemeldet über /api/events. */
+export interface ServerChange {
+  entity: 'game' | 'player' | 'team'
+  action: 'created' | 'updated' | 'deleted'
+  id: number
+  updatedAtUtc: string | null
+  /** Tab-Kennung des Auslösers */
+  origin: string | null
 }
 
 export interface PlayerStats {

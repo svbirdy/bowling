@@ -1,6 +1,7 @@
 using Bowling.Server.Data;
 using Bowling.Server.Endpoints;
 using Bowling.Server.Hosting;
+using Bowling.Server.Live;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -14,6 +15,7 @@ builder.WebHost.ConfigureKestrel(kestrel => kestrel.ListenAnyIP(network.Port));
 // --- Dienste ---
 builder.Services.AddDbContext<BowlingDbContext>(options =>
     options.UseSqlite(BowlingDbContext.BuildConnectionString(builder.Configuration, builder.Environment)));
+builder.Services.AddSingleton<ChangeFeed>();
 builder.Services.AddProblemDetails();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase);
 
@@ -58,6 +60,7 @@ api.MapInfoAndStatsEndpoints();
 api.MapPlayerEndpoints();
 api.MapTeamEndpoints();
 api.MapGameEndpoints();
+api.MapEventEndpoints();
 app.MapFallback("/api/{**path}", () => Results.NotFound());
 
 // --- SPA-Fallback (Client-Routing) ---

@@ -1,4 +1,5 @@
 using Bowling.Server.Data;
+using Bowling.Server.Live;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
@@ -18,7 +19,7 @@ public static class PlayerEndpoints
                 .ToListAsync(ct));
 
         group.MapPost("/", async Task<Results<Created<PlayerDto>, ValidationProblem, Conflict<string>>> (
-            SavePlayerRequest request, BowlingDbContext db, CancellationToken ct) =>
+            SavePlayerRequest request, BowlingDbContext db, ChangeFeed feed, HttpContext http, CancellationToken ct) =>
         {
             var name = request.Name?.Trim();
             if (Validate(name) is { } problem) return problem;
@@ -34,12 +35,13 @@ public static class PlayerEndpoints
             var player = new Player { Name = name!, Team = team };
             db.Players.Add(player);
             await db.SaveChangesAsync(ct);
+            feed.Publish(http, "player", "created", player.Id);
             return TypedResults.Created($"/api/players/{player.Id}",
                 new PlayerDto(player.Id, player.Name, team?.Id, team?.Name, player.CreatedAtUtc, 0));
         });
 
         group.MapPut("/{id:int}", async Task<Results<Ok<PlayerDto>, NotFound, ValidationProblem, Conflict<string>>> (
-            int id, SavePlayerRequest request, BowlingDbContext db, CancellationToken ct) =>
+            int id, SavePlayerRequest request, BowlingDbContext db, ChangeFeed feed, HttpContext http, CancellationToken ct) =>
         {
             var name = request.Name?.Trim();
             if (Validate(name) is { } problem) return problem;
@@ -58,12 +60,13 @@ public static class PlayerEndpoints
             player.Name = name!;
             player.TeamId = team?.Id;
             await db.SaveChangesAsync(ct);
+            feed.Publish(http, "player", "updated", id);
             var games = await db.GameEntries.CountAsync(e => e.PlayerId == id, ct);
             return TypedResults.Ok(new PlayerDto(player.Id, player.Name, team?.Id, team?.Name, player.CreatedAtUtc, games));
         });
 
         group.MapDelete("/{id:int}", async Task<Results<NoContent, NotFound, Conflict<string>>> (
-            int id, BowlingDbContext db, CancellationToken ct) =>
+            int id, BowlingDbContext db, ChangeFeed feed, HttpContext http, CancellationToken ct) =>
         {
             var player = await db.Players.FindAsync([id], ct);
             if (player is null) return TypedResults.NotFound();
@@ -75,6 +78,7 @@ public static class PlayerEndpoints
 
             db.Players.Remove(player);
             await db.SaveChangesAsync(ct);
+            feed.Publish(http, "player", "deleted", id);
             return TypedResults.NoContent();
         });
 

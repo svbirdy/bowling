@@ -95,5 +95,9 @@ function store(key: string, data: ScoreHistoryEntry[]) {
   while (cache.size > HISTORY_MAX_ENTRIES) cache.delete(cache.keys().next().value!)
 }
 
-// Eigene Änderungen (Spiel gespeichert, Spieler umbenannt …) machen jede gespeicherte Historie ungültig.
-onDataChanged(() => invalidateHistory())
+// Änderungen an Spielen oder Spielern, eigene wie die anderer Geräte, machen jede gespeicherte Historie ungültig.
+// Teams kommen in der Historie nicht vor.
+onDataChanged((change) => {
+  if (change?.source === 'remote' && change.entity === 'team') return
+  invalidateHistory()
+})

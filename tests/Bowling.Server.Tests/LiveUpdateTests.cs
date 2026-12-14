@@ -1,0 +1,220 @@
+using System.Net;
+using System.Net.Http.Json;
+using System.Text.Json;
+using Bowling.Server.Endpoints;
+using Bowling.Server.Live;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Bowling.Server.Tests;
+
+/// <summary>Konfliktprüfung beim Ändern eines Spiels und der Änderungsstrom unter /api/events.</summary>
+public sealed class LiveUpdateApiTests : IAsyncLifetime
+{
+    private static readonly int[] Unfinished = [10, 10];
+    private static readonly int[] MoreRolls = [10, 10, 10];
+    private static readonly JsonSerializerOptions Json = new(JsonSerializerDefaults.Web);
+    private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
+
+    private readonly BowlingAppFactory _factory = new();
+    private HttpClient _client = null!;
+
+    public Task InitializeAsync()
+    {
+        _client = _factory.CreateClient();
+        return Task.CompletedTask;
+    }
+
+    public async Task DisposeAsync() => await _factory.DisposeAsync();
+
+    [Fact]
+    public async Task Update_with_current_version_succeeds_and_advances_the_version()
+    {
+        var game = await CreateGameAsync();
+
+        var response = await UpdateAsync(game, MoreRolls, game.UpdatedAtUtc);
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var saved = (await response.Content.ReadFromJsonAsync<GameDto>())!;
+        Assert.True(saved.UpdatedAtUtc > game.UpdatedAtUtc);
+        Assert.Equal(MoreRolls, saved.Entries[0].Rolls);
+    }
+
+    [Fact]
+    public async Task Update_with_stale_version_is_rejected_with_the_current_game()
+    {
+        var game = await CreateGameAsync();
+        var first = await UpdateAsync(game, MoreRolls, game.UpdatedAtUtc);
+        Assert.Equal(HttpStatusCode.OK, first.StatusCode);
+
+        // Zweites Gerät kennt noch den alten Stand
+        var second = await UpdateAsync(game, [1, 2], game.UpdatedAtUtc);
+
+        Assert.Equal(HttpStatusCode.Conflict, second.StatusCode);
+        var current = (await second.Content.ReadFromJsonAsync<GameDto>())!;
+        Assert.Equal(MoreRolls, current.Entries[0].Rolls);
+        var stored = await _client.GetFromJsonAsync<GameDto>($"/api/games/{game.Id}");
+        Assert.Equal(MoreRolls, stored!.Entries[0].Rolls);
+    }
+
+    [Fact]
+    public async Task Version_written_as_utc_or_with_offset_matches()
+    {
+        var game = await CreateGameAsync();
+        var utc = DateTime.SpecifyKind(game.UpdatedAtUtc, DateTimeKind.Utc);
+
+        Assert.Equal(HttpStatusCode.OK, (await UpdateAsync(game, Unfinished, utc)).StatusCode);
+
+        var saved = await _client.GetFromJsonAsync<GameDto>($"/api/games/{game.Id}");
+        var local = DateTime.SpecifyKind(saved!.UpdatedAtUtc, DateTimeKind.Utc).ToLocalTime();
+        Assert.Equal(HttpStatusCode.OK, (await UpdateAsync(game, MoreRolls, local)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Update_without_version_is_not_checked()
+    {
+        var game = await CreateGameAsync();
+        Assert.Equal(HttpStatusCode.OK, (await UpdateAsync(game, MoreRolls, game.UpdatedAtUtc)).StatusCode);
+
+        Assert.Equal(HttpStatusCode.OK, (await UpdateAsync(game, [1, 2], null)).StatusCode);
+    }
+
+    [Fact]
+    public async Task Simultaneous_updates_from_the_same_version_let_exactly_one_win()
+    {
+        var game = await CreateGameAsync();
+
+        var responses = await Task.WhenAll(Enumerable.Range(0, 4).Select(i => UpdateAsync(game, [i, 0], game.UpdatedAtUtc)));
+
+        Assert.Single(responses, r => r.StatusCode == HttpStatusCode.OK);
+        Assert.Equal(3, responses.Count(r => r.StatusCode == HttpStatusCode.Conflict));
+    }
+
+    [Fact]
+    public async Task Event_stream_reports_changes_with_their_origin()
+    {
+        using var stream = await OpenEventsAsync();
+        Assert.Equal("ready", (await stream.NextAsync()).Event);
+
+        var created = await CreateGameAsync(clientId: "tab-1");
+        await UpdateAsync(created, MoreRolls, created.UpdatedAtUtc);
+        Assert.Equal(HttpStatusCode.NoContent, (await _client.DeleteAsync($"/api/games/{created.Id}")).StatusCode);
+
+        var events = new List<DataChangeDto>();
+        for (var i = 0; i < 4; i++)
+        {
+            var item = await stream.NextAsync();
+            Assert.Equal("change", item.Event);
+            events.Add(JsonSerializer.Deserialize<DataChangeDto>(item.Data, Json)!);
+        }
+
+        // Spieler anlegen (für das Spiel), Spiel anlegen, ändern, löschen
+        Assert.Equal(["player/created", "game/created", "game/updated", "game/deleted"], events.Select(e => $"{e.Entity}/{e.Action}"));
+        Assert.Equal("tab-1", events[1].Origin);
+        Assert.Null(events[2].Origin);
+        Assert.Equal(created.Id, events[3].Id);
+        Assert.NotNull(events[2].UpdatedAtUtc);
+        Assert.True(events[2].UpdatedAtUtc > created.UpdatedAtUtc);
+    }
+
+    [Fact]
+    public async Task Closing_the_stream_unsubscribes()
+    {
+        var feed = _factory.Services.GetRequiredService<ChangeFeed>();
+        using (var stream = await OpenEventsAsync())
+        {
+            Assert.Equal("ready", (await stream.NextAsync()).Event);
+            Assert.Equal(1, feed.SubscriberCount);
+        }
+
+        var deadline = DateTime.UtcNow + Timeout;
+        while (feed.SubscriberCount > 0 && DateTime.UtcNow < deadline) await Task.Delay(20);
+        Assert.Equal(0, feed.SubscriberCount);
+    }
+
+    private async Task<GameDto> CreateGameAsync(string? clientId = null)
+    {
+        var player = await _client.PostAsJsonAsync("/api/players", new SavePlayerRequest($"Spieler {Guid.NewGuid():N}", null));
+        var playerId = (await player.Content.ReadFromJsonAsync<PlayerDto>())!.Id;
+
+        using var request = new HttpRequestMessage(HttpMethod.Post, "/api/games")
+        {
+            Content = JsonContent.Create(new SaveGameRequest(new DateOnly(2026, 1, 1), null, null, [new SaveGameEntryRequest(playerId, Unfinished)])),
+        };
+        if (clientId is not null) request.Headers.Add(ChangeFeed.ClientIdHeader, clientId);
+        var response = await _client.SendAsync(request);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<GameDto>())!;
+    }
+
+    private Task<HttpResponseMessage> UpdateAsync(GameDto game, int[] rolls, DateTime? expected) =>
+        _client.PutAsJsonAsync($"/api/games/{game.Id}", new SaveGameRequest(
+            game.PlayedOn, game.Location, game.Notes, [new SaveGameEntryRequest(game.Entries[0].PlayerId, rolls)], expected));
+
+    private async Task<EventReader> OpenEventsAsync()
+    {
+        var response = await _client.SendAsync(new HttpRequestMessage(HttpMethod.Get, "/api/events"), HttpCompletionOption.ResponseHeadersRead);
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/event-stream", response.Content.Headers.ContentType?.MediaType);
+        return new EventReader(response, new StreamReader(await response.Content.ReadAsStreamAsync()));
+    }
+
+    /// <summary>Liest einzelne Server-Sent Events; Pings werden übersprungen.</summary>
+    private sealed class EventReader(HttpResponseMessage response, StreamReader reader) : IDisposable
+    {
+        public async Task<(string Event, string Data)> NextAsync()
+        {
+            using var cts = new CancellationTokenSource(Timeout);
+            string? type = null;
+            var data = "";
+            while (await reader.ReadLineAsync(cts.Token) is { } line)
+            {
+                if (line.StartsWith("event: ", StringComparison.Ordinal)) type = line["event: ".Length..];
+                else if (line.StartsWith("data: ", StringComparison.Ordinal)) data = line["data: ".Length..];
+                else if (line.Length == 0 && type is not null)
+                {
+                    if (type != "ping") return (type, data);
+                    type = null;
+                    data = "";
+                }
+            }
+
+            throw new InvalidOperationException("Der Ereignisstrom wurde beendet.");
+        }
+
+        public void Dispose()
+        {
+            reader.Dispose();
+            response.Dispose();
+        }
+    }
+}
+
+public sealed class ChangeFeedTests
+{
+    [Fact]
+    public async Task Subscriber_that_falls_behind_is_disconnected_instead_of_missing_changes()
+    {
+        var feed = new ChangeFeed();
+        using var slow = feed.Subscribe();
+
+        for (var i = 0; i <= ChangeFeed.SubscriberBuffer; i++) feed.Publish(new DataChangeDto("game", "updated", i, null, null));
+
+        var received = 0;
+        await foreach (var _ in slow.Reader.ReadAllAsync()) received++;
+        Assert.Equal(ChangeFeed.SubscriberBuffer, received); // gepufferte Änderungen kommen noch an, dann endet der Strom
+    }
+
+    [Fact]
+    public void Disposed_subscription_no_longer_receives_changes()
+    {
+        var feed = new ChangeFeed();
+        var subscription = feed.Subscribe();
+        Assert.Equal(1, feed.SubscriberCount);
+
+        subscription.Dispose();
+        feed.Publish(new DataChangeDto("game", "created", 1, null, null));
+
+        Assert.Equal(0, feed.SubscriberCount);
+        Assert.False(subscription.Reader.TryRead(out _));
+    }
+}
