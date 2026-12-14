@@ -265,6 +265,7 @@ export function GameEditorPage({ gameId }: Props) {
                 onSelect={() => setActiveId(p.playerId)}
                 onRemove={() => removePlayer(p.playerId)}
                 highlights={highlights.data?.events.filter((h) => h.playerId === p.playerId)}
+                definitions={highlights.data?.definitions}
               />
             ))}
             {highlights.data && <MilestoneLegend definitions={highlights.data.definitions} />}

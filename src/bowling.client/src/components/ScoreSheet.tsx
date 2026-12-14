@@ -1,6 +1,6 @@
 import { MILESTONE_ICONS } from '../lib/milestones.ts'
 import type { ScoreState } from '../lib/scoring.ts'
-import type { MilestoneEvent } from '../lib/types.ts'
+import type { MilestoneDefinition, MilestoneEvent } from '../lib/types.ts'
 
 interface Props {
   name: string
@@ -10,11 +10,17 @@ interface Props {
   onRemove?: () => void
   /** In diesem Spiel erreichte Meilensteine und Bestleistungen */
   highlights?: MilestoneEvent[]
+  /** Definitionen der Meilensteine, für die Bedingung im Tooltip */
+  definitions?: MilestoneDefinition[]
 }
 
 /** Klassischer Bowling-Spielzettel mit 10 Frames. */
-export function ScoreSheet({ name, state, active = false, onSelect, onRemove, highlights = [] }: Props) {
+export function ScoreSheet({ name, state, active = false, onSelect, onRemove, highlights = [], definitions = [] }: Props) {
   const interactive = !!onSelect
+  const describe = (h: MilestoneEvent) => {
+    const condition = definitions.find((d) => d.key === h.key)?.description
+    return condition ? `${condition} – ${h.detail}` : h.detail
+  }
   return (
     <div
       className={`sheet${active ? ' sheet--active' : ''}${interactive ? ' sheet--interactive' : ''}`}
@@ -44,7 +50,7 @@ export function ScoreSheet({ name, state, active = false, onSelect, onRemove, hi
       {highlights.length > 0 && (
         <ul className="sheet__highlights" aria-label={`Meilensteine von ${name} in diesem Spiel`}>
           {highlights.map((h) => (
-            <li key={h.key} className="highlight" title={h.detail}>
+            <li key={h.key} className="highlight" title={describe(h)}>
               <span className="badge" aria-hidden="true">
                 {MILESTONE_ICONS[h.key]}
               </span>
