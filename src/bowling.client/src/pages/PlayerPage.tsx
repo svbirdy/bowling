@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import '../lib/charts.ts'
+import { FormArrow } from '../components/FormArrow.tsx'
 import { FrameAnalysis } from '../components/FrameAnalysis.tsx'
 import { PlayerFormChart } from '../components/PlayerFormChart.tsx'
 import { PlayerRadar } from '../components/PlayerRadar.tsx'
@@ -7,6 +8,7 @@ import { RangeFilter } from '../components/RangeFilter.tsx'
 import { api } from '../lib/api.ts'
 import { DEFAULT_RANGE, resolveRange, type RangeKey } from '../lib/dateRange.ts'
 import { formatDate, formatNumber, formatPercent } from '../lib/format.ts'
+import { computeForm, describeForm, FORM_MIN_BEFORE, FORM_WINDOW } from '../lib/form.ts'
 import { duelColor } from '../lib/headToHead.ts'
 import { MILESTONE_ICONS } from '../lib/milestones.ts'
 import { opponentRecords, overallAverage, playerGames, type OpponentRecord, type PlayerGame } from '../lib/playerDetail.ts'
@@ -119,14 +121,21 @@ export function PlayerPage({ playerId, range }: Props) {
 function KpiRow({ stats, groupAverage, games }: { stats: PlayerStats; groupAverage: number | null; games: PlayerGame[] }) {
   const withOthers = games.filter((g) => g.participants > 1).length
   const diff = stats.average !== null && groupAverage !== null ? Math.round((stats.average - groupAverage) * 10) / 10 : null
+  const form = computeForm(games.map((g) => g.score))
 
   return (
-    <div className="kpi-grid">
+    <div className="kpi-grid kpi-grid--compact">
       <Kpi label="Spiele" value={String(stats.gamesCompleted)} note={stats.lastPlayedOn ? `zuletzt ${formatDate(stats.lastPlayedOn)}` : ''} />
       <Kpi
         label="Schnitt"
         value={formatNumber(stats.average)}
         note={diff === null ? '' : `${diff >= 0 ? '+' : '−'}${formatNumber(Math.abs(diff))} zum Schnitt aller (${formatNumber(groupAverage)})`}
+      />
+      <Kpi
+        label="Form"
+        value={<FormArrow form={form} />}
+        note={form ? `letzte ${FORM_WINDOW}: ${formatNumber(form.recent)} · davor: ${formatNumber(form.before)}` : `ab ${FORM_WINDOW + FORM_MIN_BEFORE} Spielen im Zeitraum`}
+        hint={describeForm(form)}
       />
       <Kpi label="Bestes Spiel" value={formatNumber(stats.best)} note={`schwächstes: ${formatNumber(stats.worst)}`} />
       <Kpi label="Strikes / Spiel" value={formatNumber(stats.strikesPerGame)} note={`${stats.strikes} insgesamt`} />
@@ -140,9 +149,9 @@ function KpiRow({ stats, groupAverage, games }: { stats: PlayerStats; groupAvera
   )
 }
 
-function Kpi({ label, value, note }: { label: string; value: string; note: string }) {
+function Kpi({ label, value, note, hint }: { label: string; value: React.ReactNode; note: string; hint?: string }) {
   return (
-    <div className="kpi">
+    <div className="kpi" title={hint}>
       <span className="kpi__label">{label}</span>
       <span className="kpi__value">{value}</span>
       <span className="kpi__compare">{note}</span>

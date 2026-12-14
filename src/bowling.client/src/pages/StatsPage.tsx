@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import '../lib/charts.ts'
+import { FormArrow } from '../components/FormArrow.tsx'
 import { FrameAnalysis } from '../components/FrameAnalysis.tsx'
 import { HeadToHeadView } from '../components/HeadToHeadView.tsx'
 import { PlayerComparisonChart } from '../components/PlayerComparisonChart.tsx'
@@ -12,6 +13,7 @@ import { TeamComparison } from '../components/TeamComparison.tsx'
 import { api } from '../lib/api.ts'
 import { DEFAULT_RANGE, resolveRange, type DateRange, type RangeKey } from '../lib/dateRange.ts'
 import { formatDate, formatNumber } from '../lib/format.ts'
+import { FORM_WINDOW, formByPlayer } from '../lib/form.ts'
 import { buildProfiles, MIN_GAMES } from '../lib/playerProfile.ts'
 import { playerHref, statsHref, type StatsTab } from '../lib/router.ts'
 import { useAsync } from '../lib/useAsync.ts'
@@ -157,6 +159,7 @@ function OverviewTab({ range, rangeKey, isFiltered }: TabProps) {
   const stats = useAsync(() => api.stats(range), [range.from, range.to])
   const history = useAsync(() => api.scoreHistory(range), [range.from, range.to])
   const error = stats.error ?? history.error
+  const forms = useMemo(() => (history.data ? formByPlayer(history.data) : null), [history.data])
 
   return (
     <>
@@ -177,6 +180,9 @@ function OverviewTab({ range, rangeKey, isFiltered }: TabProps) {
                 <th>Spieler</th>
                 <th className="num">Spiele</th>
                 <th className="num">Schnitt</th>
+                <th className="num" title={`Schnitt der letzten ${FORM_WINDOW} Spiele gegenüber den Spielen davor`}>
+                  Form
+                </th>
                 <th className="num">Bestes</th>
                 <th className="num">Schwächstes</th>
                 <th className="num">Strikes / Spiel</th>
@@ -198,6 +204,9 @@ function OverviewTab({ range, rangeKey, isFiltered }: TabProps) {
                   <td className="num">{s.gamesCompleted}</td>
                   <td className="num">
                     <strong>{formatNumber(s.average)}</strong>
+                  </td>
+                  <td className="num">
+                    <FormArrow form={forms?.get(s.playerId) ?? null} />
                   </td>
                   <td className="num">{formatNumber(s.best)}</td>
                   <td className="num">{formatNumber(s.worst)}</td>

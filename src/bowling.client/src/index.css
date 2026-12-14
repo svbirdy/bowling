@@ -1303,3 +1303,45 @@ label > textarea {
   opacity: 0.45;
   border-style: dashed;
 }
+
+/* Formpfeil */
+.form-arrow {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.2em;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: help;
+}
+
+.form-arrow__icon {
+  font-size: 1.15em;
+  line-height: 1;
+}
+
+.form-arrow--up {
+  color: var(--success);
+}
+
+.form-arrow--down {
+  color: var(--danger);
+}
+
+.form-arrow--flat,
+.form-arrow--none {
+  color: var(--muted);
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.kpi-grid--compact {
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
