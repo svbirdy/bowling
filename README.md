@@ -49,6 +49,7 @@ Diese sechs Jobs sind Pflichtprüfungen des Regelsatzes „main schützen“ (`.
 `main` nur per Pull Request mit grüner CI, kein Force-Push; Admins dürfen umgehen. Nach Änderungen an der Datei oder
 an Jobnamen `scripts/regelsatz-anwenden.ps1` ausführen (`-Pruefen` vergleicht nur). Der Job „Regelsatz (Jobnamen)“
 (`scripts/regelsatz-pruefen.mjs`) prüft, dass Datei und Jobnamen übereinstimmen und auf GitHub derselbe Regelsatz gilt.
+Neue Versionen der Actions schlägt Dependabot montags als Pull Request vor (`.github/dependabot.yml`).
 
 ## Erreichbarkeit über den Rechnernamen
 

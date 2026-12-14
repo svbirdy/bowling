@@ -1,0 +1,17 @@
+# Dependabot schlägt neue Versionen der GitHub Actions in .github/workflows als Pull Request vor. Wie jeder Pull Request
+# auf main muss er die Pflichtprüfungen des Regelsatzes bestehen (.github/rulesets/main.json).
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+      time: '06:00'
+      timezone: Europe/Berlin
+    # Alle Actions in einem Pull Request statt einem je Action.
+    groups:
+      actions:
+        patterns: ['*']
+    commit-message:
+      prefix: 'CI'
