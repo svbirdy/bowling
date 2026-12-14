@@ -1,0 +1,67 @@
+# Lint des Frontends und Produktiv-Build wie im Task „Bowling: Produktiv starten“ (Release, React nach wwwroot).
+name: Build
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint (oxlint)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: src/bowling.client
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: src/bowling.client/package-lock.json
+
+      - name: npm-Pakete installieren
+        run: npm ci
+
+      # Warnungen gelten als Fehler (siehe Skript in package.json).
+      - name: oxlint
+        run: npm run lint
+
+  publish:
+    name: Produktiv-Build (dotnet publish)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '11.0.x'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: src/bowling.client/package-lock.json
+
+      - name: npm-Pakete installieren
+        working-directory: src/bowling.client
+        run: npm ci
+
+      # Baut über das Target BuildSpa auch das Frontend (tsc -b && vite build) nach wwwroot.
+      - name: dotnet publish (Release)
+        run: dotnet publish src/Bowling.Server -c Release -o artifacts/publish
+
+      - name: Frontend im Paket prüfen
+        run: test -f artifacts/publish/wwwroot/index.html

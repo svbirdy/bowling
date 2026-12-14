@@ -43,6 +43,9 @@ C#-Erweiterung (`ms-dotnettools.csharp`) benötigt; sie ist nicht Voraussetzung.
 
 Weitere Tasks: `frontend: build (wwwroot)`, `prod: publish (Release)`, `test: Backend`, `netzwerk: Firewall freigeben (Admin)`.
 
+**GitHub Actions** prüft bei jedem Push auf `main` und bei Pull Requests: „Tests“ (xUnit, Vitest), „Barrierefreiheit“
+(axe auf allen Seiten) und „Build“ (`npm run lint` mit Warnungen als Fehler, `dotnet publish -c Release`).
+
 ## Erreichbarkeit über den Rechnernamen
 
 Der Rechnername wird **bei jedem Start aktiv ermittelt** (nicht konfiguriert):
