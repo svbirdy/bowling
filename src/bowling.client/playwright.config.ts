@@ -34,6 +34,9 @@ export default defineConfig({
   projects: [
     { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
     { name: 'handy', use: { ...devices['Pixel 7'] } },
+    // 320 CSS-Pixel: die Breite aus WCAG 1.4.10 (Reflow). Hier scrollen breite Tabellen auf jedem System, auch wenn
+    // die Schriften (etwa unter Linux in der CI) etwas schmaler oder breiter ausfallen als lokal.
+    { name: 'schmal', use: { ...devices['Pixel 7'], viewport: { width: 320, height: 640 } } },
   ],
   webServer: [
     {

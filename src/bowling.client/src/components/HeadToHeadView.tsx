@@ -6,6 +6,7 @@ import { formatShortDate } from '../lib/charts.ts'
 import { buildHeadToHead, colorShare, DUEL_SCALE, duelColor, type HeadToHead, type PairRecord } from '../lib/headToHead.ts'
 import type { ScoreHistoryEntry } from '../lib/types.ts'
 import { CHART } from '../lib/colors.ts'
+import { ScrollTable } from './ScrollTable.tsx'
 
 const AHEAD_COLOR = CHART.ahead
 const BEHIND_COLOR = CHART.behind
@@ -74,7 +75,7 @@ export function HeadToHeadView({ history }: Props) {
 
 function Matrix({ h2h, selected, onSelect }: { h2h: HeadToHead; selected: [number, number] | null; onSelect: (pair: [number, number]) => void }) {
   return (
-    <div className="table-wrap">
+    <ScrollTable label="Duell-Matrix">
       <table className="duel-matrix">
         <thead>
           <tr>
@@ -134,7 +135,7 @@ function Matrix({ h2h, selected, onSelect }: { h2h: HeadToHead; selected: [numbe
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollTable>
   )
 }
 
@@ -209,7 +210,7 @@ function PairDetail({ h2h, a, b, onSwap }: { h2h: HeadToHead; a: number; b: numb
             <Bar data={data} options={options} aria-label={`Punkteabstand ${nameA} gegen ${nameB} je Spiel`} role="img" />
           </div>
         </div>
-        <div className="table-wrap">
+        <ScrollTable label={`Gemeinsame Spiele von ${nameA} und ${nameB}`}>
           <table className="table">
             <thead>
               <tr>
@@ -241,7 +242,7 @@ function PairDetail({ h2h, a, b, onSwap }: { h2h: HeadToHead; a: number; b: numb
           {r.meetings.length > RECENT_MEETINGS && (
             <p className="muted small note duel-detail__note">Die letzten {RECENT_MEETINGS} von {r.meetings.length} Spielen.</p>
           )}
-        </div>
+        </ScrollTable>
       </div>
     </div>
   )

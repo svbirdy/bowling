@@ -5,6 +5,7 @@ import { formatDate, formatNumber, formatPercent } from '../lib/format.ts'
 import { formatShortDate, SERIES_COLORS } from '../lib/charts.ts'
 import type { TeamStats } from '../lib/types.ts'
 import { CHART } from '../lib/colors.ts'
+import { ScrollTable } from './ScrollTable.tsx'
 
 const MEMBER_COLOR = CHART.average
 const OVERFLOW_COLOR = CHART.group
@@ -199,8 +200,7 @@ function TeamTrendChart({ teams, colors }: { teams: TeamStats[]; colors: Map<num
 
 function TeamTable({ teams, colors }: { teams: TeamStats[]; colors: Map<number, string> }) {
   return (
-    // Fokussierbar, damit sich die Tabelle auf schmalen Bildschirmen auch per Tastatur seitlich scrollen lässt.
-    <div className="card table-wrap" tabIndex={0} role="region" aria-label="Teamtabelle">
+    <ScrollTable className="card" label="Teamtabelle">
       <table className="table">
         <thead>
           <tr>
@@ -255,7 +255,7 @@ function TeamTable({ teams, colors }: { teams: TeamStats[]; colors: Map<number, 
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollTable>
   )
 }
 

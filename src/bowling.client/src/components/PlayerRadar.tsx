@@ -4,6 +4,7 @@ import type { ChartData, ChartOptions } from 'chart.js'
 import { SERIES_COLORS } from '../lib/charts.ts'
 import { axisPosition, MIN_GAMES, PROFILE_AXES, type PlayerProfile, type ProfileValues } from '../lib/playerProfile.ts'
 import { CHART } from '../lib/colors.ts'
+import { ScrollTable } from './ScrollTable.tsx'
 
 /** Überlagerte Flächen sind nur mit wenigen Farben sicher unterscheidbar. */
 const MAX_SELECTED = 3
@@ -137,7 +138,7 @@ export function PlayerRadar({ players, group, playerId }: Props) {
           <Radar data={chart.data} options={chart.options} aria-label="Spielerprofil als Radar-Diagramm" role="img" />
         </div>
 
-        <div className="table-wrap">
+        <ScrollTable label="Spielerprofil als Tabelle">
           <table className="table">
             <thead>
               <tr>
@@ -180,7 +181,7 @@ export function PlayerRadar({ players, group, playerId }: Props) {
             Skala je Achse: {PROFILE_AXES.map((a) => `${a.label} ${a.invert ? `${a.format(a.max)} → ${a.format(a.min)}` : `${a.format(a.min)} → ${a.format(a.max)}`}`).join(' · ')}.
             Nur Spieler mit mindestens {MIN_GAMES} abgeschlossenen Spielen.
           </p>
-        </div>
+        </ScrollTable>
       </div>
     </div>
   )

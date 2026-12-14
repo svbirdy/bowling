@@ -4,6 +4,7 @@ import { MILESTONE_ICONS } from '../lib/milestones.ts'
 import { MilestoneLegend } from './MilestoneLegend.tsx'
 import { playerHref } from '../lib/router.ts'
 import type { MilestoneDefinition, MilestoneEvent, RecordBook } from '../lib/types.ts'
+import { ScrollTable } from './ScrollTable.tsx'
 
 /** Länge der Liste „Neueste Meilensteine“; so viele Ereignisse genügen vom Server. */
 export const FEED_LENGTH = 12
@@ -57,7 +58,7 @@ export function RecordsView({ records, isFiltered = false }: Props) {
         {feed.length === 0 ? <p className="muted small note">Noch keine Meilensteine erreicht.</p> : <MilestoneFeed events={feed} definitions={records.definitions} />}
       </div>
 
-      <div className="card table-wrap">
+      <ScrollTable className="card" label="Meilensteine je Spieler">
         <div className="table-caption">
           <h2>Meilensteine je Spieler</h2>
           <span className="muted small">
@@ -120,7 +121,7 @@ export function RecordsView({ records, isFiltered = false }: Props) {
             })}
           </tbody>
         </table>
-      </div>
+      </ScrollTable>
     </div>
   )
 }

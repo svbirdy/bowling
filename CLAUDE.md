@@ -8,6 +8,8 @@
   Route aus `src/lib/router.ts`: Eine neue Route dort zuerst hier eintragen. Neue Statistik-Reiter kommen über
   `STATS_PATHS` von selbst hinzu. Eine neue Variante einer bestehenden Route (anderer Zustand, Dialog) zusätzlich
   in die Liste der Route aufnehmen.
+- Breite Tabellen in `ScrollTable` (src/components) packen, nicht in ein eigenes `div.table-wrap`: Sie wird
+  fokussierbar, sobald sie scrollt, damit sie sich auch per Tastatur scrollen lässt.
 - Nach Änderungen an Oberfläche oder Farben `npm run test:a11y` ausführen. Verstöße in der App beheben, Regeln im
   Test nicht abschalten.
 

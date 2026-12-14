@@ -9,6 +9,7 @@ import { playerHref } from '../lib/router.ts'
 import type { ScoreHistoryEntry } from '../lib/types.ts'
 import { useHandicapSettings } from '../lib/useHandicapSettings.ts'
 import { CHART } from '../lib/colors.ts'
+import { ScrollTable } from './ScrollTable.tsx'
 
 const SCORE_COLOR = SERIES_COLORS[0]
 const HANDICAP_COLOR = SERIES_COLORS[3]
@@ -170,7 +171,7 @@ function HandicapChart({ rows, base }: { rows: HandicapRow[]; base: number }) {
 function StandingsTable({ rows, settings, rangeKey }: { rows: HandicapRow[]; settings: HandicapSettings; rangeKey: RangeKey }) {
   // Gewertete Spieler stehen vorne (siehe handicapStandings), daher ist der Platz der Index.
   return (
-    <div className="card table-wrap">
+    <ScrollTable className="card" label="Handicap-Wertung">
       <div className="table-caption">
         <h2>Handicap-Wertung</h2>
         <span className="muted small">Nach Schnitt mit Handicap · Schnitt und Handicap aus den gewerteten Spielen · Siege: höchstes Ergebnis mit Handicap in einem Spiel mit mindestens zwei gewerteten Spielern</span>
@@ -229,6 +230,6 @@ function StandingsTable({ rows, settings, rangeKey }: { rows: HandicapRow[]; set
           })}
         </tbody>
       </table>
-    </div>
+    </ScrollTable>
   )
 }

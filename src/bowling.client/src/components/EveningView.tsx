@@ -8,6 +8,7 @@ import { playerHref } from '../lib/router.ts'
 import type { RangeKey } from '../lib/dateRange.ts'
 import type { ScoreHistoryEntry } from '../lib/types.ts'
 import { CHART } from '../lib/colors.ts'
+import { ScrollTable } from './ScrollTable.tsx'
 
 const DEFAULT_SELECTION = 4
 const ALL = -1
@@ -182,7 +183,7 @@ function EveningChart({ evening }: { evening: Evening }) {
 
 function EveningTable({ evening, range }: { evening: Evening; range: RangeKey }) {
   return (
-    <div className="table-wrap">
+    <ScrollTable label="Ergebnisse des Abends">
       <table className="table">
         <thead>
           <tr>
@@ -222,7 +223,7 @@ function EveningTable({ evening, range }: { evening: Evening; range: RangeKey })
         </tbody>
       </table>
       <p className="muted small note">Platz nach Schnitt des Abends · hervorgehoben: bestes Ergebnis je Spiel · – = nicht mitgespielt</p>
-    </div>
+    </ScrollTable>
   )
 }
 
@@ -265,8 +266,7 @@ function GameNumberCard({ evenings }: { evenings: Evening[] }) {
       ) : (
         <div className="evening-effect">
           <GameNumberChart stats={stats} />
-          {/* Fokussierbar, damit sich die Tabelle auf schmalen Bildschirmen auch per Tastatur seitlich scrollen lässt. */}
-          <div className="table-wrap" tabIndex={0} role="region" aria-label="Ergebnisse nach Spiel des Abends">
+          <ScrollTable label="Ergebnisse nach Spiel des Abends">
             <table className="table">
               <thead>
                 <tr>
@@ -290,7 +290,7 @@ function GameNumberCard({ evenings }: { evenings: Evening[] }) {
               </tbody>
             </table>
             <p className="muted small note">{summarize(stats)}</p>
-          </div>
+          </ScrollTable>
         </div>
       )}
     </div>

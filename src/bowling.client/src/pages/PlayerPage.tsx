@@ -19,6 +19,7 @@ import type { PlayerStats, RecordBook } from '../lib/types.ts'
 import { useAsync } from '../lib/useAsync.ts'
 import { useScoreHistory } from '../lib/useScoreHistory.ts'
 import { HistoryProgress } from '../components/HistoryProgress.tsx'
+import { ScrollTable } from '../components/ScrollTable.tsx'
 
 const RECENT_GAMES = 15
 const RECENT_EVENTS = 10
@@ -173,7 +174,7 @@ function OpponentsCard({ opponents, range }: { opponents: OpponentRecord[]; rang
       {opponents.length === 0 ? (
         <div className="muted">Noch keine gemeinsamen Spiele mit anderen.</div>
       ) : (
-        <div className="table-wrap">
+        <ScrollTable label="Gegner">
           <table className="table">
             <thead>
               <tr>
@@ -212,7 +213,7 @@ function OpponentsCard({ opponents, range }: { opponents: OpponentRecord[]; rang
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollTable>
       )}
     </div>
   )
@@ -314,7 +315,7 @@ function RecentGames({ games }: { games: PlayerGame[] }) {
   const best = Math.max(...games.map((g) => g.score))
 
   return (
-    <div className="card table-wrap">
+    <ScrollTable className="card" label="Letzte Spiele">
       <div className="table-caption">
         <h2>Letzte Spiele</h2>
         <span className="muted small">
@@ -343,6 +344,6 @@ function RecentGames({ games }: { games: PlayerGame[] }) {
           ))}
         </tbody>
       </table>
-    </div>
+    </ScrollTable>
   )
 }

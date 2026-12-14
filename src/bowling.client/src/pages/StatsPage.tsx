@@ -22,6 +22,7 @@ import { playerHref, statsHref, type StatsTab } from '../lib/router.ts'
 import { useAsync } from '../lib/useAsync.ts'
 import { useScoreHistory } from '../lib/useScoreHistory.ts'
 import { HistoryProgress } from '../components/HistoryProgress.tsx'
+import { ScrollTable } from '../components/ScrollTable.tsx'
 
 const TABS: { tab: StatsTab; label: string }[] = [
   { tab: 'overview', label: 'Übersicht' },
@@ -186,7 +187,7 @@ function OverviewTab({ range, rangeKey, isFiltered }: TabProps) {
       {!!history.data?.length && <ScoreDistributionChart history={history.data} />}
 
       {!!stats.data?.length && (
-        <div className="card table-wrap">
+        <ScrollTable className="card" label="Spielertabelle">
           <table className="table table--wrap-head">
             <thead>
               <tr>
@@ -241,7 +242,7 @@ function OverviewTab({ range, rangeKey, isFiltered }: TabProps) {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollTable>
       )}
     </>
   )
