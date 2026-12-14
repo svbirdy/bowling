@@ -1,6 +1,7 @@
 import { formatDate, formatNumber } from '../lib/format.ts'
 import { formatShortDate } from '../lib/charts.ts'
 import { MILESTONE_ICONS } from '../lib/milestones.ts'
+import { playerHref } from '../lib/router.ts'
 import type { MilestoneEvent, RecordBook } from '../lib/types.ts'
 
 const FEED_LENGTH = 12
@@ -82,7 +83,9 @@ export function RecordsView({ records, isFiltered = false }: Props) {
               return (
                 <tr key={p.playerId}>
                   <td>
-                    <strong>{p.playerName}</strong>
+                    <a className="player-link" href={playerHref(p.playerId)}>
+                      <strong>{p.playerName}</strong>
+                    </a>
                   </td>
                   <td className="num">{p.games}</td>
                   {records.definitions.map((d) => {

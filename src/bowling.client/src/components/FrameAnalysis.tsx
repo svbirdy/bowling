@@ -18,11 +18,13 @@ const PIN_LABELS = Array.from({ length: 11 }, (_, i) => String(i))
 
 interface Props {
   stats: PlayerFrameStats[]
+  /** Fester Spieler (Detailseite): keine Auswahl, Vergleich mit allen Spielern */
+  playerId?: number
 }
 
 /** Auswertung auf Frame-Ebene: Kennzahlen, Punkte je Frame, Strike/Spare/offen je Frame und erster Wurf. */
-export function FrameAnalysis({ stats }: Props) {
-  const [selectedId, setSelectedId] = useState(ALL)
+export function FrameAnalysis({ stats, playerId }: Props) {
+  const [selectedId, setSelectedId] = useState(playerId ?? ALL)
   const group = useMemo(() => combineFrameStats(stats), [stats])
   const selected = stats.find((s) => s.playerId === selectedId) ?? group
   const isGroup = selected === group
@@ -44,20 +46,22 @@ export function FrameAnalysis({ stats }: Props) {
             </span>
           </div>
         </div>
-        <div className="player-toggles" role="radiogroup" aria-label="Spieler">
-          {[group, ...stats].map((s) => (
-            <button
-              key={s.playerId}
-              type="button"
-              role="radio"
-              className="player-toggle"
-              aria-checked={s.playerId === selected.playerId}
-              onClick={() => setSelectedId(s.playerId)}
-            >
-              {s.playerName}
-            </button>
-          ))}
-        </div>
+        {playerId === undefined && (
+          <div className="player-toggles" role="radiogroup" aria-label="Spieler">
+            {[group, ...stats].map((s) => (
+              <button
+                key={s.playerId}
+                type="button"
+                role="radio"
+                className="player-toggle"
+                aria-checked={s.playerId === selected.playerId}
+                onClick={() => setSelectedId(s.playerId)}
+              >
+                {s.playerName}
+              </button>
+            ))}
+          </div>
+        )}
         <div className="kpi-grid">
           <Kpi label="Strike-Quote" hint="Anteil der Frames mit Strike" value={formatPercent(mine.strikeRate)} compare={compare && formatPercent(compare.strikeRate)} />
           <Kpi

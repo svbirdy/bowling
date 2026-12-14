@@ -4,13 +4,14 @@ import { useRoute, type Route } from './lib/router.ts'
 import { useAsync } from './lib/useAsync.ts'
 import { GameEditorPage } from './pages/GameEditorPage.tsx'
 import { GamesPage } from './pages/GamesPage.tsx'
+import { PlayerPage } from './pages/PlayerPage.tsx'
 import { PlayersPage } from './pages/PlayersPage.tsx'
 import { StatsPage } from './pages/StatsPage.tsx'
 
 const navItems: { href: string; label: string; active: (r: Route) => boolean }[] = [
   { href: '#/games', label: 'Spiele', active: (r) => r.name === 'games' || r.name === 'game' },
   { href: '#/games/new', label: 'Neues Spiel', active: (r) => r.name === 'new-game' },
-  { href: '#/players', label: 'Spieler', active: (r) => r.name === 'players' },
+  { href: '#/players', label: 'Spieler', active: (r) => r.name === 'players' || r.name === 'player' },
   { href: '#/stats', label: 'Statistik', active: (r) => r.name === 'stats' },
 ]
 
@@ -22,6 +23,8 @@ function Page({ route }: { route: Route }) {
       return <GameEditorPage key={route.id} gameId={route.id} />
     case 'players':
       return <PlayersPage />
+    case 'player':
+      return <PlayerPage key={route.id} playerId={route.id} range={route.range} />
     case 'stats':
       return <StatsPage tab={route.tab} range={route.range} />
     default:

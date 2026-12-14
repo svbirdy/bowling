@@ -12,15 +12,20 @@ const GROUP_COLOR = '#98a2b3'
 interface Props {
   players: PlayerProfile[]
   group: ProfileValues
+  /** Fester Spieler (Detailseite): keine Auswahl */
+  playerId?: number
 }
 
 /** Spielerprofil als Radar: bis zu drei Spieler im Vergleich zum Gruppenschnitt. */
-export function PlayerRadar({ players, group }: Props) {
+export function PlayerRadar({ players, group, playerId }: Props) {
   // Spieler-ID → Farbplatz; ein Spieler behält seine Farbe, solange er ausgewählt ist.
   const [slots, setSlots] = useState<Map<number, number> | null>(null)
   const selection = useMemo(
-    () => slots ?? new Map(players.slice(0, DEFAULT_SELECTED).map((p, i) => [p.playerId, i])),
-    [slots, players],
+    () =>
+      playerId !== undefined
+        ? new Map([[playerId, 0]])
+        : (slots ?? new Map(players.slice(0, DEFAULT_SELECTED).map((p, i) => [p.playerId, i]))),
+    [slots, players, playerId],
   )
   const selected = useMemo(() => players.filter((p) => selection.has(p.playerId)), [players, selection])
   const full = selection.size >= MAX_SELECTED
@@ -103,6 +108,7 @@ export function PlayerRadar({ players, group }: Props) {
         </div>
       </div>
 
+      {playerId === undefined && (
       <div className="player-toggles" role="group" aria-label="Spieler auswählen (höchstens drei)">
         {players.map((p) => {
           const slot = selection.get(p.playerId)
@@ -123,6 +129,7 @@ export function PlayerRadar({ players, group }: Props) {
           )
         })}
       </div>
+      )}
 
       <div className="radar-layout">
         <div className="chart-box chart-box--radar">

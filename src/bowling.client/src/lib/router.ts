@@ -18,6 +18,7 @@ export type Route =
   | { name: 'new-game' }
   | { name: 'game'; id: number }
   | { name: 'players' }
+  | { name: 'player'; id: number; range: RangeKey }
   | { name: 'stats'; tab: StatsTab; range: RangeKey }
 
 export function parseRoute(hash: string): Route {
@@ -27,11 +28,12 @@ export function parseRoute(hash: string): Route {
   if (game) return { name: 'game', id: Number(game[1]) }
   if (path === '/games/new') return { name: 'new-game' }
   if (path === '/players') return { name: 'players' }
+  const rawRange = new URLSearchParams(query).get('zeitraum')
+  const range = isRangeKey(rawRange) ? rawRange : DEFAULT_RANGE
+  const player = /^\/players\/(\d+)$/.exec(path)
+  if (player) return { name: 'player', id: Number(player[1]), range }
   const tab = (Object.keys(STATS_PATHS) as StatsTab[]).find((t) => STATS_PATHS[t] === path)
-  if (tab) {
-    const range = new URLSearchParams(query).get('zeitraum')
-    return { name: 'stats', tab, range: isRangeKey(range) ? range : DEFAULT_RANGE }
-  }
+  if (tab) return { name: 'stats', tab, range }
   return { name: 'games' }
 }
 
@@ -47,7 +49,16 @@ export function useRoute(): Route {
 
 /** Link zu einem Statistik-Reiter; der Zeitraum bleibt erhalten (Standard wird weggelassen). */
 export function statsHref(tab: StatsTab, range: RangeKey): string {
-  return `#${STATS_PATHS[tab]}${range === DEFAULT_RANGE ? '' : `?zeitraum=${range}`}`
+  return `#${STATS_PATHS[tab]}${rangeSuffix(range)}`
+}
+
+/** Link zur Detailseite eines Spielers; der Zeitraum bleibt erhalten. */
+export function playerHref(playerId: number, range: RangeKey = DEFAULT_RANGE): string {
+  return `#/players/${playerId}${rangeSuffix(range)}`
+}
+
+function rangeSuffix(range: RangeKey): string {
+  return range === DEFAULT_RANGE ? '' : `?zeitraum=${range}`
 }
 
 export function navigate(path: string) {

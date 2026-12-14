@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { api } from '../lib/api.ts'
+import { playerHref } from '../lib/router.ts'
 import type { Player, Team } from '../lib/types.ts'
 import { useAsync } from '../lib/useAsync.ts'
 
@@ -158,14 +159,16 @@ function PlayerRow({
       ) : (
         <>
           <div className="grow">
-            <strong>{player.name}</strong>
+            <a className="player-link" href={playerHref(player.id)}>
+              <strong>{player.name}</strong>
+            </a>
             <div className="muted small">
               {player.gamesPlayed === 1 ? '1 Spiel' : `${player.gamesPlayed} Spiele`}
               {player.teamName && ` · Team ${player.teamName}`}
             </div>
           </div>
           <TeamSelect teams={teams} value={player.teamId} onChange={(id) => void onTeamChange(id)} />
-          <a className="button button--ghost" href="#/stats">
+          <a className="button button--ghost" href={playerHref(player.id)}>
             Statistik
           </a>
           <button type="button" className="button button--ghost" onClick={() => setEditing(true)}>

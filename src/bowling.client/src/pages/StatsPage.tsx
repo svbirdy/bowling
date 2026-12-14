@@ -4,15 +4,16 @@ import { FrameAnalysis } from '../components/FrameAnalysis.tsx'
 import { HeadToHeadView } from '../components/HeadToHeadView.tsx'
 import { PlayerComparisonChart } from '../components/PlayerComparisonChart.tsx'
 import { PlayerRadar } from '../components/PlayerRadar.tsx'
+import { RangeFilter } from '../components/RangeFilter.tsx'
 import { RecordsView } from '../components/RecordsView.tsx'
 import { ScoreDistributionChart } from '../components/ScoreDistributionChart.tsx'
 import { ScoreTrendChart } from '../components/ScoreTrendChart.tsx'
 import { TeamComparison } from '../components/TeamComparison.tsx'
 import { api } from '../lib/api.ts'
-import { DEFAULT_RANGE, RANGE_PRESETS, resolveRange, type DateRange, type RangeKey } from '../lib/dateRange.ts'
+import { DEFAULT_RANGE, resolveRange, type DateRange, type RangeKey } from '../lib/dateRange.ts'
 import { formatDate, formatNumber } from '../lib/format.ts'
 import { buildProfiles, MIN_GAMES } from '../lib/playerProfile.ts'
-import { navigate, statsHref, type StatsTab } from '../lib/router.ts'
+import { playerHref, statsHref, type StatsTab } from '../lib/router.ts'
 import { useAsync } from '../lib/useAsync.ts'
 
 const TABS: { tab: StatsTab; label: string }[] = [
@@ -40,38 +41,18 @@ export function StatsPage({ tab, range }: { tab: StatsTab; range: RangeKey }) {
             ))}
           </nav>
         </div>
-        <div className="range-filter">
-          <label className="range-filter__label" htmlFor="stats-range">
-            Zeitraum
-          </label>
-          <select id="stats-range" value={range} onChange={(e) => navigate(statsHref(tab, e.target.value as RangeKey))}>
-            {RANGE_PRESETS.map((p) => (
-              <option key={p.key} value={p.key}>
-                {p.label}
-              </option>
-            ))}
-          </select>
-          <span className="muted small">
-            {describeRange(dates)} · nur abgeschlossene Spiele
-          </span>
-        </div>
+        <RangeFilter value={range} dates={dates} hrefFor={(r) => statsHref(tab, r)} />
       </div>
 
       {/* key: beim Wechsel des Zeitraums Auswahlen in den Diagrammen zurücksetzen */}
-      <TabContent key={range} tab={tab} range={dates} isFiltered={range !== DEFAULT_RANGE} />
+      <TabContent key={range} tab={tab} range={dates} rangeKey={range} isFiltered={range !== DEFAULT_RANGE} />
     </section>
   )
 }
 
-function describeRange({ from, to }: DateRange): string {
-  if (from && to) return `${formatDate(from)} – ${formatDate(to)}`
-  if (from) return `seit ${formatDate(from)}`
-  if (to) return `bis ${formatDate(to)}`
-  return 'alle Spiele'
-}
-
 interface TabProps {
   range: DateRange
+  rangeKey: RangeKey
   isFiltered: boolean
 }
 
@@ -172,7 +153,7 @@ function FramesTab({ range, isFiltered }: TabProps) {
   )
 }
 
-function OverviewTab({ range, isFiltered }: TabProps) {
+function OverviewTab({ range, rangeKey, isFiltered }: TabProps) {
   const stats = useAsync(() => api.stats(range), [range.from, range.to])
   const history = useAsync(() => api.scoreHistory(range), [range.from, range.to])
   const error = stats.error ?? history.error
@@ -210,7 +191,9 @@ function OverviewTab({ range, isFiltered }: TabProps) {
                 <tr key={s.playerId}>
                   <td className="muted">{s.gamesCompleted > 0 ? index + 1 : '–'}</td>
                   <td>
-                    <strong>{s.playerName}</strong>
+                    <a className="player-link" href={playerHref(s.playerId, rangeKey)}>
+                      <strong>{s.playerName}</strong>
+                    </a>
                   </td>
                   <td className="num">{s.gamesCompleted}</td>
                   <td className="num">
