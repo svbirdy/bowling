@@ -96,25 +96,32 @@ public static class RecordBook
 
     private static readonly Dictionary<string, string> Titles = Definitions.ToDictionary(d => d.Key, d => d.Title);
 
-    public static RecordBookResult Build(IEnumerable<RecordInput> input)
+    /// <param name="input">Alle abgeschlossenen Spiele (die ganze Geschichte, damit „erstmals erreicht“ stimmt).</param>
+    /// <param name="from">Beginn des Zeitraums für Bestenlisten und Meilenstein-Ereignisse (optional).</param>
+    /// <param name="to">Ende des Zeitraums (optional). Die Übersicht je Spieler gilt immer für die ganze Geschichte.</param>
+    public static RecordBookResult Build(IEnumerable<RecordInput> input, DateOnly? from = null, DateOnly? to = null)
     {
+        bool InRange(DateOnly d) => (from is null || d >= from) && (to is null || d <= to);
+
         var games = input
             .OrderBy(e => e.PlayedOn).ThenBy(e => e.GameId).ThenBy(e => e.PlayerId)
             .Select(e => (Input: e, Highlights: GameHighlights.Analyze(e.Rolls)))
             .ToList();
 
+        var inRange = games.Where(g => InRange(g.Input.PlayedOn)).ToList();
+
         var categories = new List<RecordCategory>
         {
-            Top("best-game", "Höchstes Spiel", "Beste Punktzahl in einem Spiel", "Punkte", games.Select(g => Entry(g.Input, g.Input.Score))),
-            Top("most-strikes", "Meiste Strikes", "Strikes in einem Spiel (inkl. 10. Frame)", "Strikes", games.Select(g => Entry(g.Input, g.Input.Strikes))),
-            Top("strike-streak", "Längste Strike-Serie", "Strikes direkt hintereinander in einem Spiel", "in Folge", games.Select(g => Entry(g.Input, g.Highlights.LongestStrikeStreak))),
-            Top("most-spares", "Meiste Spares", "Spares in einem Spiel", "Spares", games.Select(g => Entry(g.Input, g.Input.Spares))),
+            Top("best-game", "Höchstes Spiel", "Beste Punktzahl in einem Spiel", "Punkte", inRange.Select(g => Entry(g.Input, g.Input.Score))),
+            Top("most-strikes", "Meiste Strikes", "Strikes in einem Spiel (inkl. 10. Frame)", "Strikes", inRange.Select(g => Entry(g.Input, g.Input.Strikes))),
+            Top("strike-streak", "Längste Strike-Serie", "Strikes direkt hintereinander in einem Spiel", "in Folge", inRange.Select(g => Entry(g.Input, g.Highlights.LongestStrikeStreak))),
+            Top("most-spares", "Meiste Spares", "Spares in einem Spiel", "Spares", inRange.Select(g => Entry(g.Input, g.Input.Spares))),
             Top(
                 "best-evening",
                 "Bester Abend",
                 "Höchster Schnitt an einem Abend (mind. 2 Spiele)",
                 "Schnitt",
-                games
+                inRange
                     .GroupBy(g => (g.Input.PlayerId, g.Input.PlayedOn))
                     .Where(day => day.Count() >= 2)
                     .Select(day =>
@@ -184,6 +191,7 @@ public static class RecordBook
             .ToList();
 
         var ordered = events
+            .Where(ev => InRange(ev.PlayedOn))
             .OrderBy(ev => ev.PlayedOn).ThenBy(ev => ev.GameId).ThenBy(ev => ev.PlayerName)
             .ThenBy(ev => Definitions.ToList().FindIndex(d => d.Key == ev.Key))
             .ToList();

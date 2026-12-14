@@ -122,6 +122,37 @@ public sealed class StatsApiTests : IAsyncLifetime
         Assert.Equal(1, records.Players.Single().Games);
     }
 
+    [Fact]
+    public async Task Date_range_filters_all_statistics()
+    {
+        var team = await CreateTeamAsync("Rot");
+        var anna = await CreatePlayerAsync("Anna", team.Id);
+        await CreateGameAsync(new DateOnly(2026, 1, 10), (anna.Id, [.. Enumerable.Repeat(1, 20)])); // 20
+        await CreateGameAsync(new DateOnly(2026, 2, 10), (anna.Id, [.. Enumerable.Repeat(2, 20)])); // 40
+        await CreateGameAsync(new DateOnly(2026, 3, 10), (anna.Id, [.. Enumerable.Repeat(3, 20)])); // 60
+
+        const string range = "from=2026-02-01&to=2026-02-28";
+
+        var stats = (await _client.GetFromJsonAsync<List<PlayerStatsDto>>($"/api/stats?{range}"))!;
+        Assert.Equal((1, 40.0), (stats.Single().GamesCompleted, stats.Single().Average));
+
+        var history = (await _client.GetFromJsonAsync<List<ScoreHistoryEntryDto>>($"/api/stats/history?{range}"))!;
+        Assert.Equal([40], history.Select(h => h.Score));
+
+        var frames = (await _client.GetFromJsonAsync<List<PlayerFrameStatsDto>>($"/api/stats/frames?{range}"))!;
+        Assert.Equal(1, frames.Single().Games);
+
+        var teams = (await _client.GetFromJsonAsync<List<TeamStatsDto>>($"/api/stats/teams?{range}"))!;
+        Assert.Equal((1, 40.0), (teams.Single().GamesCompleted, teams.Single().Average));
+
+        var records = (await _client.GetFromJsonAsync<Bowling.Server.Domain.RecordBookResult>($"/api/stats/records?{range}"))!;
+        Assert.Equal(40, records.Categories[0].Top.Single().Value);
+
+        // Offene Grenzen: nur "from" bzw. nur "to".
+        Assert.Equal([40, 60], (await _client.GetFromJsonAsync<List<ScoreHistoryEntryDto>>("/api/stats/history?from=2026-02-10"))!.Select(h => h.Score));
+        Assert.Equal([20, 40], (await _client.GetFromJsonAsync<List<ScoreHistoryEntryDto>>("/api/stats/history?to=2026-02-10"))!.Select(h => h.Score));
+    }
+
     private async Task<TeamDto> CreateTeamAsync(string name)
     {
         var response = await _client.PostAsJsonAsync("/api/teams", new SaveTeamRequest(name));

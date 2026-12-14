@@ -139,6 +139,29 @@ public class RecordBookTests
     }
 
     [Fact]
+    public void Date_range_limits_top_lists_and_events_but_first_time_milestones_use_whole_history()
+    {
+        var games = new[]
+        {
+            Game(1, 1, 1, "Anna", [.. Enumerable.Repeat(10, 12)]), // 300 am 1.6. – erstes 150er/200er/250er
+            Game(2, 10, 1, "Anna", Pins(4)), // 80
+            Game(3, 11, 1, "Anna", [.. Enumerable.Repeat(10, 11), 9]), // 299 am 11.6.
+        };
+
+        var result = RecordBook.Build(games, from: new DateOnly(2026, 6, 10), to: new DateOnly(2026, 6, 30));
+
+        // Bestenliste nur aus dem Zeitraum: die 300 vom 1.6. zählt nicht.
+        Assert.Equal(299, result.Categories.Single(c => c.Key == "best-game").Top.Single().Value);
+
+        // Die 299 ist kein "erstes 150er/200er/250er" mehr (das war am 1.6.), daher keine solchen Ereignisse im Zeitraum.
+        Assert.DoesNotContain(result.Events, e => e.Key.StartsWith("score-"));
+        Assert.All(result.Events, e => Assert.True(e.PlayedOn >= new DateOnly(2026, 6, 10)));
+
+        // Die Übersicht je Spieler bleibt für die ganze Geschichte.
+        Assert.Equal(new DateOnly(2026, 6, 1), result.Players.Single().Milestones.Single(m => m.Key == "score-250").FirstOn);
+    }
+
+    [Fact]
     public void Game_count_milestones()
     {
         var result = RecordBook.Build(Enumerable.Range(1, 25).Select(i => Game(i, i, 1, "Anna", Pins(1))));

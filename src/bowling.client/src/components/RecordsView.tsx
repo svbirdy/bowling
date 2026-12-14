@@ -7,10 +7,12 @@ const FEED_LENGTH = 12
 
 interface Props {
   records: RecordBook
+  /** Ein Zeitraum ist gewählt: Bestenlisten und Ereignisse gelten nur dafür. */
+  isFiltered?: boolean
 }
 
 /** Bestenlisten, neueste Meilensteine und die Meilenstein-Übersicht je Spieler. */
-export function RecordsView({ records }: Props) {
+export function RecordsView({ records, isFiltered = false }: Props) {
   const feed = records.events.slice(-FEED_LENGTH).reverse()
 
   return (
@@ -47,7 +49,7 @@ export function RecordsView({ records }: Props) {
       <div className="card stack">
         <div>
           <h2>Neueste Meilensteine</h2>
-          <span className="muted small">Die letzten {FEED_LENGTH} erreichten Meilensteine und persönlichen Bestleistungen</span>
+          <span className="muted small">Die letzten {FEED_LENGTH} erreichten Meilensteine und persönlichen Bestleistungen{isFiltered && ' im gewählten Zeitraum'}</span>
         </div>
         {feed.length === 0 ? <p className="muted small note">Noch keine Meilensteine erreicht.</p> : <MilestoneFeed events={feed} />}
       </div>
@@ -55,7 +57,9 @@ export function RecordsView({ records }: Props) {
       <div className="card table-wrap">
         <div className="table-caption">
           <h2>Meilensteine je Spieler</h2>
-          <span className="muted small">Datum des ersten Erreichens · ×n = wie oft insgesamt</span>
+          <span className="muted small">
+            Datum des ersten Erreichens · ×n = wie oft insgesamt{isFiltered && ' · immer über alle Spiele, unabhängig vom Zeitraum'}
+          </span>
         </div>
         <table className="table milestone-table">
           <thead>

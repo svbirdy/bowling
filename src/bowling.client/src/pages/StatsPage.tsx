@@ -9,21 +9,24 @@ import { ScoreDistributionChart } from '../components/ScoreDistributionChart.tsx
 import { ScoreTrendChart } from '../components/ScoreTrendChart.tsx'
 import { TeamComparison } from '../components/TeamComparison.tsx'
 import { api } from '../lib/api.ts'
+import { DEFAULT_RANGE, RANGE_PRESETS, resolveRange, type DateRange, type RangeKey } from '../lib/dateRange.ts'
 import { formatDate, formatNumber } from '../lib/format.ts'
 import { buildProfiles, MIN_GAMES } from '../lib/playerProfile.ts'
-import type { StatsTab } from '../lib/router.ts'
+import { navigate, statsHref, type StatsTab } from '../lib/router.ts'
 import { useAsync } from '../lib/useAsync.ts'
 
-const TABS: { tab: StatsTab; href: string; label: string }[] = [
-  { tab: 'overview', href: '#/stats', label: 'Übersicht' },
-  { tab: 'frames', href: '#/stats/frames', label: 'Frames' },
-  { tab: 'teams', href: '#/stats/teams', label: 'Teams' },
-  { tab: 'profile', href: '#/stats/profile', label: 'Profil' },
-  { tab: 'records', href: '#/stats/records', label: 'Rekorde' },
-  { tab: 'duels', href: '#/stats/duels', label: 'Duelle' },
+const TABS: { tab: StatsTab; label: string }[] = [
+  { tab: 'overview', label: 'Übersicht' },
+  { tab: 'frames', label: 'Frames' },
+  { tab: 'teams', label: 'Teams' },
+  { tab: 'profile', label: 'Profil' },
+  { tab: 'records', label: 'Rekorde' },
+  { tab: 'duels', label: 'Duelle' },
 ]
 
-export function StatsPage({ tab }: { tab: StatsTab }) {
+export function StatsPage({ tab, range }: { tab: StatsTab; range: RangeKey }) {
+  const dates = useMemo(() => resolveRange(range), [range])
+
   return (
     <section className="stack">
       <div className="page-header">
@@ -31,21 +34,48 @@ export function StatsPage({ tab }: { tab: StatsTab }) {
           <h1>Statistik</h1>
           <nav className="segmented" aria-label="Statistik-Bereiche">
             {TABS.map((t) => (
-              <a key={t.tab} href={t.href} aria-current={t.tab === tab ? 'page' : undefined}>
+              <a key={t.tab} href={statsHref(t.tab, range)} aria-current={t.tab === tab ? 'page' : undefined}>
                 {t.label}
               </a>
             ))}
           </nav>
         </div>
-        <span className="muted small">Berücksichtigt nur abgeschlossene Spiele</span>
+        <div className="range-filter">
+          <label className="range-filter__label" htmlFor="stats-range">
+            Zeitraum
+          </label>
+          <select id="stats-range" value={range} onChange={(e) => navigate(statsHref(tab, e.target.value as RangeKey))}>
+            {RANGE_PRESETS.map((p) => (
+              <option key={p.key} value={p.key}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+          <span className="muted small">
+            {describeRange(dates)} · nur abgeschlossene Spiele
+          </span>
+        </div>
       </div>
 
-      <TabContent tab={tab} />
+      {/* key: beim Wechsel des Zeitraums Auswahlen in den Diagrammen zurücksetzen */}
+      <TabContent key={range} tab={tab} range={dates} isFiltered={range !== DEFAULT_RANGE} />
     </section>
   )
 }
 
-const TAB_CONTENT: Record<StatsTab, () => React.JSX.Element> = {
+function describeRange({ from, to }: DateRange): string {
+  if (from && to) return `${formatDate(from)} – ${formatDate(to)}`
+  if (from) return `seit ${formatDate(from)}`
+  if (to) return `bis ${formatDate(to)}`
+  return 'alle Spiele'
+}
+
+interface TabProps {
+  range: DateRange
+  isFiltered: boolean
+}
+
+const TAB_CONTENT: Record<StatsTab, (props: TabProps) => React.JSX.Element> = {
   overview: OverviewTab,
   frames: FramesTab,
   teams: TeamsTab,
@@ -54,35 +84,41 @@ const TAB_CONTENT: Record<StatsTab, () => React.JSX.Element> = {
   duels: DuelsTab,
 }
 
-function TabContent({ tab }: { tab: StatsTab }) {
+function TabContent({ tab, ...props }: TabProps & { tab: StatsTab }) {
   const Content = TAB_CONTENT[tab]
-  return <Content />
+  return <Content {...props} />
 }
 
-function DuelsTab() {
-  const history = useAsync(() => api.scoreHistory(), [])
+/** Hinweis, wenn im Zeitraum nichts gespielt wurde. */
+function emptyText(isFiltered: boolean) {
+  return isFiltered ? 'Keine abgeschlossenen Spiele im gewählten Zeitraum.' : 'Noch keine abgeschlossenen Spiele.'
+}
+
+function DuelsTab({ range, isFiltered }: TabProps) {
+  const history = useAsync(() => api.scoreHistory(range), [range.from, range.to])
   return (
     <>
       {history.error && <div className="alert">{history.error.message}</div>}
-      {history.data && <HeadToHeadView history={history.data} />}
+      {history.data?.length === 0 && <div className="empty">{emptyText(isFiltered)}</div>}
+      {!!history.data?.length && <HeadToHeadView history={history.data} />}
     </>
   )
 }
 
-function RecordsTab() {
-  const records = useAsync(() => api.records(), [])
+function RecordsTab({ range, isFiltered }: TabProps) {
+  const records = useAsync(() => api.records(range), [range.from, range.to])
   return (
     <>
       {records.error && <div className="alert">{records.error.message}</div>}
-      {records.data && records.data.players.length === 0 && <div className="empty">Noch keine abgeschlossenen Spiele.</div>}
-      {records.data && records.data.players.length > 0 && <RecordsView records={records.data} />}
+      {records.data && records.data.players.length === 0 && <div className="empty">{emptyText(false)}</div>}
+      {records.data && records.data.players.length > 0 && <RecordsView records={records.data} isFiltered={isFiltered} />}
     </>
   )
 }
 
-function ProfileTab() {
-  const frames = useAsync(() => api.frameStats(), [])
-  const history = useAsync(() => api.scoreHistory(), [])
+function ProfileTab({ range, isFiltered }: TabProps) {
+  const frames = useAsync(() => api.frameStats(range), [range.from, range.to])
+  const history = useAsync(() => api.scoreHistory(range), [range.from, range.to])
   const error = frames.error ?? history.error
   const profiles = useMemo(
     () => (frames.data && history.data ? buildProfiles(frames.data, history.data) : null),
@@ -93,15 +129,17 @@ function ProfileTab() {
     <>
       {error && <div className="alert">{error.message}</div>}
       {profiles && !profiles.group && (
-        <div className="empty">Noch kein Spieler mit mindestens {MIN_GAMES} abgeschlossenen Spielen.</div>
+        <div className="empty">
+          Noch kein Spieler mit mindestens {MIN_GAMES} abgeschlossenen Spielen{isFiltered ? ' im gewählten Zeitraum' : ''}.
+        </div>
       )}
       {profiles?.group && <PlayerRadar players={profiles.players} group={profiles.group} />}
     </>
   )
 }
 
-function TeamsTab() {
-  const teams = useAsync(() => api.teamStats(), [])
+function TeamsTab({ range }: TabProps) {
+  const teams = useAsync(() => api.teamStats(range), [range.from, range.to])
   return (
     <>
       {teams.error && <div className="alert">{teams.error.message}</div>}
@@ -123,26 +161,27 @@ function TeamsTab() {
   )
 }
 
-function FramesTab() {
-  const frames = useAsync(() => api.frameStats(), [])
+function FramesTab({ range, isFiltered }: TabProps) {
+  const frames = useAsync(() => api.frameStats(range), [range.from, range.to])
   return (
     <>
       {frames.error && <div className="alert">{frames.error.message}</div>}
-      {frames.data?.length === 0 && <div className="empty">Noch keine abgeschlossenen Spiele.</div>}
+      {frames.data?.length === 0 && <div className="empty">{emptyText(isFiltered)}</div>}
       {!!frames.data?.length && <FrameAnalysis stats={frames.data} />}
     </>
   )
 }
 
-function OverviewTab() {
-  const stats = useAsync(() => api.stats(), [])
-  const history = useAsync(() => api.scoreHistory(), [])
+function OverviewTab({ range, isFiltered }: TabProps) {
+  const stats = useAsync(() => api.stats(range), [range.from, range.to])
+  const history = useAsync(() => api.scoreHistory(range), [range.from, range.to])
   const error = stats.error ?? history.error
 
   return (
     <>
       {error && <div className="alert">{error.message}</div>}
       {stats.data?.length === 0 && <div className="empty">Noch keine Spieler vorhanden.</div>}
+      {!!stats.data?.length && history.data?.length === 0 && <div className="empty">{emptyText(isFiltered)}</div>}
 
       {!!history.data?.length && <ScoreTrendChart history={history.data} />}
       {!!history.data?.length && !!stats.data?.length && <PlayerComparisonChart stats={stats.data} />}

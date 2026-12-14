@@ -19,11 +19,11 @@ public static class StatsEndpoints
             env.EnvironmentName,
             System.Runtime.InteropServices.RuntimeInformation.FrameworkDescription)).WithTags("Info");
 
-        api.MapGet("/stats", async (BowlingDbContext db, CancellationToken ct) =>
+        api.MapGet("/stats", async (BowlingDbContext db, DateOnly? from, DateOnly? to, CancellationToken ct) =>
         {
             var players = await db.Players.AsNoTracking().OrderBy(p => p.Name).ToListAsync(ct);
             var entries = await db.GameEntries.AsNoTracking()
-                .Where(e => e.IsComplete)
+                .Where(e => e.IsComplete).InRange(from, to)
                 .Select(e => new { e.GameId, e.PlayerId, e.Score, e.Strikes, e.Spares, e.Game.PlayedOn })
                 .ToListAsync(ct);
 
@@ -66,10 +66,10 @@ public static class StatsEndpoints
         }).WithTags("Statistik");
 
         // Alle abgeschlossenen Ergebnisse in zeitlicher Reihenfolge, z. B. für die Formkurve.
-        api.MapGet("/stats/history", async (BowlingDbContext db, CancellationToken ct) =>
+        api.MapGet("/stats/history", async (BowlingDbContext db, DateOnly? from, DateOnly? to, CancellationToken ct) =>
         {
             var entries = await db.GameEntries.AsNoTracking()
-                .Where(e => e.IsComplete)
+                .Where(e => e.IsComplete).InRange(from, to)
                 .Select(e => new ScoreHistoryEntryDto(e.GameId, e.Game.PlayedOn, e.PlayerId, e.Player.Name, e.Score))
                 .ToListAsync(ct);
 
@@ -81,24 +81,24 @@ public static class StatsEndpoints
         }).WithTags("Statistik");
 
         // Rekorde (Bestenlisten) und Meilensteine über alle abgeschlossenen Spiele.
-        api.MapGet("/stats/records", async (BowlingDbContext db, CancellationToken ct) =>
+        api.MapGet("/stats/records", async (BowlingDbContext db, DateOnly? from, DateOnly? to, CancellationToken ct) =>
         {
             var entries = await db.GameEntries.AsNoTracking()
                 .Where(e => e.IsComplete)
                 .Select(e => new RecordInput(e.GameId, e.Game.PlayedOn, e.PlayerId, e.Player.Name, e.Rolls, e.Score, e.Strikes, e.Spares))
                 .ToListAsync(ct);
-            return RecordBook.Build(entries);
+            return RecordBook.Build(entries, from, to);
         }).WithTags("Statistik");
 
         // Teamvergleich nach aktueller Teamzugehörigkeit; Spieler ohne Team bleiben außen vor.
-        api.MapGet("/stats/teams", async (BowlingDbContext db, CancellationToken ct) =>
+        api.MapGet("/stats/teams", async (BowlingDbContext db, DateOnly? from, DateOnly? to, CancellationToken ct) =>
         {
             var teams = await db.Teams.AsNoTracking()
                 .Include(t => t.Players)
                 .OrderBy(t => t.Name)
                 .ToListAsync(ct);
             var entries = await db.GameEntries.AsNoTracking()
-                .Where(e => e.IsComplete && e.Player.TeamId != null)
+                .Where(e => e.IsComplete && e.Player.TeamId != null).InRange(from, to)
                 .Select(e => new { e.GameId, e.Game.PlayedOn, e.PlayerId, PlayerName = e.Player.Name, TeamId = e.Player.TeamId!.Value, e.Score, e.Strikes, e.Spares })
                 .ToListAsync(ct);
 
@@ -147,10 +147,10 @@ public static class StatsEndpoints
         }).WithTags("Statistik");
 
         // Auswertung je Frame (Punkte, Strike/Spare/offen, erster Wurf) pro Spieler mit abgeschlossenen Spielen.
-        api.MapGet("/stats/frames", async (BowlingDbContext db, CancellationToken ct) =>
+        api.MapGet("/stats/frames", async (BowlingDbContext db, DateOnly? from, DateOnly? to, CancellationToken ct) =>
         {
             var entries = await db.GameEntries.AsNoTracking()
-                .Where(e => e.IsComplete)
+                .Where(e => e.IsComplete).InRange(from, to)
                 .Select(e => new { e.PlayerId, PlayerName = e.Player.Name, e.Rolls })
                 .ToListAsync(ct);
 

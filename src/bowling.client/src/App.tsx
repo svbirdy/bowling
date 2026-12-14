@@ -23,7 +23,7 @@ function Page({ route }: { route: Route }) {
     case 'players':
       return <PlayersPage />
     case 'stats':
-      return <StatsPage tab={route.tab} />
+      return <StatsPage tab={route.tab} range={route.range} />
     default:
       return <GamesPage />
   }
