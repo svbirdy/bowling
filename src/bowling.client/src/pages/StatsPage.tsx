@@ -3,6 +3,7 @@ import '../lib/charts.ts'
 import { AttendanceView } from '../components/AttendanceView.tsx'
 import { EveningView } from '../components/EveningView.tsx'
 import { FormArrow } from '../components/FormArrow.tsx'
+import { HandicapView } from '../components/HandicapView.tsx'
 import { FrameAnalysis } from '../components/FrameAnalysis.tsx'
 import { HeadToHeadView } from '../components/HeadToHeadView.tsx'
 import { PlayerComparisonChart } from '../components/PlayerComparisonChart.tsx'
@@ -29,6 +30,7 @@ const TABS: { tab: StatsTab; label: string }[] = [
   { tab: 'profile', label: 'Profil' },
   { tab: 'records', label: 'Rekorde' },
   { tab: 'duels', label: 'Duelle' },
+  { tab: 'handicap', label: 'Handicap' },
 ]
 
 export function StatsPage({ tab, range }: { tab: StatsTab; range: RangeKey }) {
@@ -71,6 +73,7 @@ const TAB_CONTENT: Record<StatsTab, (props: TabProps) => React.JSX.Element> = {
   profile: ProfileTab,
   records: RecordsTab,
   duels: DuelsTab,
+  handicap: HandicapTab,
 }
 
 function TabContent({ tab, ...props }: TabProps & { tab: StatsTab }) {
@@ -257,6 +260,17 @@ function AttendanceTab({ range, rangeKey, isFiltered }: TabProps) {
       {history.error && <div className="alert">{history.error.message}</div>}
       {history.data?.length === 0 && <div className="empty">{emptyText(isFiltered)}</div>}
       {!!history.data?.length && <AttendanceView history={history.data} range={rangeKey} />}
+    </>
+  )
+}
+
+function HandicapTab({ range, rangeKey, isFiltered }: TabProps) {
+  // Immer alle Spiele laden: Das Handicap eines Abends hängt von den Spielen davor ab, auch vor dem Zeitraum.
+  const history = useAsync(() => api.scoreHistory(), [])
+  return (
+    <>
+      {history.error && <div className="alert">{history.error.message}</div>}
+      {history.data && <HandicapView history={history.data} range={range} rangeKey={rangeKey} isFiltered={isFiltered} />}
     </>
   )
 }
