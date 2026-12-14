@@ -3,6 +3,7 @@ import '../lib/charts.ts'
 import { FrameAnalysis } from '../components/FrameAnalysis.tsx'
 import { PlayerComparisonChart } from '../components/PlayerComparisonChart.tsx'
 import { PlayerRadar } from '../components/PlayerRadar.tsx'
+import { ScoreDistributionChart } from '../components/ScoreDistributionChart.tsx'
 import { ScoreTrendChart } from '../components/ScoreTrendChart.tsx'
 import { TeamComparison } from '../components/TeamComparison.tsx'
 import { api } from '../lib/api.ts'
@@ -106,6 +107,7 @@ function OverviewTab() {
 
       {!!history.data?.length && <ScoreTrendChart history={history.data} />}
       {!!history.data?.length && !!stats.data?.length && <PlayerComparisonChart stats={stats.data} />}
+      {!!history.data?.length && <ScoreDistributionChart history={history.data} />}
 
       {!!stats.data?.length && (
         <div className="card table-wrap">
