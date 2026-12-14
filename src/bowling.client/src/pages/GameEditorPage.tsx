@@ -40,6 +40,8 @@ function toDraft(game: Game): Draft {
 
 export function GameEditorPage({ gameId }: Props) {
   const players = useAsync(() => api.players.list(), [])
+  // Frühere Spiele: Vorschläge für Ort/Bahn und die Aufstellung des letzten Spiels
+  const previousGames = useAsync(() => api.games.list(), [])
   const [draft, setDraft] = useState<Draft>(emptyDraft)
   const [savedJson, setSavedJson] = useState(() => JSON.stringify(emptyDraft()))
   const [loading, setLoading] = useState(gameId !== undefined)
@@ -48,15 +50,20 @@ export function GameEditorPage({ gameId }: Props) {
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+  // Spieler-IDs der zuletzt eingetragenen Würfe: Rückgängig nimmt immer den letzten Wurf zurück,
+  // auch wenn danach automatisch zum nächsten Spieler gewechselt wurde.
+  const [history, setHistory] = useState<number[]>([])
 
   // Meilensteine und Bestleistungen dieses Spiels (nach jedem Speichern neu geladen).
-  // Auch bei neuen Spielen laden: Die Legende braucht die Definitionen immer.
+  // Ein neues Spiel hat vor dem Speichern noch keine – dann auch keine Legende.
   const highlights = useAsync(
     () =>
-      api.records().then((r) => ({
-        events: gameId === undefined ? [] : r.events.filter((e) => e.gameId === gameId),
-        definitions: r.definitions,
-      })),
+      gameId === undefined
+        ? Promise.resolve(null)
+        : api.records().then((r) => ({
+            events: r.events.filter((e) => e.gameId === gameId),
+            definitions: r.definitions,
+          })),
     [gameId, savedJson],
   )
 
@@ -104,6 +111,7 @@ export function GameEditorPage({ gameId }: Props) {
     const rolls = [...active.rolls, pins]
     const after = scoreGame(rolls)
     updateRolls(active.playerId, () => rolls)
+    setHistory((h) => [...h, active.playerId])
     setNotice(null)
 
     // Nach einem abgeschlossenen Frame zum nächsten Spieler wechseln, der noch nicht fertig ist.
@@ -121,14 +129,36 @@ export function GameEditorPage({ gameId }: Props) {
     }
   }
 
+  // Wessen Wurf Rückgängig zurücknimmt: der zuletzt eingetragene, sonst der des aktiven Spielers.
+  const undoTarget = (() => {
+    const last = history.at(-1)
+    const fromHistory = draft.participants.find((p) => p.playerId === last && p.rolls.length > 0)
+    return fromHistory ?? (active && active.rolls.length > 0 ? active : null)
+  })()
+
   const undo = () => {
-    if (!active || active.rolls.length === 0) return
-    updateRolls(active.playerId, (rolls) => rolls.slice(0, -1))
+    if (!undoTarget) return
+    updateRolls(undoTarget.playerId, (rolls) => rolls.slice(0, -1))
+    setHistory((h) => (h.at(-1) === undoTarget.playerId ? h.slice(0, -1) : []))
+    setActiveId(undoTarget.playerId)
+    setNotice(null)
+  }
+
+  // Wer einen Spielzettel selbst anklickt, will diesen Spieler korrigieren:
+  // Rückgängig wirkt danach auf ihn statt auf den zuletzt eingetragenen Wurf.
+  const select = (playerId: number) => {
+    setActiveId(playerId)
+    setHistory([])
   }
 
   // Tastatureingabe für den aktiven Spieler
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
+        e.preventDefault()
+        if (canSave) void save()
+        return
+      }
       const target = e.target as HTMLElement | null
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
       if (e.ctrlKey || e.metaKey || e.altKey || !activeState) return
@@ -147,13 +177,16 @@ export function GameEditorPage({ gameId }: Props) {
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  const addPlayer = (player: Player) => {
-    setDraft((d) =>
-      d.participants.some((p) => p.playerId === player.id)
+  const addPlayers = (toAdd: { id: number; name: string }[]) => {
+    setDraft((d) => {
+      const fresh = toAdd.filter(
+        (x, i) => !d.participants.some((p) => p.playerId === x.id) && toAdd.findIndex((y) => y.id === x.id) === i,
+      )
+      return fresh.length === 0
         ? d
-        : { ...d, participants: [...d.participants, { playerId: player.id, name: player.name, rolls: [] }] },
-    )
-    setActiveId((id) => id ?? player.id)
+        : { ...d, participants: [...d.participants, ...fresh.map((x) => ({ playerId: x.id, name: x.name, rolls: [] }))] }
+    })
+    if (toAdd.length > 0) setActiveId((id) => id ?? toAdd[0].id)
   }
 
   const removePlayer = (playerId: number) => {
@@ -161,6 +194,7 @@ export function GameEditorPage({ gameId }: Props) {
     if (participant && participant.rolls.length > 0 && !confirm(`${participant.name} mit allen Würfen aus dem Spiel entfernen?`)) return
     const rest = draft.participants.filter((p) => p.playerId !== playerId)
     setDraft((d) => ({ ...d, participants: rest }))
+    setHistory((h) => h.filter((id) => id !== playerId))
     if (activeId === playerId) setActiveId(rest[0]?.playerId ?? null)
   }
 
@@ -178,6 +212,7 @@ export function GameEditorPage({ gameId }: Props) {
       const savedDraft = toDraft(saved)
       setDraft(savedDraft)
       setSavedJson(JSON.stringify(savedDraft))
+      setHistory([])
       setNotice('Gespeichert.')
       if (gameId === undefined) navigate(`/games/${saved.id}`)
     } catch (e) {
@@ -198,10 +233,18 @@ export function GameEditorPage({ gameId }: Props) {
     }
   }
 
+  const hasInvalid = [...states.values()].some((s) => s.error)
+  const canSave = !saving && draft.participants.length > 0 && !hasInvalid && (dirty || gameId === undefined)
+
   if (loading) return <p className="muted">Lade Spiel …</p>
 
   const available = (players.data ?? []).filter((p) => !draft.participants.some((x) => x.playerId === p.id))
-  const hasInvalid = [...states.values()].some((s) => s.error)
+  const others = (previousGames.data ?? []).filter((g) => g.id !== gameId)
+  const locations = [...new Set(others.map((g) => g.location?.trim()).filter((l): l is string => !!l))]
+  // Aufstellung des letzten Spiels, nur Spieler, die es noch gibt
+  const lastLineup = (others[0]?.entries ?? [])
+    .filter((e) => (players.data ?? []).some((p) => p.id === e.playerId))
+    .map((e) => ({ id: e.playerId, name: e.playerName }))
 
   return (
     <section className="stack">
@@ -219,7 +262,8 @@ export function GameEditorPage({ gameId }: Props) {
             type="button"
             className="button button--primary"
             onClick={save}
-            disabled={saving || draft.participants.length === 0 || hasInvalid || (!dirty && gameId !== undefined)}
+            disabled={!canSave}
+            title="Speichern (Strg+S)"
           >
             {saving ? 'Speichere …' : 'Speichern'}
           </button>
@@ -240,16 +284,27 @@ export function GameEditorPage({ gameId }: Props) {
             value={draft.location}
             maxLength={200}
             placeholder="z. B. Bowlingcenter, Bahn 7"
+            list="known-locations"
             onChange={(e) => setDraft({ ...draft, location: e.target.value })}
           />
         </label>
+        <datalist id="known-locations">
+          {locations.map((l) => (
+            <option key={l} value={l} />
+          ))}
+        </datalist>
         <label className="form-grid__wide">
           Notizen
           <textarea value={draft.notes} rows={2} maxLength={2000} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
         </label>
       </div>
 
-      <AddParticipant available={available} onAdd={addPlayer} onCreated={() => players.reload()} />
+      <AddParticipant
+        available={available}
+        lastLineup={draft.participants.length === 0 ? lastLineup : []}
+        onAdd={addPlayers}
+        onCreated={() => players.reload()}
+      />
 
       {draft.participants.length === 0 ? (
         <div className="empty">Füge mindestens einen Spieler hinzu, um Würfe einzutragen.</div>
@@ -262,17 +317,24 @@ export function GameEditorPage({ gameId }: Props) {
                 name={p.name}
                 state={states.get(p.playerId)!}
                 active={p.playerId === activeId}
-                onSelect={() => setActiveId(p.playerId)}
+                onSelect={() => select(p.playerId)}
                 onRemove={() => removePlayer(p.playerId)}
                 highlights={highlights.data?.events.filter((h) => h.playerId === p.playerId)}
                 definitions={highlights.data?.definitions}
               />
             ))}
-            {highlights.data && <MilestoneLegend definitions={highlights.data.definitions} />}
+            {gameId !== undefined && highlights.data && <MilestoneLegend definitions={highlights.data.definitions} />}
           </div>
           {active && activeState && (
             <aside className="editor__side">
-              <PinPad state={activeState} playerName={active.name} onRoll={roll} onUndo={undo} canUndo={active.rolls.length > 0} />
+              <PinPad
+                state={activeState}
+                playerName={active.name}
+                onRoll={roll}
+                onUndo={undo}
+                canUndo={undoTarget !== null}
+                undoLabel={undoTarget && undoTarget.playerId !== active.playerId ? undoTarget.name : undefined}
+              />
               <label className="checkbox">
                 <input type="checkbox" checked={autoAdvance} onChange={(e) => setAutoAdvance(e.target.checked)} />
                 Nach jedem Frame automatisch zum nächsten Spieler
@@ -285,10 +347,22 @@ export function GameEditorPage({ gameId }: Props) {
   )
 }
 
-function AddParticipant({ available, onAdd, onCreated }: { available: Player[]; onAdd: (p: Player) => void; onCreated: () => void }) {
-  const [selected, setSelected] = useState('')
+interface AddParticipantProps {
+  available: Player[]
+  /** Aufstellung des letzten Spiels zum Übernehmen mit einem Klick (leer = nicht anbieten) */
+  lastLineup: { id: number; name: string }[]
+  onAdd: (players: { id: number; name: string }[]) => void
+  onCreated: () => void
+}
+
+function AddParticipant({ available, lastLineup, onAdd, onCreated }: AddParticipantProps) {
   const [newName, setNewName] = useState('')
   const [error, setError] = useState<string | null>(null)
+
+  // Teams, von denen noch mindestens zwei Spieler fehlen: ganzes Team mit einem Klick
+  const teams = [...new Map(available.filter((p) => p.teamId !== null).map((p) => [p.teamId!, p.teamName ?? 'Team'])).entries()]
+    .map(([id, name]) => ({ id, name, members: available.filter((p) => p.teamId === id) }))
+    .filter((t) => t.members.length > 1)
 
   const create = async () => {
     const name = newName.trim()
@@ -298,39 +372,44 @@ function AddParticipant({ available, onAdd, onCreated }: { available: Player[]; 
       setNewName('')
       setError(null)
       onCreated()
-      onAdd(player)
+      onAdd([player])
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     }
   }
 
   return (
-    <div className="card row row--wrap">
-      <div className="row">
-        <select value={selected} onChange={(e) => setSelected(e.target.value)} aria-label="Spieler auswählen">
-          <option value="">Spieler auswählen …</option>
-          {available.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.name}
-            </option>
+    <div className="card stack stack--tight">
+      {(lastLineup.length > 0 || teams.length > 0) && (
+        <div className="row row--wrap">
+          {lastLineup.length > 0 && (
+            <button
+              type="button"
+              className="button button--primary"
+              onClick={() => onAdd(lastLineup)}
+              title={lastLineup.map((p) => p.name).join(', ')}
+            >
+              Aufstellung vom letzten Spiel ({lastLineup.length})
+            </button>
+          )}
+          {teams.map((t) => (
+            <button key={t.id} type="button" className="button" onClick={() => onAdd(t.members)} title={t.members.map((p) => p.name).join(', ')}>
+              + Team {t.name} ({t.members.length})
+            </button>
           ))}
-        </select>
-        <button
-          type="button"
-          className="button"
-          disabled={!selected}
-          onClick={() => {
-            const player = available.find((p) => p.id === Number(selected))
-            if (player) onAdd(player)
-            setSelected('')
-          }}
-        >
-          Hinzufügen
-        </button>
-      </div>
-      <span className="muted">oder</span>
+        </div>
+      )}
+      {available.length > 0 && (
+        <div className="player-picker" role="group" aria-label="Spieler hinzufügen">
+          {available.map((p) => (
+            <button key={p.id} type="button" className="player-picker__item" onClick={() => onAdd([p])} title={`${p.name} hinzufügen`}>
+              + {p.name}
+            </button>
+          ))}
+        </div>
+      )}
       <form
-        className="row"
+        className="row row--wrap"
         onSubmit={(e) => {
           e.preventDefault()
           void create()
@@ -340,8 +419,8 @@ function AddParticipant({ available, onAdd, onCreated }: { available: Player[]; 
         <button type="submit" className="button" disabled={!newName.trim()}>
           Anlegen &amp; hinzufügen
         </button>
+        {error && <span className="error-text">{error}</span>}
       </form>
-      {error && <span className="error-text">{error}</span>}
     </div>
   )
 }

@@ -1558,3 +1558,26 @@ a.attendance__mark:hover {
   font-weight: 700;
   text-align: center;
 }
+
+/* Spieler mit einem Klick zum Spiel hinzufügen */
+.player-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.player-picker__item {
+  font: inherit;
+  font-size: 0.9rem;
+  padding: 0.3rem 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.player-picker__item:hover {
+  background: var(--amber-soft);
+  border-color: var(--amber);
+}

@@ -6,10 +6,12 @@ interface Props {
   onRoll: (pins: number) => void
   onUndo: () => void
   canUndo: boolean
+  /** Spielername, wenn Rückgängig einen Wurf eines anderen Spielers zurücknimmt */
+  undoLabel?: string
 }
 
 /** Eingabefeld für die umgeworfenen Pins des nächsten Wurfs. */
-export function PinPad({ state, playerName, onRoll, onUndo, canUndo }: Props) {
+export function PinPad({ state, playerName, onRoll, onUndo, canUndo, undoLabel }: Props) {
   const max = state.nextRollMax
   const done = max === null
 
@@ -27,8 +29,9 @@ export function PinPad({ state, playerName, onRoll, onUndo, canUndo }: Props) {
             key={pins}
             type="button"
             className="pin-button"
-            disabled={done || pins > max! || (pins === max && !state.nextRollFresh)}
+            disabled={done || pins > max!}
             onClick={() => onRoll(pins)}
+            title={!done && pins === max && !state.nextRollFresh ? 'Spare' : undefined}
           >
             {pins === 0 ? '–' : pins}
           </button>
@@ -54,9 +57,9 @@ export function PinPad({ state, playerName, onRoll, onUndo, canUndo }: Props) {
       </div>
       <div className="pinpad__actions">
         <button type="button" className="button button--ghost" onClick={onUndo} disabled={!canUndo}>
-          ↶ Rückgängig
+          ↶ Rückgängig{undoLabel ? ` (${undoLabel})` : ''}
         </button>
-        <span className="muted small">Tastatur: 0–9, X, /, - und Rücktaste</span>
+        <span className="muted small">Tastatur: 0–9, X, /, -, Rücktaste · Strg+S speichert</span>
       </div>
     </div>
   )
