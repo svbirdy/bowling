@@ -1,10 +1,13 @@
+import { useMemo } from 'react'
 import '../lib/charts.ts'
 import { FrameAnalysis } from '../components/FrameAnalysis.tsx'
 import { PlayerComparisonChart } from '../components/PlayerComparisonChart.tsx'
+import { PlayerRadar } from '../components/PlayerRadar.tsx'
 import { ScoreTrendChart } from '../components/ScoreTrendChart.tsx'
 import { TeamComparison } from '../components/TeamComparison.tsx'
 import { api } from '../lib/api.ts'
 import { formatDate, formatNumber } from '../lib/format.ts'
+import { buildProfiles, MIN_GAMES } from '../lib/playerProfile.ts'
 import type { StatsTab } from '../lib/router.ts'
 import { useAsync } from '../lib/useAsync.ts'
 
@@ -12,6 +15,7 @@ const TABS: { tab: StatsTab; href: string; label: string }[] = [
   { tab: 'overview', href: '#/stats', label: 'Übersicht' },
   { tab: 'frames', href: '#/stats/frames', label: 'Frames' },
   { tab: 'teams', href: '#/stats/teams', label: 'Teams' },
+  { tab: 'profile', href: '#/stats/profile', label: 'Profil' },
 ]
 
 export function StatsPage({ tab }: { tab: StatsTab }) {
@@ -31,8 +35,28 @@ export function StatsPage({ tab }: { tab: StatsTab }) {
         <span className="muted small">Berücksichtigt nur abgeschlossene Spiele</span>
       </div>
 
-      {tab === 'frames' ? <FramesTab /> : tab === 'teams' ? <TeamsTab /> : <OverviewTab />}
+      {tab === 'frames' ? <FramesTab /> : tab === 'teams' ? <TeamsTab /> : tab === 'profile' ? <ProfileTab /> : <OverviewTab />}
     </section>
+  )
+}
+
+function ProfileTab() {
+  const frames = useAsync(() => api.frameStats(), [])
+  const history = useAsync(() => api.scoreHistory(), [])
+  const error = frames.error ?? history.error
+  const profiles = useMemo(
+    () => (frames.data && history.data ? buildProfiles(frames.data, history.data) : null),
+    [frames.data, history.data],
+  )
+
+  return (
+    <>
+      {error && <div className="alert">{error.message}</div>}
+      {profiles && !profiles.group && (
+        <div className="empty">Noch kein Spieler mit mindestens {MIN_GAMES} abgeschlossenen Spielen.</div>
+      )}
+      {profiles?.group && <PlayerRadar players={profiles.players} group={profiles.group} />}
+    </>
   )
 }
 

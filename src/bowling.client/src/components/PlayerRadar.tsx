@@ -1,0 +1,179 @@
+import { useMemo, useState } from 'react'
+import { Radar } from 'react-chartjs-2'
+import type { ChartData, ChartOptions } from 'chart.js'
+import { SERIES_COLORS } from '../lib/charts.ts'
+import { axisPosition, MIN_GAMES, PROFILE_AXES, type PlayerProfile, type ProfileValues } from '../lib/playerProfile.ts'
+
+/** Überlagerte Flächen sind nur mit wenigen Farben sicher unterscheidbar. */
+const MAX_SELECTED = 3
+const DEFAULT_SELECTED = 2
+const GROUP_COLOR = '#98a2b3'
+
+interface Props {
+  players: PlayerProfile[]
+  group: ProfileValues
+}
+
+/** Spielerprofil als Radar: bis zu drei Spieler im Vergleich zum Gruppenschnitt. */
+export function PlayerRadar({ players, group }: Props) {
+  // Spieler-ID → Farbplatz; ein Spieler behält seine Farbe, solange er ausgewählt ist.
+  const [slots, setSlots] = useState<Map<number, number> | null>(null)
+  const selection = useMemo(
+    () => slots ?? new Map(players.slice(0, DEFAULT_SELECTED).map((p, i) => [p.playerId, i])),
+    [slots, players],
+  )
+  const selected = useMemo(() => players.filter((p) => selection.has(p.playerId)), [players, selection])
+  const full = selection.size >= MAX_SELECTED
+
+  function toggle(playerId: number) {
+    const next = new Map(selection)
+    if (next.has(playerId)) {
+      next.delete(playerId)
+    } else {
+      const used = new Set(next.values())
+      const free = Array.from({ length: MAX_SELECTED }, (_, i) => i).find((i) => !used.has(i))
+      if (free === undefined) return
+      next.set(playerId, free)
+    }
+    setSlots(next)
+  }
+
+  const chart = useMemo(() => {
+    const series = [
+      { label: 'Gruppenschnitt', values: group, color: GROUP_COLOR, isGroup: true },
+      ...selected.map((p) => ({ label: p.playerName, values: p.values, color: SERIES_COLORS[selection.get(p.playerId)!], isGroup: false })),
+    ]
+
+    const data: ChartData<'radar', number[], string> = {
+      labels: PROFILE_AXES.map((a) => a.label),
+      datasets: series.map((s) => ({
+        label: s.label,
+        data: PROFILE_AXES.map((a) => axisPosition(a, s.values[a.key])),
+        borderColor: s.color,
+        backgroundColor: s.isGroup ? 'transparent' : `${s.color}26`,
+        borderWidth: 2,
+        borderDash: s.isGroup ? [5, 4] : [],
+        fill: !s.isGroup,
+        pointRadius: s.isGroup ? 0 : 3,
+        pointHoverRadius: 6,
+        pointBackgroundColor: s.color,
+        pointBorderColor: '#ffffff',
+        pointBorderWidth: 1.5,
+      })),
+    }
+
+    const options: ChartOptions<'radar'> = {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        r: {
+          min: 0,
+          max: 100,
+          ticks: { display: false, stepSize: 25 },
+          grid: { color: '#e4e7ec' },
+          angleLines: { color: '#e4e7ec' },
+          pointLabels: { color: '#1b1f2a', font: { size: 13, weight: 600 } },
+        },
+      },
+      plugins: {
+        legend: { display: false }, // Spieler-Schalter und Tabellenkopf zeigen Name und Farbe.
+        tooltip: {
+          callbacks: {
+            title: (items) => PROFILE_AXES[items[0]?.dataIndex ?? 0].hint,
+            label: (item) => {
+              const axis = PROFILE_AXES[item.dataIndex]
+              return ` ${item.dataset.label}: ${axis.format(series[item.datasetIndex].values[axis.key])}`
+            },
+          },
+        },
+      },
+    }
+
+    return { data, options }
+  }, [group, selected, selection])
+
+  return (
+    <div className="card stack">
+      <div className="chart-header">
+        <div>
+          <h2>Spielerprofil</h2>
+          <span className="muted small">
+            Stärken und Schwächen im Vergleich · grau gestrichelt: Gruppenschnitt · außen = besser
+          </span>
+        </div>
+      </div>
+
+      <div className="player-toggles" role="group" aria-label="Spieler auswählen (höchstens drei)">
+        {players.map((p) => {
+          const slot = selection.get(p.playerId)
+          const active = slot !== undefined
+          return (
+            <button
+              key={p.playerId}
+              type="button"
+              className="player-toggle"
+              aria-pressed={active}
+              disabled={!active && full}
+              title={!active && full ? `Höchstens ${MAX_SELECTED} Spieler gleichzeitig` : undefined}
+              onClick={() => toggle(p.playerId)}
+            >
+              <span className="player-toggle__dot" style={active ? { background: SERIES_COLORS[slot] } : undefined} />
+              {p.playerName}
+            </button>
+          )
+        })}
+      </div>
+
+      <div className="radar-layout">
+        <div className="chart-box chart-box--radar">
+          <Radar data={chart.data} options={chart.options} aria-label="Spielerprofil als Radar-Diagramm" role="img" />
+        </div>
+
+        <div className="table-wrap">
+          <table className="table">
+            <thead>
+              <tr>
+                <th />
+                {selected.map((p) => (
+                  <th key={p.playerId} className="num">
+                    <span className="team-name">
+                      <span className="team-name__dot" style={{ background: SERIES_COLORS[selection.get(p.playerId)!] }} />
+                      {p.playerName}
+                    </span>
+                  </th>
+                ))}
+                <th className="num muted">Gruppe</th>
+              </tr>
+            </thead>
+            <tbody>
+              {PROFILE_AXES.map((axis) => (
+                <tr key={axis.key}>
+                  <td title={axis.hint}>{axis.label}</td>
+                  {selected.map((p) => (
+                    <td key={p.playerId} className="num">
+                      {axis.format(p.values[axis.key])}
+                    </td>
+                  ))}
+                  <td className="num muted">{axis.format(group[axis.key])}</td>
+                </tr>
+              ))}
+              <tr>
+                <td className="muted">Spiele</td>
+                {selected.map((p) => (
+                  <td key={p.playerId} className="num muted">
+                    {p.games}
+                  </td>
+                ))}
+                <td />
+              </tr>
+            </tbody>
+          </table>
+          <p className="muted small note radar-note">
+            Skala je Achse: {PROFILE_AXES.map((a) => `${a.label} ${a.invert ? `${a.format(a.max)} → ${a.format(a.min)}` : `${a.format(a.min)} → ${a.format(a.max)}`}`).join(' · ')}.
+            Nur Spieler mit mindestens {MIN_GAMES} abgeschlossenen Spielen.
+          </p>
+        </div>
+      </div>
+    </div>
+  )
+}

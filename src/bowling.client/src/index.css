@@ -882,3 +882,28 @@ label > textarea {
   border-radius: 50%;
   flex: none;
 }
+
+.radar-layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
+  gap: 1.5rem;
+  align-items: center;
+}
+
+.chart-box--radar {
+  height: 420px;
+}
+
+.radar-note {
+  margin-top: 0.75rem;
+}
+
+@media (max-width: 860px) {
+  .radar-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .chart-box--radar {
+    height: 340px;
+  }
+}

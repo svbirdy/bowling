@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react'
 
-export type StatsTab = 'overview' | 'frames' | 'teams'
+export type StatsTab = 'overview' | 'frames' | 'teams' | 'profile'
 
 export type Route =
   | { name: 'games' }
@@ -18,6 +18,7 @@ export function parseRoute(hash: string): Route {
   if (path === '/stats') return { name: 'stats', tab: 'overview' }
   if (path === '/stats/frames') return { name: 'stats', tab: 'frames' }
   if (path === '/stats/teams') return { name: 'stats', tab: 'teams' }
+  if (path === '/stats/profile') return { name: 'stats', tab: 'profile' }
   return { name: 'games' }
 }
 
