@@ -67,6 +67,12 @@ a {
   font-size: 1.2rem;
 }
 
+.brand__logo {
+  display: block;
+  height: 41px;
+  width: auto;
+}
+
 .nav {
   display: flex;
   gap: 0.25rem;

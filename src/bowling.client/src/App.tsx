@@ -37,7 +37,7 @@ export default function App() {
     <div className="app">
       <header className="topbar">
         <a className="brand" href="#/games">
-          <img src="/favicon.svg" alt="" width={28} height={28} />
+          <img className="brand__logo" src="/bhdq-logo.png" alt="BHDQ Bowling World" width={56} height={41} />
           Bowling
         </a>
         <nav className="nav">
