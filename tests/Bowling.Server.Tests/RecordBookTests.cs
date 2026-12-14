@@ -162,6 +162,59 @@ public class RecordBookTests
     }
 
     [Fact]
+    public void Series_is_the_sum_of_the_first_three_games_of_an_evening()
+    {
+        int[] perfect = [.. Enumerable.Repeat(10, 12)]; // 300
+        int[] spares = [.. Enumerable.Repeat(5, 21)]; // 150
+        var result = RecordBook.Build(
+        [
+            // 1.6.: 300 + 150 + 80 = 530; das 4. Spiel (300) gehört nicht mehr zur Serie.
+            Game(1, 1, 1, "Anna", perfect),
+            Game(2, 1, 1, "Anna", spares),
+            Game(3, 1, 1, "Anna", Pins(4)),
+            Game(4, 1, 1, "Anna", perfect),
+            Game(1, 1, 2, "Bernd", spares), // nur zwei Spiele → keine Serie
+            Game(2, 1, 2, "Bernd", spares),
+            // 2.6.: nur zwei Spiele → keine Serie, trotz 600 Punkten.
+            Game(5, 2, 1, "Anna", perfect),
+            Game(6, 2, 1, "Anna", perfect),
+            // 3.6.: 300 + 300 + 80 = 680
+            Game(7, 3, 1, "Anna", perfect),
+            Game(8, 3, 1, "Anna", perfect),
+            Game(9, 3, 1, "Anna", Pins(4)),
+        ]);
+
+        var best = result.Categories.Single(c => c.Key == "best-series");
+        var entry = Assert.Single(best.Top);
+        Assert.Equal(("Anna", 680.0, 9, new DateOnly(2026, 6, 3)), (entry.PlayerName, entry.Value, entry.GameId, entry.PlayedOn));
+
+        Assert.Equal(
+            [(3, "series-450", "Serie mit 530 Punkten"), (9, "series-600", "Serie mit 680 Punkten")],
+            result.Events.Where(e => e.Key.StartsWith("series-")).Select(e => (e.GameId, e.Key, e.Detail)));
+
+        var anna = result.Players.Single(p => p.PlayerName == "Anna");
+        Assert.Equal(2, anna.Milestones.Single(m => m.Key == "series-450").Count);
+        Assert.Equal(1, anna.Milestones.Single(m => m.Key == "series-600").Count);
+        Assert.DoesNotContain(result.Players.Single(p => p.PlayerName == "Bernd").Milestones, m => m.Key.StartsWith("series-"));
+    }
+
+    [Fact]
+    public void Series_uses_game_order_within_the_evening()
+    {
+        // Eingabe ungeordnet: Die ersten drei Spiele nach Spiel-Nr. sind 1, 2, 3 → 20 + 40 + 60 = 120 (nicht 80 aus Spiel 4).
+        var series = RecordBook.Series(
+        [
+            Game(4, 1, 1, "Anna", Pins(4)),
+            Game(2, 1, 1, "Anna", Pins(2)),
+            Game(3, 1, 1, "Anna", Pins(3)),
+            Game(1, 1, 1, "Anna", Pins(1)),
+        ]);
+
+        var s = Assert.Single(series);
+        Assert.Equal((120, 3), (s.Total, s.Last.GameId));
+    }
+
+    [Fact]
     public void Game_count_milestones()
     {
         var result = RecordBook.Build(Enumerable.Range(1, 25).Select(i => Game(i, i, 1, "Anna", Pins(1))));

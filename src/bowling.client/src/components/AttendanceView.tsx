@@ -14,7 +14,7 @@ interface Props {
   range: RangeKey
 }
 
-/** Anwesenheitskalender: wer war an welchem Abend da, mit Quote und Serien. */
+/** Anwesenheitskalender: wer war an welchem Abend da, mit Quote und Abenden in Folge. */
 export function AttendanceView({ history, range }: Props) {
   const calendar = useMemo(() => buildAttendance(history), [history])
   const { evenings, rows } = calendar
@@ -71,9 +71,9 @@ export function AttendanceView({ history, range }: Props) {
                 Quote
               </th>
               <th rowSpan={2} className="num attendance__stat" title="Abende in Folge bis zum letzten Abend">
-                Serie
+                In Folge
               </th>
-              <th rowSpan={2} className="num attendance__stat" title="Längste Serie im Zeitraum">
+              <th rowSpan={2} className="num attendance__stat" title="Meiste Abende in Folge im Zeitraum">
                 Rekord
               </th>
             </tr>

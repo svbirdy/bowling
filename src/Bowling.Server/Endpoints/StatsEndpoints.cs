@@ -160,7 +160,7 @@ public static class StatsEndpoints
                 {
                     var stats = new FrameStatistics();
                     foreach (var e in g) stats.Add(e.Rolls);
-                    return new PlayerFrameStatsDto(g.Key.PlayerId, g.Key.PlayerName, stats.Games, stats.Frames, stats.FirstBallCounts);
+                    return new PlayerFrameStatsDto(g.Key.PlayerId, g.Key.PlayerName, stats.Games, stats.Frames, stats.FirstBallCounts, stats.Strikes, stats.StrikeChances, stats.Spares, stats.SpareChances);
                 })
                 .Where(s => s.Games > 0)
                 .OrderBy(s => s.PlayerName)

@@ -2,7 +2,7 @@ namespace Bowling.Server.Domain;
 
 /// <summary>Besonderheiten eines einzelnen, abgeschlossenen Spiels.</summary>
 /// <param name="LongestStrikeStreak">Meiste Strikes in Folge (ein perfektes Spiel hat 12).</param>
-/// <param name="Turkeys">Anzahl Serien mit mindestens drei Strikes in Folge.</param>
+/// <param name="Turkeys">Anzahl Folgen mit mindestens drei Strikes hintereinander.</param>
 /// <param name="IsClean">Kein offener Frame: jeder Frame ist Strike oder Spare.</param>
 public sealed record GameHighlights(int LongestStrikeStreak, int Turkeys, bool IsClean)
 {
@@ -10,21 +10,7 @@ public sealed record GameHighlights(int LongestStrikeStreak, int Turkeys, bool I
     {
         var result = BowlingScorer.Score(rolls);
 
-        // Jede Gelegenheit auf einen Strike (volles Pin-Bild), in Wurfreihenfolge.
-        var chances = new List<bool>(12);
-        foreach (var frame in result.Frames)
-        {
-            var r = frame.Rolls;
-            chances.Add(r[0] == BowlingScorer.Pins);
-            if (frame.Number < BowlingScorer.FrameCount) continue;
-
-            // 10. Frame: Nach einem Strike steht für den 2. Wurf ein neues Pin-Bild; der 3. Wurf ist nur nach
-            // Strike/Strike oder Spare ein neues Pin-Bild. Nach Strike + Restwurf gibt es keine neue Gelegenheit.
-            if (r.Count >= 2 && r[0] == BowlingScorer.Pins) chances.Add(r[1] == BowlingScorer.Pins);
-            var freshThird = (r[0] == BowlingScorer.Pins && r.Count >= 2 && r[1] == BowlingScorer.Pins)
-                || (r[0] < BowlingScorer.Pins && r.Count >= 2 && r[0] + r[1] == BowlingScorer.Pins);
-            if (r.Count == 3 && freshThird) chances.Add(r[2] == BowlingScorer.Pins);
-        }
+        var chances = BowlingScorer.StrikeChances(result.Frames);
 
         int longest = 0, run = 0, turkeys = 0;
         foreach (var strike in chances.Append(false))
@@ -81,12 +67,20 @@ public static class RecordBook
     /// <summary>Ab so vielen Spielen zählt ein neues Bestergebnis als „persönliche Bestleistung“.</summary>
     public const int PersonalBestMinGames = 3;
 
+    /// <summary>
+    /// Spiele einer Serie. Wie im Ligabetrieb üblich ist eine Serie die Summe von drei Spielen eines Abends; gezählt
+    /// werden die ersten drei Spiele des Spielers an diesem Abend (weitere Spiele an dem Abend zählen nicht).
+    /// </summary>
+    public const int SeriesGames = 3;
+
     public static readonly IReadOnlyList<MilestoneDefinition> Definitions =
     [
         new("personal-best", "Persönliche Bestleistung", $"Neues bestes Spiel (ab dem {PersonalBestMinGames + 1}. Spiel)"),
         new("score-150", "150er", "Ein Spiel mit mindestens 150 Punkten"),
         new("score-200", "200er-Club", "Ein Spiel mit mindestens 200 Punkten"),
         new("score-250", "250er", "Ein Spiel mit mindestens 250 Punkten"),
+        new("series-450", "450er-Serie", $"Eine Serie ({SeriesGames} Spiele an einem Abend) mit mindestens 450 Punkten"),
+        new("series-600", "600er-Serie", $"Eine Serie ({SeriesGames} Spiele an einem Abend) mit mindestens 600 Punkten"),
         new("turkey", "Turkey", "Drei Strikes in Folge"),
         new("clean", "Sauberes Spiel", "Kein offener Frame – jeder Frame Strike oder Spare"),
         new("games-25", "25 Spiele", "25 abgeschlossene Spiele"),
@@ -110,11 +104,21 @@ public static class RecordBook
 
         var inRange = games.Where(g => InRange(g.Input.PlayedOn)).ToList();
 
+        // Serien (erste drei Spiele eines Spielers an einem Abend), gemerkt am Spiel, das die Serie abschließt.
+        var series = Series(games.Select(g => g.Input));
+        var seriesByGame = series.ToDictionary(s => (s.Last.GameId, s.Last.PlayerId), s => s.Total);
+
         var categories = new List<RecordCategory>
         {
             Top("best-game", "Höchstes Spiel", "Beste Punktzahl in einem Spiel", "Punkte", inRange.Select(g => Entry(g.Input, g.Input.Score))),
             Top("most-strikes", "Meiste Strikes", "Strikes in einem Spiel (inkl. 10. Frame)", "Strikes", inRange.Select(g => Entry(g.Input, g.Input.Strikes))),
-            Top("strike-streak", "Längste Strike-Serie", "Strikes direkt hintereinander in einem Spiel", "in Folge", inRange.Select(g => Entry(g.Input, g.Highlights.LongestStrikeStreak))),
+            Top(
+                "best-series",
+                "Beste Serie",
+                $"Summe der ersten {SeriesGames} Spiele an einem Abend",
+                "Punkte",
+                series.Where(s => InRange(s.Last.PlayedOn)).Select(s => Entry(s.Last, s.Total))),
+            Top("strike-streak", "Längste Strike-Folge","Strikes direkt hintereinander in einem Spiel", "in Folge", inRange.Select(g => Entry(g.Input, g.Highlights.LongestStrikeStreak))),
             Top("most-spares", "Meiste Spares", "Spares in einem Spiel", "Spares", inRange.Select(g => Entry(g.Input, g.Input.Spares))),
             Top(
                 "best-evening",
@@ -158,6 +162,11 @@ public static class RecordBook
                 if (e.Score >= 150) First("score-150", $"{e.Score} Punkte");
                 if (e.Score >= 200) First("score-200", $"{e.Score} Punkte");
                 if (e.Score >= 250) First("score-250", $"{e.Score} Punkte");
+                if (seriesByGame.TryGetValue((e.GameId, e.PlayerId), out var total))
+                {
+                    if (total >= 450) First("series-450", $"Serie mit {total} Punkten");
+                    if (total >= 600) First("series-600", $"Serie mit {total} Punkten");
+                }
                 if (h.Turkeys > 0) First("turkey", h.LongestStrikeStreak > 3 ? $"{h.LongestStrikeStreak} Strikes in Folge" : "3 Strikes in Folge");
                 if (h.IsClean) First("clean", $"{e.Score} Punkte ohne offenen Frame");
                 if (count is 25 or 50 or 100) First($"games-{count}", $"{count}. Spiel");
@@ -177,6 +186,8 @@ public static class RecordBook
                     "score-150" => p.Count(g => g.Input.Score >= 150),
                     "score-200" => p.Count(g => g.Input.Score >= 200),
                     "score-250" => p.Count(g => g.Input.Score >= 250),
+                    "series-450" => series.Count(s => s.Last.PlayerId == p.Key.PlayerId && s.Total >= 450),
+                    "series-600" => series.Count(s => s.Last.PlayerId == p.Key.PlayerId && s.Total >= 600),
                     "turkey" => p.Sum(g => g.Highlights.Turkeys),
                     "clean" => p.Count(g => g.Highlights.IsClean),
                     _ => 1,
@@ -198,6 +209,21 @@ public static class RecordBook
 
         return new RecordBookResult(categories, Definitions, players, ordered);
     }
+
+    /// <summary>Eine Serie: Summe der ersten <see cref="SeriesGames"/> Spiele eines Spielers an einem Abend.</summary>
+    /// <param name="Last">Das Spiel, das die Serie abschließt.</param>
+    public sealed record SeriesResult(RecordInput Last, int Total);
+
+    /// <summary>Alle vollständigen Serien; Abende mit weniger als <see cref="SeriesGames"/> Spielen ergeben keine Serie.</summary>
+    public static IReadOnlyList<SeriesResult> Series(IEnumerable<RecordInput> games) =>
+    [
+        .. games
+            .GroupBy(e => (e.PlayerId, e.PlayedOn))
+            .Select(day => day.OrderBy(e => e.GameId).Take(SeriesGames).ToList())
+            .Where(first => first.Count == SeriesGames)
+            .Select(first => new SeriesResult(first[^1], first.Sum(e => e.Score)))
+            .OrderBy(s => s.Last.PlayedOn).ThenBy(s => s.Last.GameId),
+    ];
 
     private static RecordEntry Entry(RecordInput e, double value) => new(e.PlayerId, e.PlayerName, e.GameId, e.PlayedOn, value);
 

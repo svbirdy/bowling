@@ -152,6 +152,43 @@ public static class BowlingScorer
         return new ScoreResult(frames, total, gameComplete, strikes, spares);
     }
 
+    /// <summary>
+    /// Alle Strike-Chancen in Wurfreihenfolge, true = Strike. Eine Strike-Chance ist jeder Wurf auf ein volles
+    /// Pin-Bild: der erste Wurf jedes Frames und im 10. Frame zusätzlich jeder Bonuswurf auf neu aufgestellte Pins
+    /// (nach Strike, Strike/Strike oder Spare). Ein perfektes Spiel hat so 12 von 12 – das ist die übliche Zählweise
+    /// für die Strike-Quote. Nach Strike + Restwurf ist der 3. Wurf ein Spare-Versuch, keine Strike-Chance.
+    /// </summary>
+    public static IEnumerable<bool> StrikeChances(IReadOnlyList<FrameResult> frames)
+    {
+        foreach (var frame in frames)
+        {
+            var r = frame.Rolls;
+            if (r.Count == 0) yield break;
+            yield return r[0] == Pins;
+            if (frame.Number < FrameCount) continue;
+
+            if (r.Count >= 2 && r[0] == Pins) yield return r[1] == Pins;
+            var freshThird = r.Count >= 2 && ((r[0] == Pins && r[1] == Pins) || (r[0] < Pins && r[0] + r[1] == Pins));
+            if (r.Count == 3 && freshThird) yield return r[2] == Pins;
+        }
+    }
+
+    /// <summary>
+    /// Alle Spare-Chancen in Wurfreihenfolge, true = abgeräumt. Eine Spare-Chance ist jeder Wurf auf Restpins:
+    /// der zweite Wurf jedes Frames ohne Strike und im 10. Frame zusätzlich der 3. Wurf nach Strike + Restwurf
+    /// (z. B. X 7 /). Der Bonuswurf nach einem Spare oder nach zwei Strikes ist keine Spare-Chance.
+    /// </summary>
+    public static IEnumerable<bool> SpareChances(IReadOnlyList<FrameResult> frames)
+    {
+        foreach (var frame in frames)
+        {
+            var r = frame.Rolls;
+            if (r.Count < 2) continue; // Strike in Frame 1–9 oder noch nicht fertig geworfen
+            if (r[0] < Pins) yield return r[0] + r[1] == Pins;
+            else if (r.Count == 3 && r[1] < Pins) yield return r[1] + r[2] == Pins;
+        }
+    }
+
     private static void ValidateTenthFrame(IReadOnlyList<int> r)
     {
         if (r.Count > 3)

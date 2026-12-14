@@ -7,7 +7,7 @@ erfassen (mit Live-Wertung inkl. Strike/Spare-Bonus und 10. Frame) und Statistik
 |-----------|-----------------------------------------------------------------|
 | Frontend  | React 19.3, TypeScript 7.0, Vite 8.4 (`src/bowling.client`)     |
 | Backend   | ASP.NET Core / .NET 11, EF Core 11 + SQLite (`src/Bowling.Server`) |
-| Tests     | xUnit (`tests/Bowling.Server.Tests`) – Wertungslogik            |
+| Tests     | xUnit (`tests/Bowling.Server.Tests`) – Wertungslogik; Vitest (`npm test` in `src/bowling.client`) – Handicap, Quoten |
 
 ## Entwickeln in VS Code
 
@@ -82,3 +82,15 @@ ergibt dieselben Daten. Enthält die Datenbank schon Spieler, Teams oder Spiele,
 
 Ein Spiel wird als Liste der umgeworfenen Pins pro Wurf gespeichert, z. B. `[10, 7, 3, 9, 0]`;
 Punkte, Strikes und Spares berechnet der Server (`Domain/BowlingScorer.cs`).
+
+### Statistik-Definitionen
+
+Wo es eine übliche bzw. offizielle Definition gibt (USBC/PBA), folgt die App ihr:
+
+- **Strike-Quote** = Strikes ÷ Strike-Chancen. Eine Strike-Chance ist jeder Wurf auf ein volles Pin-Bild,
+  also auch die Bonuswürfe im 10. Frame (perfektes Spiel = 12 von 12).
+- **Spare-Quote** = Spares ÷ Spare-Chancen. Eine Spare-Chance ist jeder Wurf auf Restpins, im 10. Frame auch
+  der 3. Wurf nach Strike + Restwurf (z. B. `X 7 /`).
+- **Handicap** = (Basis − Schnitt) × Prozentsatz; Nachkommastellen werden beim Schnitt und beim Ergebnis
+  abgeschnitten, nicht gerundet. Grundlage ist der Schnitt vor dem jeweiligen Abend.
+- **Serie** = Summe der ersten drei Spiele eines Spielers an einem Abend.

@@ -63,10 +63,10 @@ export function FrameAnalysis({ stats, playerId }: Props) {
           </div>
         )}
         <div className="kpi-grid">
-          <Kpi label="Strike-Quote" hint="Anteil der Frames mit Strike" value={formatPercent(mine.strikeRate)} compare={compare && formatPercent(compare.strikeRate)} />
+          <Kpi label="Strike-Quote" hint="Strikes je Wurf auf volle Pins, inkl. Bonuswürfe im 10. Frame (max. 12 je Spiel)" value={formatPercent(mine.strikeRate)} compare={compare && formatPercent(compare.strikeRate)} />
           <Kpi
             label="Spare-Verwertung"
-            hint="Wie oft nach dem ersten Wurf noch abgeräumt wird"
+            hint="Spares je Wurf auf Restpins, inkl. 10. Frame (z. B. X 7 /)"
             value={formatPercent(mine.spareConversion)}
             compare={compare && formatPercent(compare.spareConversion)}
           />

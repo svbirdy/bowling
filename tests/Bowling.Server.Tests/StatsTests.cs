@@ -66,6 +66,8 @@ public sealed class StatsApiTests : IAsyncLifetime
         Assert.Equal(30 + 15, a.Frames[0].ScoreSum);
         Assert.Equal(10, a.FirstBallCounts[10]);
         Assert.Equal(10, a.FirstBallCounts[5]);
+        // Quoten-Rohwerte inkl. 10. Frame: 300er = 12/12 Strikes; Spare-Spiel = 10 Strike- und 10 Spare-Chancen (+1 Bonuswurf auf volle Pins).
+        Assert.Equal((12, 12 + 11, 10, 10), (a.Strikes, a.StrikeChances, a.Spares, a.SpareChances));
     }
 
     [Fact]
@@ -116,7 +118,7 @@ public sealed class StatsApiTests : IAsyncLifetime
 
         var records = (await _client.GetFromJsonAsync<Bowling.Server.Domain.RecordBookResult>("/api/stats/records"))!;
 
-        Assert.Equal(["best-game", "most-strikes", "strike-streak", "most-spares", "best-evening"], records.Categories.Select(c => c.Key));
+        Assert.Equal(["best-game", "most-strikes", "best-series", "strike-streak", "most-spares", "best-evening"], records.Categories.Select(c => c.Key));
         Assert.Equal(300, records.Categories[0].Top.Single().Value);
         Assert.Contains(records.Events, e => e.Key == "score-250" && e.PlayerId == anna.Id);
         Assert.Equal(1, records.Players.Single().Games);

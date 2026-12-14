@@ -14,13 +14,17 @@ export function combineFrameStats(all: PlayerFrameStats[]): PlayerFrameStats {
       open: all.reduce((sum, s) => sum + s.frames[i].open, 0),
     })),
     firstBallCounts: Array.from({ length: 11 }, (_, pins) => all.reduce((sum, s) => sum + s.firstBallCounts[pins], 0)),
+    strikes: all.reduce((sum, s) => sum + s.strikes, 0),
+    strikeChances: all.reduce((sum, s) => sum + s.strikeChances, 0),
+    spares: all.reduce((sum, s) => sum + s.spares, 0),
+    spareChances: all.reduce((sum, s) => sum + s.spareChances, 0),
   }
 }
 
 export interface FrameSummary {
-  /** Anteil der Frames mit Strike (0–1) */
+  /** Strikes je Strike-Chance inkl. Bonuswürfe im 10. Frame (0–1), wie in den offiziellen Statistiken */
   strikeRate: number
-  /** Anteil der Spare-Chancen (kein Strike), die abgeräumt wurden (0–1) */
+  /** Spares je Spare-Chance (Wurf auf Restpins) inkl. 10. Frame (0–1) */
   spareConversion: number
   /** Anteil offener Frames (0–1) */
   openRate: number
@@ -46,8 +50,8 @@ export function summarizeFrames(s: PlayerFrameStats): FrameSummary {
   const firstBalls = s.firstBallCounts.reduce((a, b) => a + b, 0)
 
   return {
-    strikeRate: ratio(strikes, frames),
-    spareConversion: ratio(spares, spares + open),
+    strikeRate: ratio(s.strikes, s.strikeChances),
+    spareConversion: ratio(s.spares, s.spareChances),
     openRate: ratio(open, frames),
     firstBallAverage: ratio(
       s.firstBallCounts.reduce((sum, count, pins) => sum + count * pins, 0),

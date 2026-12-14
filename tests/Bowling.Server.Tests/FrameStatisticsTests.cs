@@ -27,6 +27,33 @@ public class FrameStatisticsTests
     }
 
     [Fact]
+    public void Strike_and_spare_quotas_count_tenth_frame_bonus_balls()
+    {
+        var stats = new FrameStatistics();
+        stats.Add(MixedGame);
+
+        // Strikes: Frame 1 + X X X im 10. Frame = 4 von 12 Chancen (9 erste Würfe + 3 im 10. Frame).
+        Assert.Equal(4, stats.Strikes);
+        Assert.Equal(12, stats.StrikeChances);
+        // Spares: Frames 2–9 ohne Strike = 8 Chancen, davon 1 abgeräumt; X X X hat keine Spare-Chance.
+        Assert.Equal(1, stats.Spares);
+        Assert.Equal(8, stats.SpareChances);
+
+        stats.Add(Enumerable.Repeat(10, 12).ToArray());
+        Assert.Equal(16, stats.Strikes);
+        Assert.Equal(24, stats.StrikeChances);
+    }
+
+    [Fact]
+    public void Incomplete_games_do_not_count_chances()
+    {
+        var stats = new FrameStatistics();
+        stats.Add([10, 10, 3]);
+        Assert.Equal(0, stats.StrikeChances);
+        Assert.Equal(0, stats.SpareChances);
+    }
+
+    [Fact]
     public void Tenth_frame_spare_counts_as_spare()
     {
         var stats = new FrameStatistics();

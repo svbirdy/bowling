@@ -44,8 +44,8 @@ const num = (v: number) => v.toLocaleString('de-DE', { maximumFractionDigits: 1 
  */
 export const PROFILE_AXES: ProfileAxis[] = [
   { key: 'average', label: 'Schnitt', min: 80, max: 200, format: num, hint: 'Durchschnittliche Punktzahl' },
-  { key: 'strikeRate', label: 'Strikes', min: 0, max: 0.4, format: pct, hint: 'Anteil der Frames mit Strike' },
-  { key: 'spareConversion', label: 'Spares', min: 0, max: 0.7, format: pct, hint: 'Spare-Verwertung: abgeräumte Frames ohne Strike' },
+  { key: 'strikeRate', label: 'Strikes', min: 0, max: 0.4, format: pct, hint: 'Strike-Quote: Strikes je Wurf auf volle Pins, inkl. 10. Frame' },
+  { key: 'spareConversion', label: 'Spares', min: 0, max: 0.7, format: pct, hint: 'Spare-Quote: abgeräumte Restpins je Spare-Chance' },
   { key: 'firstBall', label: 'Erster Wurf', min: 5, max: 9, format: (v) => `${num(v)} Pins`, hint: 'Ø umgeworfene Pins im ersten Wurf' },
   { key: 'spread', label: 'Konstanz', min: 15, max: 35, invert: true, format: (v) => `± ${num(v)}`, hint: 'Standardabweichung der Ergebnisse – je kleiner, desto konstanter' },
   { key: 'winRate', label: 'Siege', min: 0, max: 0.6, format: pct, hint: 'Siegquote in Spielen mit mindestens zwei Teilnehmern' },

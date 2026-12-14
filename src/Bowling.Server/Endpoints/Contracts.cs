@@ -59,7 +59,11 @@ public sealed record PlayerFrameStatsDto(
     string PlayerName,
     int Games,
     IReadOnlyList<FrameTotals> Frames,
-    IReadOnlyList<int> FirstBallCounts);
+    IReadOnlyList<int> FirstBallCounts,
+    int Strikes,
+    int StrikeChances,
+    int Spares,
+    int SpareChances);
 
 public sealed record TeamMemberStatsDto(int PlayerId, string PlayerName, int GamesCompleted, double? Average);
 

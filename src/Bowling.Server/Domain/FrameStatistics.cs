@@ -9,7 +9,9 @@ public sealed record FrameTotals(int Number, int ScoreSum, int Strikes, int Spar
 
 /// <summary>
 /// Sammelt Auswertungen auf Frame-Ebene über abgeschlossene Spiele.
-/// Im 10. Frame zählen nur die ersten beiden Würfe (wie in den Frames 1–9), Bonuswürfe nicht.
+/// Die Werte je Frame (Strike/Spare/offen, erster Wurf) zählen im 10. Frame nur die ersten beiden Würfe wie in den
+/// Frames 1–9. Für Strike- und Spare-Quote zählen dagegen wie üblich alle Würfe des 10. Frames
+/// (<see cref="StrikeChances"/>, <see cref="SpareChances"/>).
 /// </summary>
 public sealed class FrameStatistics
 {
@@ -20,6 +22,18 @@ public sealed class FrameStatistics
     private readonly int[] _firstBall = new int[BowlingScorer.Pins + 1];
 
     public int Games { get; private set; }
+
+    /// <summary>Alle Strikes inkl. Bonuswürfe im 10. Frame (höchstens 12 je Spiel).</summary>
+    public int Strikes { get; private set; }
+
+    /// <summary>Würfe auf ein volles Pin-Bild inkl. Bonuswürfe im 10. Frame (10 bis 12 je Spiel).</summary>
+    public int StrikeChances { get; private set; }
+
+    /// <summary>Alle Spares inkl. 10. Frame (auch X 7 /).</summary>
+    public int Spares { get; private set; }
+
+    /// <summary>Würfe auf Restpins inkl. 3. Wurf im 10. Frame nach Strike + Restwurf.</summary>
+    public int SpareChances { get; private set; }
 
     /// <summary>Häufigkeit des ersten Wurfs je Frame, Index = umgeworfene Pins (0–10).</summary>
     public IReadOnlyList<int> FirstBallCounts => _firstBall;
@@ -43,6 +57,18 @@ public sealed class FrameStatistics
             if (frame.IsStrike) _strikes[i]++;
             else if (frame.IsSpare) _spares[i]++;
             else _open[i]++;
+        }
+
+        foreach (var strike in BowlingScorer.StrikeChances(result.Frames))
+        {
+            StrikeChances++;
+            if (strike) Strikes++;
+        }
+
+        foreach (var spare in BowlingScorer.SpareChances(result.Frames))
+        {
+            SpareChances++;
+            if (spare) Spares++;
         }
 
         return true;

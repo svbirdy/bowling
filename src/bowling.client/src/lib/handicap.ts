@@ -12,9 +12,18 @@ export interface HandicapSettings {
 
 export const DEFAULT_HANDICAP: HandicapSettings = { base: 200, percent: 80, minGames: 3 }
 
-/** Handicap aus einem Schnitt: (Basis − Schnitt) × Prozent, abgerundet, nie negativ. */
+/** Schnitt für das Handicap wie im offiziellen Regelwerk (USBC): Nachkommastellen werden abgeschnitten, nicht gerundet. */
+export function handicapAverage(average: number): number {
+  return Math.floor(average)
+}
+
+/**
+ * Handicap aus einem Schnitt wie im offiziellen Regelwerk (USBC): (Basis − Schnitt ohne Nachkommastellen) × Prozent,
+ * Nachkommastellen des Ergebnisses abgeschnitten, nie negativ.
+ */
 export function handicapFor(average: number, s: HandicapSettings): number {
-  return Math.max(0, Math.floor(((s.base - average) * s.percent) / 100))
+  // Ganzzahlig rechnen, damit z. B. 57 × 80 / 100 nicht an Gleitkomma-Rundung scheitert.
+  return Math.max(0, Math.floor(((s.base - handicapAverage(average)) * s.percent) / 100))
 }
 
 /** Ein Ergebnis mit dem Handicap, das an diesem Abend galt (null = noch zu wenige Spiele). */
@@ -25,7 +34,7 @@ export interface HandicapGame {
   playerName: string
   score: number
   handicap: number | null
-  /** Schnitt vor diesem Abend, aus dem das Handicap berechnet wurde */
+  /** Schnitt vor diesem Abend ohne Nachkommastellen, aus dem das Handicap berechnet wurde */
   baseAverage: number | null
 }
 
@@ -56,7 +65,7 @@ export function applyHandicap(history: ScoreHistoryEntry[], s: HandicapSettings)
         playerName: e.playerName,
         score: e.score,
         handicap: average === null ? null : handicapFor(average, s),
-        baseAverage: average === null ? null : Math.round(average * 10) / 10,
+        baseAverage: average === null ? null : handicapAverage(average),
       })
     }
     // … und erst danach in den Schnitt aufnehmen.

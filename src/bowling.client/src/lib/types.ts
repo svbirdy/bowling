@@ -96,6 +96,14 @@ export interface PlayerFrameStats {
   frames: FrameTotals[]
   /** Häufigkeit des ersten Wurfs je Frame, Index = umgeworfene Pins (0–10) */
   firstBallCounts: number[]
+  /** alle Strikes inkl. Bonuswürfe im 10. Frame */
+  strikes: number
+  /** Würfe auf ein volles Pin-Bild inkl. Bonuswürfe im 10. Frame (10–12 je Spiel) */
+  strikeChances: number
+  /** alle Spares inkl. 10. Frame (auch X 7 /) */
+  spares: number
+  /** Würfe auf Restpins inkl. 3. Wurf im 10. Frame nach Strike + Restwurf */
+  spareChances: number
 }
 
 export interface TeamMemberStats {

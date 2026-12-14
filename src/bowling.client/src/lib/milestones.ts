@@ -4,6 +4,8 @@ export const MILESTONE_ICONS: Record<string, string> = {
   'score-150': '150',
   'score-200': '200',
   'score-250': '250',
+  'series-450': '450',
+  'series-600': '600',
   turkey: 'XXX',
   clean: '✓',
   'games-25': '25',

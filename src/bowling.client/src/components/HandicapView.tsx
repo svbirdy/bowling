@@ -4,7 +4,7 @@ import type { ChartData, ChartOptions } from 'chart.js'
 import { SERIES_COLORS } from '../lib/charts.ts'
 import type { DateRange, RangeKey } from '../lib/dateRange.ts'
 import { formatNumber } from '../lib/format.ts'
-import { DEFAULT_HANDICAP, handicapFor, handicapStandings, type HandicapRow, type HandicapSettings } from '../lib/handicap.ts'
+import { DEFAULT_HANDICAP, handicapAverage, handicapFor, handicapStandings, type HandicapRow, type HandicapSettings } from '../lib/handicap.ts'
 import { playerHref } from '../lib/router.ts'
 import type { ScoreHistoryEntry } from '../lib/types.ts'
 import { useHandicapSettings } from '../lib/useHandicapSettings.ts'
@@ -46,7 +46,7 @@ export function HandicapView({ history, range, rangeKey, isFiltered }: Props) {
 }
 
 function SettingsCard({ settings, onChange }: { settings: HandicapSettings; onChange: (s: HandicapSettings) => void }) {
-  const example = 140
+  const example = 143.8
   const isDefault =
     settings.base === DEFAULT_HANDICAP.base && settings.percent === DEFAULT_HANDICAP.percent && settings.minGames === DEFAULT_HANDICAP.minGames
 
@@ -89,8 +89,9 @@ function SettingsCard({ settings, onChange }: { settings: HandicapSettings; onCh
         )}
       </div>
       <p className="muted small note">
-        Handicap = (Basis − Schnitt) × Prozentsatz, abgerundet, nie negativ. Beispiel: Schnitt {example} → ({settings.base} − {example}) ×{' '}
-        {settings.percent} % = <strong>{handicapFor(example, settings)} Pins</strong> pro Spiel. Grundlage ist der Schnitt aller Spiele{' '}
+        Handicap = (Basis − Schnitt) × Prozentsatz, nie negativ. Wie im offiziellen Regelwerk (USBC) werden Nachkommastellen abgeschnitten,
+        nicht gerundet – beim Schnitt und beim Ergebnis. Beispiel: Schnitt {formatNumber(example)} → ({settings.base} −{' '}
+        {handicapAverage(example)}) × {settings.percent} % = <strong>{handicapFor(example, settings)} Pins</strong> pro Spiel. Grundlage ist der Schnitt aller Spiele{' '}
         <em>vor</em> dem jeweiligen Abend; gewertet wird erst ab {settings.minGames} {settings.minGames === 1 ? 'früheren Spiel' : 'früheren Spielen'}.
         Die Einstellung wird in diesem Browser gespeichert.
       </p>
