@@ -78,10 +78,32 @@ ergibt dieselben Daten. Enthält die Datenbank schon Spieler, Teams oder Spiele,
 
 `GET /api/info` · `GET|POST /api/players` · `PUT|DELETE /api/players/{id}` ·
 `GET|POST /api/games` (`?playerId=`) · `GET|PUT|DELETE /api/games/{id}` · `GET|POST /api/teams` ·
-`GET /api/stats` · `GET /api/stats/history` · `GET /api/stats/frames` · `GET /api/stats/teams`
+`GET /api/stats` · `GET /api/stats/history` · `GET /api/stats/frames` · `GET /api/stats/teams` ·
+`GET /api/events`
 
 Ein Spiel wird als Liste der umgeworfenen Pins pro Wurf gespeichert, z. B. `[10, 7, 3, 9, 0]`;
 Punkte, Strikes und Spares berechnet der Server (`Domain/BowlingScorer.cs`).
+
+### Live-Updates und gleichzeitiges Bearbeiten
+
+Mehrere Geräte können dasselbe Spiel offen haben, z. B. eines zum Erfassen und weitere zum Mitverfolgen.
+
+- **Ereignisstrom** `GET /api/events` (Server-Sent Events, `Live/`): zuerst `ready`, dann je Änderung an Spielen,
+  Spielern oder Teams ein `change` (`entity`, `action`, `id`, `updatedAtUtc`, `origin`, `affectsResults`), bei Ruhe
+  alle 20 s ein `ping`. `origin` ist die Tab-Kennung aus dem Header `X-Client-Id` der auslösenden Anfrage. So
+  erkennt ein Tab seine eigenen Änderungen. `affectsResults` ist nur gesetzt, wenn sich Auswertungen ändern
+  (abgeschlossene Ergebnisse, Namen, Teams), nicht bei einem weiteren Wurf in einem laufenden Spiel.
+- **Konfliktprüfung:** `PUT /api/games/{id}` mit `expectedUpdatedAtUtc` (Stand, auf dem die Änderung beruht)
+  antwortet mit **409** und dem aktuellen Spiel, wenn es inzwischen anderweitig geändert wurde. Ohne Angabe wird nicht
+  geprüft. `UpdatedAtUtc` ist zusätzlich Concurrency-Token, gleichzeitige Änderungen überschreiben sich also nie.
+- **Oberfläche:**
+  - Der Spiel-Editor speichert bestehende Spiele automatisch und übernimmt Änderungen anderer Geräte. Hat er selbst
+    ungespeicherte Änderungen, fragt er nach.
+  - Spieleliste und Spielerliste aktualisieren sich live.
+  - Statistik und Spielerseite zeigen bei neuen Ergebnissen einen Hinweis „Aktualisieren“; der Tab „Abende“ lädt
+    selbst neu.
+  - Der Footer zeigt den Verbindungsstatus (Live / Verbinde … / Offline). Nach einer Unterbrechung wird alles neu
+    geladen.
 
 ### Statistik-Definitionen
 
