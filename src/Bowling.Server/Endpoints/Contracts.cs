@@ -48,6 +48,9 @@ public sealed record SaveGameRequest(
     string? Notes,
     IReadOnlyList<SaveGameEntryRequest>? Entries);
 
+/// <summary>Ein abgeschlossenes Ergebnis eines Spielers in einem Spiel (für Verlaufsdiagramme).</summary>
+public sealed record ScoreHistoryEntryDto(int GameId, DateOnly PlayedOn, int PlayerId, string PlayerName, int Score);
+
 public sealed record PlayerStatsDto(
     int PlayerId,
     string PlayerName,

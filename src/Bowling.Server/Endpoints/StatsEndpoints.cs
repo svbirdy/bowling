@@ -64,6 +64,21 @@ public static class StatsEndpoints
                 .ToList();
         }).WithTags("Statistik");
 
+        // Alle abgeschlossenen Ergebnisse in zeitlicher Reihenfolge, z. B. für die Formkurve.
+        api.MapGet("/stats/history", async (BowlingDbContext db, CancellationToken ct) =>
+        {
+            var entries = await db.GameEntries.AsNoTracking()
+                .Where(e => e.IsComplete)
+                .Select(e => new ScoreHistoryEntryDto(e.GameId, e.Game.PlayedOn, e.PlayerId, e.Player.Name, e.Score))
+                .ToListAsync(ct);
+
+            return entries
+                .OrderBy(e => e.PlayedOn)
+                .ThenBy(e => e.GameId)
+                .ThenBy(e => e.PlayerName)
+                .ToList();
+        }).WithTags("Statistik");
+
         return api;
     }
 }

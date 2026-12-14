@@ -69,3 +69,12 @@ export interface PlayerStats {
   lastPlayedOn: string | null
   recentScores: number[]
 }
+
+export interface ScoreHistoryEntry {
+  gameId: number
+  /** ISO-Datum (YYYY-MM-DD) */
+  playedOn: string
+  playerId: number
+  playerName: string
+  score: number
+}

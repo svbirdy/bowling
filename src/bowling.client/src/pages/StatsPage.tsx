@@ -1,9 +1,14 @@
+import '../lib/charts.ts'
+import { PlayerComparisonChart } from '../components/PlayerComparisonChart.tsx'
+import { ScoreTrendChart } from '../components/ScoreTrendChart.tsx'
 import { api } from '../lib/api.ts'
 import { formatDate, formatNumber } from '../lib/format.ts'
 import { useAsync } from '../lib/useAsync.ts'
 
 export function StatsPage() {
   const stats = useAsync(() => api.stats(), [])
+  const history = useAsync(() => api.scoreHistory(), [])
+  const error = stats.error ?? history.error
 
   return (
     <section className="stack">
@@ -12,8 +17,11 @@ export function StatsPage() {
         <span className="muted small">Berücksichtigt nur abgeschlossene Spiele</span>
       </div>
 
-      {stats.error && <div className="alert">{stats.error.message}</div>}
+      {error && <div className="alert">{error.message}</div>}
       {stats.data?.length === 0 && <div className="empty">Noch keine Spieler vorhanden.</div>}
+
+      {!!history.data?.length && <ScoreTrendChart history={history.data} />}
+      {!!history.data?.length && !!stats.data?.length && <PlayerComparisonChart stats={stats.data} />}
 
       {!!stats.data?.length && (
         <div className="card table-wrap">

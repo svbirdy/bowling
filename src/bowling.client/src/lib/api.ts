@@ -1,4 +1,4 @@
-import type { Game, Info, Player, PlayerStats, SaveGameRequest, Team } from './types.ts'
+import type { Game, Info, Player, PlayerStats, SaveGameRequest, ScoreHistoryEntry, Team } from './types.ts'
 
 export class ApiError extends Error {
   readonly status: number
@@ -53,6 +53,7 @@ function safeJson(text: string): unknown {
 export const api = {
   info: () => request<Info>('GET', '/api/info'),
   stats: () => request<PlayerStats[]>('GET', '/api/stats'),
+  scoreHistory: () => request<ScoreHistoryEntry[]>('GET', '/api/stats/history'),
   players: {
     list: () => request<Player[]>('GET', '/api/players'),
     create: (name: string, teamId: number | null = null) => request<Player>('POST', '/api/players', { name, teamId }),
