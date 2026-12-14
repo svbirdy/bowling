@@ -66,6 +66,10 @@
           {
             "context": "Produktiv-Build (dotnet publish)",
             "integration_id": 15368
+          },
+          {
+            "context": "Regelsatz (Jobnamen)",
+            "integration_id": 15368
           }
         ]
       }

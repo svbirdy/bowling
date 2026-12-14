@@ -44,10 +44,11 @@ C#-Erweiterung (`ms-dotnettools.csharp`) benötigt; sie ist nicht Voraussetzung.
 Weitere Tasks: `frontend: build (wwwroot)`, `prod: publish (Release)`, `test: Backend`, `netzwerk: Firewall freigeben (Admin)`.
 
 **GitHub Actions** prüft bei jedem Push auf `main` und bei Pull Requests: „Tests“ (xUnit, Vitest), „Barrierefreiheit“
-(axe auf allen Seiten) und „Build“ (`npm run lint` mit Warnungen als Fehler, `dotnet publish -c Release`).
-Diese fünf Jobs sind Pflichtprüfungen des Regelsatzes „main schützen“ (`.github/rulesets/main.json`): Änderungen an
+(axe auf allen Seiten) und „Build“ (`npm run lint` mit Warnungen als Fehler, `dotnet publish -c Release`, Abgleich von Regelsatz und Jobnamen).
+Diese sechs Jobs sind Pflichtprüfungen des Regelsatzes „main schützen“ (`.github/rulesets/main.json`): Änderungen an
 `main` nur per Pull Request mit grüner CI, kein Force-Push; Admins dürfen umgehen. Nach Änderungen an der Datei oder
-an Jobnamen `scripts/regelsatz-anwenden.ps1` ausführen (`-Pruefen` vergleicht nur).
+an Jobnamen `scripts/regelsatz-anwenden.ps1` ausführen (`-Pruefen` vergleicht nur). Der Job „Regelsatz (Jobnamen)“
+(`scripts/regelsatz-pruefen.mjs`) prüft, dass Datei und Jobnamen übereinstimmen und auf GitHub derselbe Regelsatz gilt.
 
 ## Erreichbarkeit über den Rechnernamen
 

@@ -29,3 +29,7 @@
   oder entfernen heißt: `required_status_checks` in `main.json` anpassen und mit
   `scripts/regelsatz-anwenden.ps1` übertragen. Sonst wartet jeder Pull Request auf eine Prüfung, die nie kommt.
 - GitHub liest `main.json` nicht selbst. `scripts/regelsatz-anwenden.ps1 -Pruefen` zeigt, ob GitHub abweicht.
+- `node scripts/regelsatz-pruefen.mjs` prüft, dass die Pflichtprüfungen genau den Jobs der Workflows entsprechen (in der
+  CI als Job „Regelsatz (Jobnamen)“, dort mit `--github` auch gegen den Regelsatz auf GitHub). Vor dem Push ausführen,
+  wenn sich Jobs oder `main.json` ändern. Nach einer Änderung an `main.json` erst übertragen, dann auf main pushen,
+  sonst wird der Job auf main rot.
