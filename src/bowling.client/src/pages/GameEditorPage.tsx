@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { PinPad } from '../components/PinPad.tsx'
 import { MilestoneLegend } from '../components/MilestoneLegend.tsx'
 import { ScoreSheet } from '../components/ScoreSheet.tsx'
-import { api, ApiError } from '../lib/api.ts'
+import { api, ApiError, onDataChanged } from '../lib/api.ts'
 import { today } from '../lib/format.ts'
 import { navigate } from '../lib/router.ts'
 import { inputToPins, scoreGame } from '../lib/scoring.ts'
@@ -38,6 +38,9 @@ function toDraft(game: Game): Draft {
   }
 }
 
+/** So lange nach der letzten Änderung wird gewartet, bevor ein bestehendes Spiel automatisch gespeichert wird. */
+export const AUTOSAVE_DELAY_MS = 700
+
 const isGame = (value: unknown): value is Game =>
   typeof value === 'object' && value !== null && 'id' in value && 'updatedAtUtc' in value && Array.isArray((value as Game).entries)
 
@@ -71,15 +74,71 @@ export function GameEditorPage({ gameId }: Props) {
     [gameId, savedJson],
   )
 
-  /** Übernimmt den Stand des Servers; ungespeicherte Änderungen gehen verloren. */
-  const adopt = (game: Game) => {
+  // Auf einem anderen Gerät gelöscht: nichts mehr automatisch speichern.
+  const [gone, setGone] = useState(false)
+  const removed = useRef(false)
+  // Entwurf, dessen automatisches Speichern fehlgeschlagen ist (wird erst nach der nächsten Änderung neu versucht)
+  const [failedJson, setFailedJson] = useState<string | null>(null)
+
+  const dirty = JSON.stringify(draft) !== savedJson
+  const states = useMemo(() => new Map(draft.participants.map((p) => [p.playerId, scoreGame(p.rolls)])), [draft.participants])
+  const active = draft.participants.find((p) => p.playerId === activeId) ?? null
+  const activeState = active ? states.get(active.playerId)! : null
+  const hasInvalid = [...states.values()].some((s) => s.error)
+
+  // Aktuelle Werte für Rückrufe, die nach dem Rendern laufen (Speichern, Ereignisse anderer Geräte).
+  const latest = useRef({ draft, savedJson, version })
+  const saveInFlight = useRef(false)
+  // Jeweils aktuelle Fassung von save/refresh für Effekte, die nicht bei jeder Änderung neu laufen sollen
+  const actions = useRef<{ save: typeof save; refresh: typeof refresh } | null>(null)
+  const refreshAfterSave = useRef(false)
+  useLayoutEffect(() => {
+    latest.current = { draft, savedJson, version }
+  })
+
+  /**
+   * Übernimmt den Stand des Servers; ungespeicherte Änderungen gehen verloren. Mit `keepActive` bleibt der gewählte
+   * Spieler aktiv, solange er noch nicht fertig ist (Aktualisierung durch ein anderes Gerät).
+   */
+  const adopt = (game: Game, keepActive = false) => {
     const loaded = toDraft(game)
+    const json = JSON.stringify(loaded)
+    latest.current = { draft: loaded, savedJson: json, version: game.updatedAtUtc }
     setDraft(loaded)
-    setSavedJson(JSON.stringify(loaded))
+    setSavedJson(json)
     setVersion(game.updatedAtUtc)
     setConflict(null)
     setHistory([])
-    setActiveId(loaded.participants.find((p) => !scoreGame(p.rolls).isComplete)?.playerId ?? loaded.participants[0]?.playerId ?? null)
+    const firstOpen = loaded.participants.find((p) => !scoreGame(p.rolls).isComplete)?.playerId ?? loaded.participants[0]?.playerId ?? null
+    setActiveId((current) => {
+      const stays = keepActive && loaded.participants.some((p) => p.playerId === current && !scoreGame(p.rolls).isComplete)
+      return stays ? current : firstOpen
+    })
+  }
+
+  /**
+   * Holt das Spiel nach einer Änderung auf einem anderen Gerät. Ohne eigene ungespeicherte Änderungen wird es
+   * übernommen, sonst als Konflikt angezeigt. Läuft gerade ein Speichern, folgt das Nachladen danach.
+   */
+  const refresh = async () => {
+    if (gameId === undefined) return
+    if (saveInFlight.current) {
+      refreshAfterSave.current = true
+      return
+    }
+    try {
+      const game = await api.games.get(gameId)
+      const current = latest.current
+      if (game.updatedAtUtc === current.version) return
+      if (saveInFlight.current) {
+        refreshAfterSave.current = true
+        return
+      }
+      if (JSON.stringify(current.draft) === current.savedJson) adopt(game, true)
+      else setConflict(game)
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 404) setGone(true)
+    }
   }
 
   // Bestehendes Spiel laden (die Seite wird je Spiel-ID neu gemountet, siehe App.tsx)
@@ -96,10 +155,17 @@ export function GameEditorPage({ gameId }: Props) {
     }
   }, [gameId])
 
-  const dirty = JSON.stringify(draft) !== savedJson
-  const states = useMemo(() => new Map(draft.participants.map((p) => [p.playerId, scoreGame(p.rolls)])), [draft.participants])
-  const active = draft.participants.find((p) => p.playerId === activeId) ?? null
-  const activeState = active ? states.get(active.playerId)! : null
+  // Änderungen anderer Geräte an diesem Spiel übernehmen
+  useEffect(() => {
+    if (gameId === undefined) return
+    return onDataChanged((change) => {
+      if (change.source === 'resync') void actions.current?.refresh()
+      else if (change.source === 'remote' && change.entity === 'game' && change.id === gameId) {
+        if (change.action === 'deleted') setGone(true)
+        else if (change.updatedAtUtc !== latest.current.version) void actions.current?.refresh()
+      }
+    })
+  }, [gameId])
 
   // Warnung beim Verlassen mit ungespeicherten Änderungen
   useEffect(() => {
@@ -207,48 +273,102 @@ export function GameEditorPage({ gameId }: Props) {
     if (activeId === playerId) setActiveId(rest[0]?.playerId ?? null)
   }
 
-  /** Speichert den Entwurf. `basedOn` überschreibt den Stand, auf dem er beruht (eigene Fassung trotz Konflikt speichern). */
-  const save = async (basedOn: string | null = version) => {
+  /**
+   * Speichert den Entwurf.
+   * - `auto`: automatisches Speichern. Der Entwurf bleibt, wie er ist; was während des Speicherns eingegeben wurde,
+   *   bleibt ungespeichert und wird danach nachgespeichert.
+   * - `basedOn`: Stand, auf dem der Entwurf beruht (eigene Fassung trotz Konflikt speichern)
+   */
+  const save = async ({ auto = false, basedOn = version }: { auto?: boolean; basedOn?: string | null } = {}) => {
+    if (saveInFlight.current) return
+    saveInFlight.current = true
     setSaving(true)
     setError(null)
+    const sent = draft
+    const sentJson = JSON.stringify(sent)
     try {
       const request = {
-        playedOn: draft.playedOn,
-        location: draft.location.trim() || null,
-        notes: draft.notes.trim() || null,
-        entries: draft.participants.map((p) => ({ playerId: p.playerId, rolls: p.rolls })),
+        playedOn: sent.playedOn,
+        location: sent.location.trim() || null,
+        notes: sent.notes.trim() || null,
+        entries: sent.participants.map((p) => ({ playerId: p.playerId, rolls: p.rolls })),
         expectedUpdatedAtUtc: gameId === undefined ? null : basedOn,
       }
       const saved = gameId === undefined ? await api.games.create(request) : await api.games.update(gameId, request)
-      const savedDraft = toDraft(saved)
-      setDraft(savedDraft)
-      setSavedJson(JSON.stringify(savedDraft))
+      const unchangedSince = JSON.stringify(latest.current.draft) === sentJson
+      // Von Hand gespeichert und nichts weiter eingegeben: den bereinigten Stand des Servers zeigen (z. B. ohne
+      // Leerzeichen am Ende). Beim automatischen Speichern nicht – das würde mitten ins Tippen fahren.
+      const shown = !auto && unchangedSince ? toDraft(saved) : sent
+      const shownJson = JSON.stringify(shown)
+      latest.current = { ...latest.current, savedJson: shownJson, version: saved.updatedAtUtc }
+      if (shown !== sent) setDraft(shown)
+      setSavedJson(shownJson)
       setVersion(saved.updatedAtUtc)
       setConflict(null)
-      setHistory([])
+      setFailedJson(null)
+      if (!auto) setHistory([])
       setNotice('Gespeichert.')
       if (gameId === undefined) navigate(`/games/${saved.id}`)
     } catch (e) {
       if (e instanceof ApiError && e.status === 409 && isGame(e.body)) setConflict(e.body)
-      else setError(e instanceof ApiError || e instanceof Error ? e.message : String(e))
+      else if (e instanceof ApiError && e.status === 404 && gameId !== undefined) setGone(true)
+      else {
+        setError(e instanceof ApiError || e instanceof Error ? e.message : String(e))
+        // Nicht im Takt wiederholen (z. B. Server nicht erreichbar): erst bei der nächsten Eingabe wieder versuchen.
+        if (auto) setFailedJson(sentJson)
+      }
     } finally {
+      saveInFlight.current = false
       setSaving(false)
+      if (refreshAfterSave.current) {
+        refreshAfterSave.current = false
+        void refresh()
+      }
     }
   }
+
+  useLayoutEffect(() => {
+    actions.current = { save, refresh }
+  })
 
   const remove = async () => {
     if (gameId === undefined || !confirm('Dieses Spiel wirklich löschen?')) return
     try {
       await api.games.remove(gameId)
-      setSavedJson(JSON.stringify(draft))
+      removed.current = true
+      setGone(true)
       navigate('/games')
     } catch (e) {
       setError(e instanceof Error ? e.message : String(e))
     }
   }
 
-  const hasInvalid = [...states.values()].some((s) => s.error)
-  const canSave = !saving && draft.participants.length > 0 && !hasInvalid && (dirty || gameId === undefined)
+  const canSave = !saving && !gone && draft.participants.length > 0 && !hasInvalid && (dirty || gameId === undefined)
+  // Bestehende Spiele werden automatisch gespeichert – außer bei einem Konflikt, bis der geklärt ist.
+  const canAutoSave =
+    gameId !== undefined && !loading && !gone && !conflict && draft.participants.length > 0 && !hasInvalid && JSON.stringify(draft) !== failedJson
+
+  useEffect(() => {
+    if (!canAutoSave || !dirty || saving) return
+    const timer = setTimeout(() => void actions.current?.save({ auto: true }), AUTOSAVE_DELAY_MS)
+    return () => clearTimeout(timer)
+  }, [canAutoSave, dirty, saving, draft])
+
+  // Beim Verlassen der Seite oder wenn das Handy gesperrt wird: sofort speichern, nicht erst nach der Wartezeit.
+  const flush = useRef<() => void>(() => {})
+  useLayoutEffect(() => {
+    flush.current = () => {
+      if (canAutoSave && dirty && !saveInFlight.current && !removed.current) void save({ auto: true })
+    }
+  })
+  useEffect(() => {
+    const onHide = () => document.visibilityState === 'hidden' && flush.current()
+    document.addEventListener('visibilitychange', onHide)
+    return () => {
+      document.removeEventListener('visibilitychange', onHide)
+      flush.current()
+    }
+  }, [])
 
   if (loading) return <p className="muted">Lade Spiel …</p>
 
@@ -262,7 +382,8 @@ export function GameEditorPage({ gameId }: Props) {
       <div className="page-header">
         <h1>{gameId === undefined ? 'Neues Spiel' : 'Spiel bearbeiten'}</h1>
         <div className="row">
-          {dirty && <span className="chip chip--warn">Ungespeichert</span>}
+          {dirty && canAutoSave && <span className="chip chip--live">Wird gespeichert …</span>}
+          {dirty && !canAutoSave && <span className="chip chip--warn">Ungespeichert</span>}
           {notice && !dirty && <span className="chip chip--done">{notice}</span>}
           {gameId !== undefined && (
             <button type="button" className="button button--danger" onClick={remove}>
@@ -274,7 +395,7 @@ export function GameEditorPage({ gameId }: Props) {
             className="button button--primary"
             onClick={() => void save()}
             disabled={!canSave}
-            title="Speichern (Strg+S)"
+            title={gameId === undefined ? 'Spiel anlegen (Strg+S) – danach wird automatisch gespeichert' : 'Jetzt speichern (Strg+S)'}
           >
             {saving ? 'Speichere …' : 'Speichern'}
           </button>
@@ -282,7 +403,17 @@ export function GameEditorPage({ gameId }: Props) {
       </div>
 
       {error && <div className="alert">{error}</div>}
-      {conflict && (
+      {gone && (
+        <div className="alert stack">
+          <span>Dieses Spiel wurde auf einem anderen Gerät gelöscht. Änderungen werden nicht mehr gespeichert.</span>
+          <div className="row">
+            <button type="button" className="button" onClick={() => navigate('/games')}>
+              Zur Spieleliste
+            </button>
+          </div>
+        </div>
+      )}
+      {conflict && !gone && (
         <div className="alert stack">
           <span>
             Dieses Spiel wurde inzwischen auf einem anderen Gerät geändert. Deine Änderungen sind noch nicht gespeichert.
@@ -291,7 +422,7 @@ export function GameEditorPage({ gameId }: Props) {
             <button type="button" className="button" onClick={() => adopt(conflict)} disabled={saving}>
               Stand vom anderen Gerät laden
             </button>
-            <button type="button" className="button button--danger" onClick={() => void save(conflict.updatedAtUtc)} disabled={saving}>
+            <button type="button" className="button button--danger" onClick={() => void save({ basedOn: conflict.updatedAtUtc })} disabled={saving}>
               Meine Fassung trotzdem speichern
             </button>
           </div>
