@@ -63,6 +63,24 @@ public static class GameEndpoints
             return TypedResults.Ok(new GamePageDto([.. games.Select(ToDto)], hasMore ? oldest : null));
         });
 
+        // Monate, in denen gespielt wurde, der neueste zuerst (für den Sprung in der Spieleliste).
+        group.MapGet("/months", async (int? playerId, BowlingDbContext db, CancellationToken ct) =>
+        {
+            var games = db.Games.AsNoTracking();
+            if (playerId is { } pid) games = games.Where(g => g.Entries.Any(e => e.PlayerId == pid));
+
+            // Je Spieltag zählen, dann im Speicher zu Monaten zusammenfassen: wenige Hundert Zeilen auch nach Jahren.
+            var days = await games
+                .GroupBy(g => g.PlayedOn)
+                .Select(g => new { Date = g.Key, Games = g.Count() })
+                .ToListAsync(ct);
+            return days
+                .GroupBy(d => (d.Date.Year, d.Date.Month))
+                .OrderByDescending(m => m.Key)
+                .Select(m => new GameMonthDto($"{m.Key.Year:D4}-{m.Key.Month:D2}", m.Count(), m.Sum(d => d.Games)))
+                .ToList();
+        });
+
         // Laufende Spiele (mindestens ein Spieler ist noch nicht fertig), unabhängig davon, welche Seite geladen ist.
         group.MapGet("/running", async (int? playerId, BowlingDbContext db, CancellationToken ct) =>
         {

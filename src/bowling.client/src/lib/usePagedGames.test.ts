@@ -47,6 +47,13 @@ describe('mergeGame', () => {
     expect(ids(mergeGame(loaded, game(3, '2026-02-01'), undefined, '2026-03-01'))).toEqual([4, 2])
   })
 
+  it('lässt Spiele ab dem Startpunkt weg, wenn die Liste bei einem Monat beginnt', () => {
+    expect(mergeGame(loaded, game(9, '2026-04-01'), undefined, null, '2026-04-01')).toBe(loaded)
+    expect(ids(mergeGame(loaded, game(9, '2026-03-31'), undefined, null, '2026-04-01'))).toEqual([9, 4, 3, 2])
+    // Aus dem Monat heraus nach vorn verschoben: verschwindet aus der Liste
+    expect(ids(mergeGame(loaded, game(4, '2026-05-01'), undefined, null, '2026-04-01'))).toEqual([3, 2])
+  })
+
   it('beachtet den Spielerfilter', () => {
     expect(mergeGame(loaded, game(8, '2026-03-02', [2]), 1, null)).toBe(loaded)
     // Spieler aus dem Spiel entfernt: Spiel fällt aus der gefilterten Liste

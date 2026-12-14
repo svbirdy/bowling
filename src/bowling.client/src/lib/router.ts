@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
 import { DEFAULT_RANGE, isRangeKey, type RangeKey } from './dateRange.ts'
+import { isPeriod, type Period } from './gameMonths.ts'
 
 export type StatsTab = 'overview' | 'evenings' | 'attendance' | 'frames' | 'teams' | 'profile' | 'records' | 'duels' | 'handicap'
 
@@ -17,7 +18,7 @@ export const STATS_PATHS: Record<StatsTab, string> = {
 }
 
 export type Route =
-  | { name: 'games'; playerId?: number }
+  | { name: 'games'; playerId?: number; period?: Period }
   | { name: 'new-game' }
   | { name: 'game'; id: number }
   | { name: 'players' }
@@ -39,7 +40,12 @@ export function parseRoute(hash: string): Route {
   const tab = (Object.keys(STATS_PATHS) as StatsTab[]).find((t) => STATS_PATHS[t] === path)
   if (tab) return { name: 'stats', tab, range }
   const rawPlayer = Number(params.get('spieler'))
-  return Number.isInteger(rawPlayer) && rawPlayer > 0 ? { name: 'games', playerId: rawPlayer } : { name: 'games' }
+  const rawPeriod = params.get('ab')
+  return {
+    name: 'games',
+    ...(Number.isInteger(rawPlayer) && rawPlayer > 0 && { playerId: rawPlayer }),
+    ...(isPeriod(rawPeriod) && { period: rawPeriod }),
+  }
 }
 
 function subscribe(onChange: () => void) {
@@ -62,9 +68,13 @@ export function playerHref(playerId: number, range: RangeKey = DEFAULT_RANGE): s
   return `#/players/${playerId}${rangeSuffix(range)}`
 }
 
-/** Link zur Spieleliste, optional nach Spieler gefiltert. */
-export function gamesHref(playerId?: number): string {
-  return playerId === undefined ? '#/games' : `#/games?spieler=${playerId}`
+/** Link zur Spieleliste, optional nach Spieler gefiltert und ab einem Jahr oder Monat (YYYY bzw. YYYY-MM) statt ab den neuesten Spielen. */
+export function gamesHref(playerId?: number, period?: Period): string {
+  const params = new URLSearchParams()
+  if (playerId !== undefined) params.set('spieler', String(playerId))
+  if (period !== undefined) params.set('ab', period)
+  const q = params.toString()
+  return q ? `#/games?${q}` : '#/games'
 }
 
 function rangeSuffix(range: RangeKey): string {

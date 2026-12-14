@@ -74,6 +74,23 @@ public sealed class GameListApiTests : IAsyncLifetime
         Assert.Null(page.NextBefore);
     }
 
+    [Fact]
+    public async Task Months_list_game_days_and_games_newest_first()
+    {
+        var anna = await CreatePlayerAsync("Anna");
+        var bernd = await CreatePlayerAsync("Bernd");
+        await CreateGameAsync(new DateOnly(2025, 12, 31), null, (anna.Id, Complete));
+        await CreateGameAsync(new DateOnly(2026, 3, 2), null, (bernd.Id, Complete));
+        await CreateGameAsync(new DateOnly(2026, 3, 2), null, (anna.Id, Complete));
+        await CreateGameAsync(new DateOnly(2026, 3, 9), null, (anna.Id, Unfinished));
+
+        var all = (await _client.GetFromJsonAsync<List<GameMonthDto>>("/api/games/months"))!;
+        Assert.Equal([new("2026-03", 2, 3), new GameMonthDto("2025-12", 1, 1)], all);
+
+        var ofBernd = (await _client.GetFromJsonAsync<List<GameMonthDto>>($"/api/games/months?playerId={bernd.Id}"))!;
+        Assert.Equal([new GameMonthDto("2026-03", 1, 1)], ofBernd);
+    }
+
     [Theory]
     [InlineData(0)]
     [InlineData(GameEndpoints.MaxPageDays + 1)]

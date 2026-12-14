@@ -40,7 +40,7 @@ function Page({ route }: { route: Route }) {
         </LiveRefresh>
       )
     default:
-      return <GamesPage playerId={route.playerId} />
+      return <GamesPage playerId={route.playerId} period={route.period} />
   }
 }
 

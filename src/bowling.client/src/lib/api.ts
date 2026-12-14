@@ -1,5 +1,5 @@
 import { rangeQuery, type DateRange } from './dateRange.ts'
-import type { Game, GamePage, GameSuggestions, ScoreHistoryPage, Info, Player, PlayerFrameStats, PlayerStats, RecordBook, SaveGameRequest, ServerChange, Team, TeamStats } from './types.ts'
+import type { Game, GameMonth, GamePage,GameSuggestions, ScoreHistoryPage, Info, Player, PlayerFrameStats, PlayerStats, RecordBook, SaveGameRequest, ServerChange, Team, TeamStats } from './types.ts'
 
 export class ApiError extends Error {
   readonly status: number
@@ -107,6 +107,8 @@ export const api = {
     // Seitenweise nach Spieltagen; `before` ist das nextBefore der vorigen Seite.
     page: (options: { playerId?: number; before?: string | null; days?: number } = {}) =>
       request<GamePage>('GET', `/api/games${query(options)}`),
+    // Monate mit Spielen, der neueste zuerst
+    months: (playerId?: number) => request<GameMonth[]>('GET', `/api/games/months${query({ playerId })}`),
     running: (playerId?: number) => request<Game[]>('GET', `/api/games/running${query({ playerId })}`),
     suggestions: (excludeGameId?: number) => request<GameSuggestions>('GET', `/api/games/suggestions${query({ excludeGameId })}`),
     get: (id: number) => request<Game>('GET', `/api/games/${id}`),

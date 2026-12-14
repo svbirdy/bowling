@@ -46,6 +46,12 @@ public sealed record GameDto(
 /// <param name="NextBefore">Für die nächste Seite als <c>before</c> übergeben; <c>null</c>, wenn es keine älteren Spiele gibt.</param>
 public sealed record GamePageDto(IReadOnlyList<GameDto> Items, DateOnly? NextBefore);
 
+/// <summary>Ein Monat mit Spielen, für den Sprung in der Spieleliste.</summary>
+/// <param name="Month">Monat als <c>yyyy-MM</c></param>
+/// <param name="Days">Anzahl der Spieltage im Monat</param>
+/// <param name="Games">Anzahl der Spiele im Monat</param>
+public sealed record GameMonthDto(string Month, int Days, int Games);
+
 /// <summary>Vorschläge für ein Spiel: zuletzt verwendete Orte (neueste zuerst) und die Aufstellung des letzten Spiels.</summary>
 public sealed record GameSuggestionsDto(IReadOnlyList<string> Locations, IReadOnlyList<TeamMemberDto> LastLineup);
 

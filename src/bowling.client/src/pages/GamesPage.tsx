@@ -3,6 +3,17 @@ import { api, ApiError } from '../lib/api.ts'
 import { useDataChanges } from '../lib/liveUpdates.ts'
 import { formatDate, formatNumber } from '../lib/format.ts'
 import { groupGameDays, isRunning, type GameDay } from '../lib/gameDays.ts'
+import {
+  changesMonths,
+  formatMonthName,
+  formatPeriod,
+  groupByYear,
+  periodEnd,
+  periodMonth,
+  periodYear,
+  type GameYear,
+  type Period,
+} from '../lib/gameMonths.ts'
 import { gamesHref, navigate } from '../lib/router.ts'
 import type { Game } from '../lib/types.ts'
 import { useAsync } from '../lib/useAsync.ts'
@@ -11,16 +22,21 @@ import { usePagedGames } from '../lib/usePagedGames.ts'
 interface Props {
   /** Nur Spiele dieses Spielers (aus der URL, ?spieler=) */
   playerId?: number
+  /** Die Liste beginnt mit diesem Jahr oder Monat (YYYY bzw. YYYY-MM, aus der URL, ?ab=) statt mit den neuesten Spielen */
+  period?: Period
 }
 
 /** So lange werden Meldungen über geänderte Spiele gesammelt, bevor sie geholt werden. */
 const LIVE_BATCH_MS = 300
 
 const gamesLabel = (n: number) => `${n} ${n === 1 ? 'Spiel' : 'Spiele'}`
+const daysLabel = (n: number) => `${n} ${n === 1 ? 'Abend' : 'Abende'}`
 
-export function GamesPage({ playerId }: Props) {
+export function GamesPage({ playerId, period }: Props) {
   const players = useAsync(() => api.players.list(), [])
-  const games = usePagedGames(playerId)
+  const games = usePagedGames(playerId, period ? periodEnd(period) : null)
+  const months = useAsync(() => api.games.months(playerId), [playerId])
+  const years = useMemo(() => (months.data ? groupByYear(months.data) : undefined), [months.data])
   const days = useMemo(() => groupGameDays(games.games ?? []), [games.games])
   // Laufende Spiele kommen eigens vom Server, damit auch ältere, noch nicht nachgeladene Spiele erscheinen.
   const runningGames = useAsync(() => api.games.running(playerId), [playerId])
@@ -39,6 +55,12 @@ export function GamesPage({ playerId }: Props) {
   const { upsert, remove, reset } = games
   const reloadRunning = runningGames.reload
   const reloadPlayers = players.reload
+  const reloadMonths = months.reload
+  // Zuletzt bekannter Stand je Spiel: daran lässt sich erkennen, ob eine Änderung die Monatsübersicht betrifft.
+  const knownGames = useRef(new Map<number, Game>())
+  useEffect(() => {
+    knownGames.current = new Map([...(runningGames.data ?? []), ...(games.games ?? [])].map((g) => [g.id, g]))
+  }, [games.games, runningGames.data])
   useEffect(() => () => clearTimeout(flushTimer.current), [])
   useDataChanges((change) => {
     if (change.source === 'local') return
@@ -46,6 +68,7 @@ export function GamesPage({ playerId }: Props) {
       reset()
       reloadRunning()
       reloadPlayers()
+      reloadMonths()
       return
     }
     if (change.entity === 'player') reloadPlayers()
@@ -53,6 +76,7 @@ export function GamesPage({ playerId }: Props) {
     if (change.action === 'deleted') {
       remove(change.id)
       reloadRunning()
+      reloadMonths()
       return
     }
     changedGames.current.add(change.id)
@@ -60,9 +84,21 @@ export function GamesPage({ playerId }: Props) {
     flushTimer.current = setTimeout(() => {
       const ids = [...changedGames.current]
       changedGames.current.clear()
+      // Stand vor dem Neuladen festhalten, sonst vergleicht ein schnelleres Neuladen der laufenden Spiele neu mit neu.
+      const before = new Map(ids.map((id) => [id, knownGames.current.get(id)]))
       reloadRunning()
       for (const id of ids) {
-        api.games.get(id).then(upsert, (e: unknown) => e instanceof ApiError && e.status === 404 && remove(id))
+        api.games.get(id).then(
+          (game) => {
+            if (changesMonths(before.get(id), game)) reloadMonths()
+            upsert(game)
+          },
+          (e: unknown) => {
+            if (!(e instanceof ApiError && e.status === 404)) return
+            remove(id)
+            reloadMonths()
+          },
+        )
       }
     }, LIVE_BATCH_MS)
   })
@@ -71,10 +107,10 @@ export function GamesPage({ playerId }: Props) {
     <section className="stack">
       <div className="page-header">
         <h1>Spiele</h1>
-        <div className="row">
+        <div className="row row--wrap">
           <select
             value={playerId ?? ''}
-            onChange={(e) => navigate(gamesHref(e.target.value ? Number(e.target.value) : undefined))}
+            onChange={(e) => navigate(gamesHref(e.target.value ? Number(e.target.value) : undefined, period))}
             aria-label="Nach Spieler filtern"
           >
             <option value="">Alle Spieler</option>
@@ -84,15 +120,27 @@ export function GamesPage({ playerId }: Props) {
               </option>
             ))}
           </select>
+          <PeriodJump period={period} years={years} onChange={(p) => navigate(gamesHref(playerId, p))} />
           <a className="button button--primary" href="#/games/new">
             + Neues Spiel
           </a>
         </div>
       </div>
 
+      {period && (
+        <p className="muted small">
+          Ab {formatPeriod(period)} und älter · <a href={gamesHref(playerId)}>Zu den neuesten Spielen</a>
+        </p>
+      )}
+
       {games.loading && !games.games && <p className="muted">Lade Spiele …</p>}
       {games.games?.length === 0 &&
-        (playerId === undefined ? (
+        (period !== undefined ? (
+          <div className="empty">
+            Keine Spiele {playerId !== undefined && `mit ${playerName ?? 'diesem Spieler'} `}bis einschließlich{' '}
+            {formatPeriod(period)}. <a href={gamesHref(playerId)}>Zu den neuesten Spielen</a>.
+          </div>
+        ) : playerId === undefined ? (
           <div className="empty">
             Noch keine Spiele erfasst. <a href="#/games/new">Jetzt das erste Spiel anlegen</a>.
           </div>
@@ -141,6 +189,62 @@ export function GamesPage({ playerId }: Props) {
       )}
       {games.hasMore && !games.error && <LoadMore loading={games.loading} onLoad={games.loadMore} />}
     </section>
+  )
+}
+
+/**
+ * Sprung zu einem Zeitraum in zwei Schritten, damit die Auswahl auch nach vielen Jahren kurz bleibt: erst das Jahr,
+ * dann bei Bedarf ein Monat darin. Ein Zeitraum aus der URL ohne Spiele (etwa nach Wechsel des Spielers) bleibt
+ * auswählbar, damit die Auswahl zur Liste passt.
+ */
+function PeriodJump({
+  period,
+  years,
+  onChange,
+}: {
+  period: Period | undefined
+  years: GameYear[] | undefined
+  onChange: (period: Period | undefined) => void
+}) {
+  const year = period && periodYear(period)
+  const month = period && periodMonth(period)
+  const months = years?.find((y) => y.year === year)?.months ?? []
+
+  return (
+    <>
+      <select
+        className="period-jump period-jump--year"
+        value={year ?? ''}
+        onChange={(e) => onChange(e.target.value || undefined)}
+        aria-label="Zu Jahr springen"
+      >
+        <option value="">Neueste Spiele</option>
+        {year && years && !years.some((y) => y.year === year) && <option value={year}>{year}</option>}
+        {years?.map((y) => (
+          <option key={y.year} value={y.year}>
+            {y.year} ({daysLabel(y.days)})
+          </option>
+        ))}
+      </select>
+      {/* Immer sichtbar (ohne Jahr gesperrt), damit beim Wählen eines Jahres nichts eingeblendet wird und verrutscht */}
+      <select
+        className="period-jump period-jump--month"
+        value={period ?? ''}
+        onChange={(e) => onChange(e.target.value)}
+        disabled={!year}
+        aria-label="Zu Monat springen"
+      >
+        {year ? <option value={year}>Alle Monate</option> : <option value="">Monat</option>}
+        {month && years && !months.some((m) => m.month === month) && (
+          <option value={month}>{formatMonthName(month)}</option>
+        )}
+        {months.map((m) => (
+          <option key={m.month} value={m.month}>
+            {formatMonthName(m.month)} ({daysLabel(m.days)})
+          </option>
+        ))}
+      </select>
+    </>
   )
 }
 

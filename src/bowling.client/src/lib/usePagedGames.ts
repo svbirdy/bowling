@@ -27,13 +27,20 @@ export interface PagedGames {
 
 /**
  * Fügt ein Spiel in die geladenen Spiele ein oder ersetzt es dort. Es gehört hinein, wenn es zum Spielerfilter passt
- * und sein Spieltag im geladenen Bereich liegt (ältere Spieltage kommen mit der nächsten Seite). Sortiert wie der
- * Server: neuester Spieltag zuerst, innerhalb eines Tages die höhere ID zuerst.
+ * und sein Spieltag im geladenen Bereich liegt (ältere Spieltage kommen mit der nächsten Seite; beginnt die Liste bei
+ * `start`, gehören Spiele ab diesem Tag nicht hinein). Sortiert wie der Server: neuester Spieltag zuerst, innerhalb
+ * eines Tages die höhere ID zuerst.
  */
-export function mergeGame(games: Game[], game: Game, playerId: number | undefined, nextBefore: string | null): Game[] {
+export function mergeGame(
+  games: Game[],
+  game: Game,
+  playerId: number | undefined,
+  nextBefore: string | null,
+  start: string | null = null,
+): Game[] {
   const rest = games.filter((g) => g.id !== game.id)
   const matchesFilter = playerId === undefined || game.entries.some((e) => e.playerId === playerId)
-  const inLoadedRange = nextBefore === null || game.playedOn >= nextBefore
+  const inLoadedRange = (nextBefore === null || game.playedOn >= nextBefore) && (start === null || game.playedOn < start)
   if (!matchesFilter || !inLoadedRange) return rest.length === games.length ? games : rest
   return [...rest, game].sort((a, b) => b.playedOn.localeCompare(a.playedOn) || b.id - a.id)
 }
@@ -47,19 +54,22 @@ interface State {
 }
 
 /**
- * Lädt die Spieleliste seitenweise nach Spieltagen. Wechselt der Spielerfilter, beginnt die Liste von vorn.
- * Seiten enthalten immer ganze Spieltage, daher lassen sie sich einfach aneinanderhängen.
+ * Lädt die Spieleliste seitenweise nach Spieltagen. Wechselt der Spielerfilter oder der Startpunkt, beginnt die Liste
+ * von vorn. Seiten enthalten immer ganze Spieltage, daher lassen sie sich einfach aneinanderhängen.
+ * @param start Die Liste beginnt mit den Spielen vor diesem Tag (YYYY-MM-DD) statt mit den neuesten.
  */
-export function usePagedGames(playerId: number | undefined, days = PAGE_DAYS): PagedGames {
-  const key = JSON.stringify([playerId ?? null, days])
+export function usePagedGames(playerId: number | undefined, start: string | null = null, days = PAGE_DAYS): PagedGames {
+  const key = JSON.stringify([playerId ?? null, start, days])
   const [state, setState] = useState<State>({ key, games: [], nextBefore: null, started: false })
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<Error>()
   // Laufende Anfrage: verhindert doppeltes Nachladen und verwirft Antworten zu einem alten Filter.
   const inFlight = useRef<string | null>(null)
 
+  // `next` null: die erste Seite (ab dem Startpunkt)
   const fetchPage = useCallback(
-    (before: string | null, append: boolean) => {
+    (next: string | null, append: boolean) => {
+      const before = next ?? start
       const requestKey = `${key}|${before ?? ''}`
       if (inFlight.current === requestKey) return
       inFlight.current = requestKey
@@ -85,7 +95,7 @@ export function usePagedGames(playerId: number | undefined, days = PAGE_DAYS): P
         },
       )
     },
-    [key, playerId, days],
+    [key, playerId, start, days],
   )
 
   // Erste Seite bei Start und bei jedem Filterwechsel
@@ -111,10 +121,10 @@ export function usePagedGames(playerId: number | undefined, days = PAGE_DAYS): P
     (game: Game) =>
       setState((prev) => {
         if (prev.key !== key || !prev.started) return prev
-        const games = mergeGame(prev.games, game, playerId, prev.nextBefore)
+        const games = mergeGame(prev.games, game, playerId, prev.nextBefore, start)
         return games === prev.games ? prev : { ...prev, games }
       }),
-    [key, playerId],
+    [key, playerId, start],
   )
 
   const remove = useCallback(

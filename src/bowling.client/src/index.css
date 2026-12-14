@@ -256,6 +256,20 @@ textarea {
   min-width: 0;
 }
 
+/* Sprung in der Spieleliste: feste Breiten, damit beim Wechsel von Jahr oder Monat nichts verrutscht */
+.period-jump--year {
+  width: 11.5rem;
+}
+
+.period-jump--month {
+  width: 14rem;
+}
+
+select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
 input:focus,
 select:focus,
 textarea:focus {

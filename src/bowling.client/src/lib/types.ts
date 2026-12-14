@@ -54,6 +54,16 @@ export interface GamePage {
   nextBefore: string | null
 }
 
+/** Ein Monat mit Spielen, für den Sprung in der Spieleliste */
+export interface GameMonth {
+  /** YYYY-MM */
+  month: string
+  /** Anzahl der Spieltage */
+  days: number
+  /** Anzahl der Spiele */
+  games: number
+}
+
 /** Vorschläge für den Spiel-Editor */
 export interface GameSuggestions {
   /** Zuletzt verwendete Orte, der neueste zuerst */
