@@ -1,0 +1,58 @@
+import { rmSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+import { defineConfig, devices } from '@playwright/test'
+
+/*
+ * Barrierefreiheitstests (WCAG 2.2 AA) gegen die laufende App: eigenes Backend mit frischer Demodatenbank und eigener
+ * Vite-Dev-Server, auf Ports, die nicht mit Debug (5081/5173) oder Produktiv (5080) kollidieren.
+ */
+const apiPort = 5091
+const webPort = 5183
+const database = fileURLToPath(new URL('./node_modules/.tmp/e2e/bowling.e2e.db', import.meta.url))
+
+// Nur im Hauptprozess (nicht in den Workern): Jeder Lauf beginnt mit denselben Demodaten.
+if (!process.env.TEST_WORKER_INDEX) {
+  for (const suffix of ['', '-wal', '-shm']) rmSync(database + suffix, { force: true })
+}
+
+export default defineConfig({
+  testDir: './e2e',
+  testMatch: '**/*.e2e.ts',
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  reporter: process.env.CI ? 'github' : 'list',
+  outputDir: './node_modules/.tmp/e2e/results',
+  use: {
+    baseURL: `http://localhost:${webPort}`,
+    locale: 'de-DE',
+    timezoneId: 'Europe/Berlin',
+    reducedMotion: 'reduce',
+  },
+  projects: [
+    { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
+    { name: 'handy', use: { ...devices['Pixel 7'] } },
+  ],
+  webServer: [
+    {
+      command: 'dotnet run --project ../Bowling.Server --launch-profile Debug',
+      url: `http://localhost:${apiPort}/api/info`,
+      env: {
+        Network__Port: String(apiPort),
+        Network__DevServerPort: String(webPort),
+        Database__Path: database,
+        Database__SeedDemoData: 'true',
+      },
+      reuseExistingServer: false,
+      timeout: 180_000,
+      stdout: 'ignore',
+    },
+    {
+      // --bypass-lock: darf neben einem laufenden Debug-Vite (Port 5173) starten.
+      command: 'npx vite --bypass-lock',
+      url: `http://localhost:${webPort}`,
+      env: { BOWLING_DEV_PORT: String(webPort), BOWLING_API_PORT: String(apiPort) },
+      reuseExistingServer: false,
+      timeout: 60_000,
+    },
+  ],
+})
