@@ -97,7 +97,13 @@ export function RecordsView({ records, isFiltered = false }: Props) {
                         {m ? (
                           <a
                             href={`#/games/${m.firstGameId}`}
-                            title={`${d.title} – ${d.description}. Zuerst am ${formatDate(m.firstOn)}${m.count > 1 ? `, ${m.count}× insgesamt` : ''}`}
+                            title={
+                              `${d.title} – ${d.description}. ` +
+                              (m.lastGameId === m.firstGameId
+                                ? `Erreicht am ${formatDate(m.firstOn)}: ${m.lastDetail}`
+                                : `Zuerst am ${formatDate(m.firstOn)}, zuletzt am ${formatDate(m.lastOn)}: ${m.lastDetail}`) +
+                              (m.count > 1 ? ` · ${m.count}× insgesamt` : '')
+                            }
                           >
                             {formatShortDate(m.firstOn)}
                             {m.count > 1 && <span className="muted small"> ×{m.count}</span>}
