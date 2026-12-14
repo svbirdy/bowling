@@ -187,7 +187,7 @@ function OverviewTab({ range, rangeKey, isFiltered }: TabProps) {
 
       {!!stats.data?.length && (
         <div className="card table-wrap">
-          <table className="table">
+          <table className="table table--wrap-head">
             <thead>
               <tr>
                 <th>#</th>
