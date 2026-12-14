@@ -20,10 +20,13 @@ export default defineConfig({
   testMatch: '**/*.e2e.ts',
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
-  reporter: process.env.CI ? 'github' : 'list',
+  // CI: Anmerkungen an den Zeilen im Pull Request und dazu das ausführliche Log.
+  reporter: process.env.CI ? [['github'], ['list']] : 'list',
   outputDir: './node_modules/.tmp/e2e/results',
   use: {
     baseURL: `http://localhost:${webPort}`,
+    // Bei einem Fehler Ablauf, DOM und Netz festhalten (in der CI als Artefakt hochgeladen).
+    trace: 'retain-on-failure',
     locale: 'de-DE',
     timezoneId: 'Europe/Berlin',
     reducedMotion: 'reduce',
