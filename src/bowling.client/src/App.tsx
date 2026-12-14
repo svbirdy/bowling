@@ -1,3 +1,5 @@
+import { useEffect, useRef } from 'react'
+import { LiveIndicator } from './components/LiveIndicator.tsx'
 import { LiveRefresh } from './components/LiveRefresh.tsx'
 import { NetworkBadge } from './components/NetworkBadge.tsx'
 import { api } from './lib/api.ts'
@@ -45,13 +47,25 @@ function Page({ route }: { route: Route }) {
 export default function App() {
   const route = useRoute()
   const info = useAsync(() => api.info(), [])
+  const topbar = useRef<HTMLElement>(null)
+
+  // Die fixierte Kopfleiste kann umbrechen: Ihre tatsächliche Höhe an die klebenden Elemente darunter weitergeben.
+  useEffect(() => {
+    const el = topbar.current
+    if (!el) return
+    const observer = new ResizeObserver(() => {
+      document.documentElement.style.setProperty('--topbar-h', `${el.offsetHeight}px`)
+    })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
 
   return (
     <div className="app">
-      <header className="topbar">
+      <header className="topbar" ref={topbar}>
         <a className="brand" href="#/games">
           <img className="brand__logo" src="/bhdq-logo.png" alt="BHDQ Bowling World" width={56} height={41} />
-          Bowling
+          <span className="brand__text">Bowling</span>
         </a>
         <nav className="nav">
           {navItems.map((item) => (
@@ -60,6 +74,9 @@ export default function App() {
             </a>
           ))}
         </nav>
+        <div className="topbar__live">
+          <LiveIndicator />
+        </div>
       </header>
       <main className="content">
         {info.error && <div className="alert">Backend nicht erreichbar: {info.error.message}</div>}

@@ -14,6 +14,9 @@
   --success-soft: #e6f6ee;
   --radius: 10px;
   --shadow: 0 1px 2px rgb(20 33 61 / 0.06), 0 2px 8px rgb(20 33 61 / 0.05);
+  /* Um so viel rücken klebende Elemente nach unten, damit sie nicht unter der fixierten Kopfleiste verschwinden.
+     --topbar-h misst die App nach (siehe App.tsx), falls die Leiste doch einmal umbricht. */
+  --sticky-top: var(--topbar-h, 65px);
 
   font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
   color: var(--text);
@@ -47,7 +50,11 @@ a {
   flex-direction: column;
 }
 
+/* Die Kopfleiste bleibt beim Scrollen oben, damit die Navigation immer erreichbar ist. */
 .topbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
   display: flex;
   align-items: center;
   gap: 1.5rem;
@@ -107,6 +114,62 @@ a {
   max-width: 1600px;
   margin: 0 auto;
   padding: 1.5rem;
+}
+
+.topbar__live {
+  margin-left: auto;
+}
+
+.topbar__live .chip {
+  margin-left: 0;
+}
+
+/* Auf schmalen Bildschirmen die fixierte Kopfleiste flach halten: einzeilig, kleineres Logo; passt die Navigation
+   nicht ganz hinein, lässt sie sich seitlich wischen, statt umzubrechen. */
+@media (max-width: 860px) {
+  .topbar {
+    flex-wrap: nowrap;
+    gap: 0.75rem;
+    padding: 0.4rem 1rem;
+  }
+
+  .brand {
+    flex-shrink: 0;
+    font-size: 1rem;
+  }
+
+  .brand__logo {
+    height: 30px;
+  }
+
+  .nav {
+    flex: 1;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .nav::-webkit-scrollbar {
+    display: none;
+  }
+
+  .nav__link {
+    flex-shrink: 0;
+    white-space: nowrap;
+    padding: 0.35rem 0.7rem;
+  }
+
+  .topbar__live {
+    flex-shrink: 0;
+  }
+}
+
+@media (max-width: 520px) {
+  /* Auf dem Handy reicht das Logo; der Platz geht an die Navigation. */
+  .brand__text {
+    display: none;
+  }
 }
 
 .footer {
@@ -469,7 +532,7 @@ label > textarea {
 
 .editor__side {
   position: sticky;
-  top: 1rem;
+  top: calc(var(--sticky-top) + 1rem);
   display: flex;
   flex-direction: column;
   gap: 0.75rem;
@@ -1650,7 +1713,7 @@ a.attendance__mark:hover {
 /* Hinweis auf Auswertungsseiten: Ein anderes Gerät hat neue Ergebnisse gespeichert. */
 .live-notice {
   position: sticky;
-  top: 0.5rem;
+  top: calc(var(--sticky-top) + 0.5rem);
   z-index: 5;
   display: flex;
   flex-wrap: wrap;
