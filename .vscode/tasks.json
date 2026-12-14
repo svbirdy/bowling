@@ -3,11 +3,12 @@
   //   Debug:     "Bowling: Debug starten"     → ASP.NET Core (dotnet watch, Development) + Vite-Dev-Server (Hot Reload)
   //   Produktiv: "Bowling: Produktiv starten" → React-Build nach wwwroot + dotnet publish (Release) + Start (Production)
   // Beide sind im Netzwerk unter http://<rechnername>:<port> erreichbar; der Rechnername wird beim Start ermittelt.
+  // Ports: Debug-Backend 5081, Vite 5173, Produktiv 5080 – Debug und Produktiv können gleichzeitig laufen.
   "version": "2.0.0",
   "tasks": [
     {
       "label": "Bowling: Debug starten",
-      "detail": "Backend (dotnet watch, Development, Port 5080) + Vite-Dev-Server (Port 5173) mit Hot Reload",
+      "detail": "Backend (dotnet watch, Development, Port 5081) + Vite-Dev-Server (Port 5173) mit Hot Reload",
       "dependsOn": ["backend: watch (Debug)", "frontend: dev (Vite)"],
       "dependsOrder": "parallel",
       "group": { "kind": "build", "isDefault": true },
@@ -25,6 +26,20 @@
     {
       "label": "Bowling: Produktiv starten",
       "detail": "Baut React nach wwwroot, veröffentlicht Release-Build nach artifacts/publish und startet ihn (Production, Port 5080)",
+      "dependsOn": ["prod: start (Production)"],
+      // Läuft, sobald der Server bereit ist: öffnet die App im Standardbrowser.
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-Command",
+        "Start-Process \"http://$($env:COMPUTERNAME.ToLower()):5080/\""
+      ],
+      "presentation": { "reveal": "never" },
+      "problemMatcher": []
+    },
+    {
+      "label": "prod: start (Production)",
       "dependsOn": ["prod: publish (Release)"],
       "type": "process",
       "command": "dotnet",
@@ -47,7 +62,7 @@
 
     {
       "label": "Bowling: Demodaten starten",
-      "detail": "Wie \"Debug starten\", aber mit eigener Datenbank App_Data/bowling.demo.db, die beim ersten Start mit Testdaten gefüllt wird",
+      "detail": "Wie \"Debug starten\" (Port 5081), aber mit eigener Datenbank App_Data/bowling.demo.db, die beim ersten Start mit Testdaten gefüllt wird",
       "dependsOn": ["backend: watch (Demodaten)", "frontend: dev (Vite)"],
       "dependsOrder": "parallel",
       // Läuft, sobald Backend und Vite bereit sind: öffnet die App im Standardbrowser.
@@ -82,7 +97,7 @@
       "command": "dotnet",
       "args": ["watch", "run", "--project", "${workspaceFolder}/src/Bowling.Server/Bowling.Server.csproj", "--launch-profile", "Debug"],
       "options": {
-        "env": { "DOTNET_WATCH_RESTART_ON_RUDE_EDIT": "true", "DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER": "1" }
+        "env": { "DOTNET_WATCH_RESTART_ON_RUDE_EDIT": "true", "DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER": "1", "Network__Port": "5081" }
       },
       "isBackground": true,
       "presentation": { "group": "bowling-debug", "panel": "dedicated", "reveal": "always" },
@@ -100,6 +115,7 @@
         "env": {
           "DOTNET_WATCH_RESTART_ON_RUDE_EDIT": "true",
           "DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER": "1",
+          "Network__Port": "5081",
           // Relativ zum Server-Projekt: src/Bowling.Server/App_Data/bowling.demo.db
           "Database__Path": "App_Data/bowling.demo.db",
           "Database__SeedDemoData": "true"
@@ -116,7 +132,8 @@
       "label": "frontend: dev (Vite)",
       "type": "shell",
       "command": "npm run dev",
-      "options": { "cwd": "${workspaceFolder}/src/bowling.client" },
+      // /api an das Debug-Backend (Port 5081) weiterleiten, nicht an die Produktiv-Instanz.
+      "options": { "cwd": "${workspaceFolder}/src/bowling.client", "env": { "BOWLING_API_PORT": "5081" } },
       "dependsOn": ["frontend: npm install"],
       "isBackground": true,
       "presentation": { "group": "bowling-debug", "panel": "dedicated", "reveal": "always" },
@@ -177,7 +194,7 @@
     },
     {
       "label": "netzwerk: Firewall freigeben (Admin)",
-      "detail": "Öffnet die Ports 5080 und 5173 eingehend für private Netzwerke/Domäne (fragt nach Administratorrechten)",
+      "detail": "Öffnet die Ports 5080, 5081 und 5173 eingehend für private Netzwerke/Domäne (fragt nach Administratorrechten)",
       "type": "process",
       "command": "powershell.exe",
       "args": [

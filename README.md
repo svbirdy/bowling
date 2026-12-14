@@ -15,8 +15,11 @@ erfassen (mit Live-Wertung inkl. Strike/Spare-Bonus und 10. Frame) und Statistik
 
 | Task | Was passiert | Adresse im Netzwerk |
 |------|--------------|---------------------|
-| **Bowling: Debug starten** (Standard-Build-Task, `Strg+Umschalt+B`) | `dotnet watch` (Development, Port 5080) + Vite-Dev-Server mit Hot Reload (Port 5173), `/api` wird an das Backend weitergeleitet; danach öffnet sich die App im Standardbrowser | `http://<rechnername>:5173` |
-| **Bowling: Produktiv starten** | React-Build → `src/Bowling.Server/wwwroot`, `dotnet publish -c Release` → `artifacts/publish`, Start mit `ASPNETCORE_ENVIRONMENT=Production`; ASP.NET Core liefert die App aus `wwwroot` aus | `http://<rechnername>:5080` |
+| **Bowling: Debug starten** (Standard-Build-Task, `Strg+Umschalt+B`) | `dotnet watch` (Development, Port 5081) + Vite-Dev-Server mit Hot Reload (Port 5173), `/api` wird an das Backend weitergeleitet; danach öffnet sich die App im Standardbrowser | `http://<rechnername>:5173` |
+| **Bowling: Produktiv starten** | React-Build → `src/Bowling.Server/wwwroot`, `dotnet publish -c Release` → `artifacts/publish`, Start mit `ASPNETCORE_ENVIRONMENT=Production`; ASP.NET Core liefert die App aus `wwwroot` aus; danach öffnet sich die App im Standardbrowser | `http://<rechnername>:5080` |
+
+Debug und Produktiv belegen verschiedene Ports (Debug-Backend 5081 + Vite 5173, Produktiv 5080) und eigene
+Datenbanken; sie können gleichzeitig laufen und öffnen sich jeweils in einem eigenen Browser-Tab.
 
 Alternativ über **Ausführen und Debuggen (F5)**, ohne zusätzliche Erweiterung:
 - *Bowling: Entwicklung (Backend + Frontend)* – startet `dotnet watch` und Vite in je einem Terminal. Sobald
@@ -47,17 +50,18 @@ Erlaubnis *Einstellungen → Datenschutz & Sicherheit → Lokales Netzwerk*. Ohn
 das Telefon gar nicht. Nach iOS-Updates oder einer Neuinstallation der App kann sie fehlen.
 
 Ports ändern: `Network:Port` / `Network:DevServerPort` in `appsettings.json` bzw. Umgebungsvariablen
-`BOWLING_API_PORT` / `BOWLING_DEV_PORT` für Vite.
+`BOWLING_API_PORT` / `BOWLING_DEV_PORT` für Vite. Die Debug-Starts setzen `Network__Port=5081` und
+`BOWLING_API_PORT=5081`, damit sie neben der Produktiv-Instanz auf 5080 laufen können.
 
 ## Build-Integration React → wwwroot
 
 - `npm run build` (in `src/bowling.client`) schreibt direkt nach `src/Bowling.Server/wwwroot` (`build.outDir`).
 - `dotnet build/publish -c Release` führt das automatisch aus (Target `BuildSpa` im `.csproj`, abschaltbar mit `-p:SkipSpaBuild=true`).
-- Im Debug-Modus wird `wwwroot` nicht benutzt; Aufrufe von Seiten auf Port 5080 leiten auf den Vite-Dev-Server um.
+- Im Debug-Modus wird `wwwroot` nicht benutzt; Aufrufe von Seiten auf dem Backend-Port (5081) leiten auf den Vite-Dev-Server um.
 
 ## Daten
 
-SQLite: Debug → `src/Bowling.Server/App_Data/bowling.dev.db`, Produktiv-Task → `data/bowling.db`
+SQLite: Debug → `src/Bowling.Server/App_Data/bowling.dev.db`, Produktiv (Task und F5) → `data/bowling.db` im Repository-Ordner (per `.gitignore` ausgeschlossen)
 (einstellbar über `Database:Path`). Das Schema wird beim Start automatisch angelegt.
 
 ### Demodaten

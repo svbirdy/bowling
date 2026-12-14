@@ -2,13 +2,14 @@
 <#
   Gibt die Ports der Bowling-App in der Windows-Firewall frei, damit sie im internen Netz
   unter http://<rechnername>:<port> erreichbar ist.
-    5080 = ASP.NET Core (Produktiv + API)
+    5080 = ASP.NET Core (Produktiv)
+    5081 = ASP.NET Core (Debug-Backend/API)
     5173 = Vite-Dev-Server (nur Debug)
   Standard: nur Profile "Privat" und "Domäne". Für ein als "Öffentlich" eingestuftes Netz
   entweder das Netzwerk auf "Privat" umstellen (empfohlen) oder -Profiles Private,Domain,Public angeben.
 #>
 param(
-    [int[]] $Ports = @(5080, 5173),
+    [int[]] $Ports = @(5080, 5081, 5173),
     [string[]] $Profiles = @('Private', 'Domain')
 )
 
@@ -28,5 +29,5 @@ if ($publicNets -and $Profiles -notcontains 'Public') {
 
 $hostName = [System.Net.Dns]::GetHostName().ToLowerInvariant()
 Write-Host ""
-Write-Host "Erreichbar unter: http://${hostName}:5080 (Produktiv) bzw. http://${hostName}:5173 (Debug)"
+Write-Host "Erreichbar unter: http://${hostName}:5080 (Produktiv) bzw. http://${hostName}:5173 (Debug, API auf 5081)"
 Read-Host "Enter zum Schließen"

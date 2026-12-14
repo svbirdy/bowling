@@ -2,7 +2,7 @@
   // Bowling – Start über "Ausführen und Debuggen" (F5)
   //
   //   Bowling: Entwicklung (Backend + Frontend)
-  //       Backend:  dotnet watch (Development, Port 5080, Neustart bei Codeänderungen)
+  //       Backend:  dotnet watch (Development, Port 5081, Neustart bei Codeänderungen)
   //       Frontend: Vite-Dev-Server (Port 5173, Hot Reload, /api → Backend)
   //       Sobald Vite bereit ist, öffnet sich die App im Standardbrowser.
   //
@@ -11,6 +11,7 @@
   //       ASP.NET Core liefert Frontend und API gemeinsam auf Port 5080 aus.
   //
   // Beide sind im Netzwerk unter http://<rechnername>:<port> erreichbar (Rechnername wird beim Start ermittelt).
+  // Debug (5081/5173) und Produktiv (5080) belegen verschiedene Ports und können gleichzeitig laufen.
   // Stoppen (Umschalt+F5) beendet Backend und Frontend gemeinsam.
   // Diese Konfigurationen brauchen keine zusätzliche Erweiterung (eingebauter JavaScript-Debugger).
   "version": "0.2.0",
@@ -24,7 +25,8 @@
       "env": {
         "ASPNETCORE_ENVIRONMENT": "Development",
         "DOTNET_WATCH_RESTART_ON_RUDE_EDIT": "true",
-        "DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER": "1"
+        "DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER": "1",
+        "Network__Port": "5081"
       },
       "presentation": { "group": "2-teile", "order": 1 }
     },
@@ -40,6 +42,7 @@
         "ASPNETCORE_ENVIRONMENT": "Development",
         "DOTNET_WATCH_RESTART_ON_RUDE_EDIT": "true",
         "DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER": "1",
+        "Network__Port": "5081",
         "Database__Path": "App_Data/bowling.demo.db",
         "Database__SeedDemoData": "true"
       },
@@ -51,6 +54,8 @@
       "request": "launch",
       "command": "npm run dev",
       "cwd": "${workspaceFolder}/src/bowling.client",
+      // /api an das Debug-Backend (Port 5081) weiterleiten, nicht an die Produktiv-Instanz.
+      "env": { "BOWLING_API_PORT": "5081" },
       "serverReadyAction": {
         "action": "openExternally",
         "pattern": "Hostname: (https?://\\S+)",
