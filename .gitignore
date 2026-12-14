@@ -490,5 +490,5 @@ $RECYCLE.BIN/
 src/Bowling.Server/wwwroot/
 src/Bowling.Server/App_Data/
 artifacts/
-data/
+/data/
 node_modules/
