@@ -5,24 +5,37 @@ test('Farbschema: Wahl gilt sofort, bleibt nach dem Neuladen und „System“ fo
   await page.emulateMedia({ colorScheme: 'dark' })
   await page.goto('/#/stats')
   const html = page.locator('html')
-  const select = page.getByRole('combobox', { name: 'Farbschema' })
+  const group = page.getByRole('radiogroup', { name: 'Farbschema' })
+  const option = (name: string) => group.getByRole('radio', { name })
 
   // Ab Werk „System“: folgt der (emulierten) Einstellung des Betriebssystems, auch wenn sie wechselt.
-  await expect(select).toHaveValue('system')
+  await expect(option('System')).toBeChecked()
   await expect(html).toHaveAttribute('data-theme', 'dark')
   await page.emulateMedia({ colorScheme: 'light' })
   await expect(html).toHaveAttribute('data-theme', 'light')
 
   // Feste Wahl schlägt die Systemeinstellung und überdauert das Neuladen.
-  await select.selectOption('dark')
+  await option('Dunkel').check()
   await expect(html).toHaveAttribute('data-theme', 'dark')
   await expect(html).toHaveCSS('background-color', 'rgb(15, 20, 32)')
   await page.reload()
-  await expect(select).toHaveValue('dark')
+  await expect(option('Dunkel')).toBeChecked()
   await expect(html).toHaveAttribute('data-theme', 'dark')
 
   await page.emulateMedia({ colorScheme: 'dark' })
-  await select.selectOption('light')
+  await option('Hell').check()
   await expect(html).toHaveAttribute('data-theme', 'light')
   await expect(html).toHaveCSS('background-color', 'rgb(244, 245, 248)')
+})
+
+test('Farbschema: per Tastatur wählbar', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' })
+  await page.goto('/#/games')
+  const option = (name: string) => page.getByRole('radiogroup', { name: 'Farbschema' }).getByRole('radio', { name })
+  await option('System').focus()
+  await page.keyboard.press('ArrowRight')
+  await expect(option('Hell')).toBeChecked()
+  await page.keyboard.press('ArrowRight')
+  await expect(option('Dunkel')).toBeChecked()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
 })

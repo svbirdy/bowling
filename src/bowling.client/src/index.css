@@ -155,14 +155,95 @@ a {
   gap: 0.75rem;
 }
 
-/* Wahl des Farbschemas in der Kopfleiste */
-.theme-select {
-  padding: 0.25rem 0.5rem;
-  font-size: 0.85rem;
-  border-color: color-mix(in srgb, var(--on-dark) 45%, transparent);
-  background: var(--navy);
-  color: var(--on-dark);
+/* Wahl des Farbschemas in der Kopfleiste: Segment-Schalter mit Symbolen, die Wahl als Pille wie im Menü */
+.theme-switch {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--on-dark) 10%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--on-dark) 14%, transparent);
+}
+
+.theme-switch__option {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 999px;
+  color: color-mix(in srgb, var(--on-dark) 80%, transparent);
   cursor: pointer;
+  transition:
+    background-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.theme-switch__option:hover {
+  color: var(--on-dark);
+  background: color-mix(in srgb, var(--on-dark) 12%, transparent);
+}
+
+.theme-switch__option:has(:checked) {
+  color: var(--navy);
+  background: var(--amber);
+  box-shadow: 0 1px 3px color-mix(in srgb, var(--navy) 40%, transparent);
+}
+
+.theme-switch__option:has(:focus-visible) {
+  outline: 2px solid var(--amber);
+  outline-offset: 2px;
+}
+
+/* Das echte Radio liegt unsichtbar über der ganzen Fläche: Klicks und Tippen treffen es direkt. */
+.theme-switch__input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.theme-switch__icon {
+  display: block;
+  pointer-events: none;
+  transition: transform 0.3s ease;
+}
+
+.theme-switch__option:has(:checked) .theme-switch__icon {
+  transform: rotate(-15deg) scale(1.05);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .theme-switch__option,
+  .theme-switch__icon {
+    transition: none;
+  }
+}
+
+@media (max-width: 860px) {
+  .theme-switch__option {
+    width: 26px;
+    height: 26px;
+  }
+
+  .theme-switch__icon {
+    width: 16px;
+    height: 16px;
+  }
+}
+
+/* Handy: Platz für die Navigation; 24 px bleiben als Mindestgröße für Tippziele (WCAG 2.5.8). */
+@media (max-width: 520px) {
+  .theme-switch {
+    gap: 0;
+    padding: 2px;
+  }
+
+  .theme-switch__option {
+    width: 24px;
+    height: 24px;
+  }
 }
 
 .topbar__live .chip {
