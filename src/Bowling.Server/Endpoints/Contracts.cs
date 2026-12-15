@@ -46,6 +46,12 @@ public sealed record GameDto(
 /// <param name="NextBefore">Für die nächste Seite als <c>before</c> übergeben; <c>null</c>, wenn es keine älteren Spiele gibt.</param>
 public sealed record GamePageDto(IReadOnlyList<GameDto> Items, DateOnly? NextBefore);
 
+/// <summary>Ein laufendes Spiel mit seiner Nummer am Spieltag.</summary>
+/// <param name="Number">
+/// Nummer ab 1 unter den Spielen desselben Tages (nach Id), wie in der Spieleliste; mit Spielerfilter unter dessen Spielen.
+/// </param>
+public sealed record RunningGameDto(GameDto Game, int Number);
+
 /// <summary>Ein Monat mit Spielen, für den Sprung in der Spieleliste.</summary>
 /// <param name="Month">Monat als <c>yyyy-MM</c></param>
 /// <param name="Days">Anzahl der Spieltage im Monat</param>

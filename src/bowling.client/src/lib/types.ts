@@ -54,6 +54,12 @@ export interface GamePage {
   nextBefore: string | null
 }
 
+/** Ein laufendes Spiel mit seiner Nummer am Spieltag (wie in der Spieleliste, mit Spielerfilter unter dessen Spielen) */
+export interface RunningGame {
+  game: Game
+  number: number
+}
+
 /** Ein Monat mit Spielen, für den Sprung in der Spieleliste */
 export interface GameMonth {
   /** YYYY-MM */

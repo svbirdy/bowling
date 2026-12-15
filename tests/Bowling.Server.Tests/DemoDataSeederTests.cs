@@ -43,9 +43,14 @@ public sealed class DemoDataSeederTests : IAsyncLifetime
             Assert.Equal((score.Total, score.IsComplete, score.Strikes, score.Spares), (entry.Score, entry.IsComplete, entry.Strikes, entry.Spares));
         }
 
-        // Genau ein laufendes Spiel, und zwar am letzten Abend.
+        // Laufende Spiele: zwei zugleich am letzten Abend und ein vergessenes, das nicht auf der ersten Seite der Liste steht.
         var running = entries.Where(e => !e.IsComplete).Select(e => e.Game).DistinctBy(g => g.Id).ToList();
-        Assert.Equal(Options.EndDate, Assert.Single(running).PlayedOn);
+        var forgottenOn = Options.EndDate!.Value.AddDays(-7 * DemoDataSeeder.ForgottenWeeksAgo);
+        Assert.Equal(
+            [forgottenOn, Options.EndDate.Value, Options.EndDate.Value],
+            running.Select(g => g.PlayedOn).Order());
+        var newerDays = entries.Select(e => e.Game.PlayedOn).Distinct().Count(d => d > forgottenOn);
+        Assert.True(newerDays >= GameEndpoints.DefaultPageDays, $"nur {newerDays} neuere Spieltage");
 
         // Zeitraum und realistische Ergebnisse.
         Assert.Equal(Options.EndDate, entries.Max(e => e.Game.PlayedOn));

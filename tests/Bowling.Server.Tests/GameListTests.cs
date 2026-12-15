@@ -107,8 +107,28 @@ public sealed class GameListApiTests : IAsyncLifetime
         var old = await CreateGameAsync(new DateOnly(2020, 1, 1), null, (anna.Id, Unfinished));
         await CreateGameAsync(new DateOnly(2026, 1, 1), null, (anna.Id, Complete));
 
-        var running = (await _client.GetFromJsonAsync<List<GameDto>>("/api/games/running"))!;
-        Assert.Equal([old.Id], running.Select(g => g.Id));
+        var running = (await _client.GetFromJsonAsync<List<RunningGameDto>>("/api/games/running"))!;
+        Assert.Equal([old.Id], running.Select(r => r.Game.Id));
+    }
+
+    [Fact]
+    public async Task Running_games_carry_their_number_of_the_day_like_the_list()
+    {
+        var anna = await CreatePlayerAsync("Anna");
+        var bernd = await CreatePlayerAsync("Bernd");
+        var day = new DateOnly(2020, 1, 1);
+        await CreateGameAsync(day, null, (bernd.Id, Complete));
+        await CreateGameAsync(day, null, (anna.Id, Complete));
+        var laneA = await CreateGameAsync(day, null, (anna.Id, Unfinished));
+        var laneB = await CreateGameAsync(day, null, (bernd.Id, Unfinished));
+        var other = await CreateGameAsync(new DateOnly(2020, 1, 2), null, (anna.Id, Unfinished));
+
+        var all = (await _client.GetFromJsonAsync<List<RunningGameDto>>("/api/games/running"))!;
+        Assert.Equal([(other.Id, 1), (laneB.Id, 4), (laneA.Id, 3)], all.Select(r => (r.Game.Id, r.Number)));
+
+        // Mit Spielerfilter zählt die Liste nur dessen Spiele.
+        var ofAnna = (await _client.GetFromJsonAsync<List<RunningGameDto>>($"/api/games/running?playerId={anna.Id}"))!;
+        Assert.Equal([(other.Id, 1), (laneA.Id, 2)], ofAnna.Select(r => (r.Game.Id, r.Number)));
     }
 
     [Fact]

@@ -15,7 +15,8 @@ public sealed record DemoDataResult(int Teams, int Players, int Games, int Entri
 /// <summary>
 /// Füllt eine leere Datenbank mit realistischen Testdaten: Teams, Spieler mit unterschiedlicher Spielstärke und
 /// wöchentliche Spielabende. Die Würfe werden einzeln nach den Bowling-Regeln erzeugt und mit
-/// <see cref="BowlingScorer"/> ausgewertet; der letzte Abend enthält ein noch laufendes Spiel.
+/// <see cref="BowlingScorer"/> ausgewertet. Laufende Spiele: am letzten Abend zwei zugleich (zwei Bahnen), dazu ein
+/// vergessenes Spiel <see cref="ForgottenWeeksAgo"/> Wochen zuvor (bei genügend Wochen).
 /// </summary>
 public static class DemoDataSeeder
 {
@@ -27,6 +28,12 @@ public static class DemoDataSeeder
     /// <param name="Consistency">0–1; niedrig = stark schwankende Ergebnisse.</param>
     /// <param name="Attendance">Wahrscheinlichkeit, an einem Spielabend dabei zu sein.</param>
     private sealed record Profile(string Name, string? Team, double Skill, double Trend, double Consistency, double Attendance);
+
+    /// <summary>
+    /// So viele Wochen vor dem letzten Abend wurde ein Spiel nie beendet: mehr als <see cref="Endpoints.GameEndpoints.DefaultPageDays"/>
+    /// Spieltage zurück, also nicht auf der ersten Seite der Spieleliste.
+    /// </summary>
+    public const int ForgottenWeeksAgo = 15;
 
     private static readonly string[] TeamNames = ["Strike Force", "Pin Pirates", "Die Kegelrobben"];
 
@@ -77,14 +84,17 @@ public static class DemoDataSeeder
         db.Teams.AddRange(teams.Values);
         db.Players.AddRange(players.Select(p => p.Player));
 
+        // Ein Abend, an dem das letzte Spiel nie beendet wurde: weiter zurück, als die erste Seite der Spieleliste reicht.
+        var forgottenWeek = options.Weeks - 1 - ForgottenWeeksAgo;
+
         var games = new List<Game>();
         for (var week = 0; week < options.Weeks; week++)
         {
             var playedOn = endDate.AddDays(-7 * (options.Weeks - 1 - week));
             var isLastEvening = week == options.Weeks - 1;
 
-            // Gelegentlich fällt ein Abend aus (Urlaub, Feiertag) – nie der letzte.
-            if (!isLastEvening && random.NextDouble() < 0.1) continue;
+            // Gelegentlich fällt ein Abend aus (Urlaub, Feiertag) – nie der letzte und nie der mit dem vergessenen Spiel.
+            if (!isLastEvening && week != forgottenWeek && random.NextDouble() < 0.1) continue;
 
             var present = players.Where(p => random.NextDouble() < p.Profile.Attendance).ToList();
             if (present.Count < 2)
@@ -98,44 +108,54 @@ public static class DemoDataSeeder
 
             for (var round = 0; round < rounds; round++)
             {
-                var game = new Game
-                {
-                    PlayedOn = playedOn,
-                    Location = location,
-                    Notes = round == 0 && random.NextDouble() < 0.15 ? Notes[random.Next(Notes.Length)] : null,
-                    CreatedAtUtc = playedOn.ToDateTime(new TimeOnly(19, 0)).AddMinutes(round * 45).ToUniversalTime(),
-                };
-                game.UpdatedAtUtc = game.CreatedAtUtc;
-
                 // Wer müde wird, spielt nicht jede Runde mit.
                 var lineup = round == 0 ? present : [.. present.Where(_ => random.NextDouble() < 0.85)];
                 if (lineup.Count == 0) lineup = present;
 
-                var isRunning = isLastEvening && round == rounds - 1;
-                for (var position = 0; position < lineup.Count; position++)
+                var isLastRound = round == rounds - 1;
+                var isRunning = isLastRound && (isLastEvening || week == forgottenWeek);
+
+                // Am letzten Abend läuft die letzte Runde auf zwei Bahnen zugleich: zwei laufende Spiele am selben Tag.
+                List<List<(Profile Profile, Player Player)>> lanes = isLastEvening && isLastRound
+                    ? [lineup[..((lineup.Count + 1) / 2)], lineup[((lineup.Count + 1) / 2)..]]
+                    : [lineup];
+
+                foreach (var lane in lanes.Where(l => l.Count > 0))
                 {
-                    var (profile, player) = lineup[position];
-                    var rolls = GenerateRolls(random, profile, progress);
-                    if (isRunning)
+                    var game = new Game
                     {
-                        // Laufendes Spiel: nach einigen Frames abbrechen, damit es als „läuft“ erscheint.
-                        rolls = CutAfterFrames(rolls, random.Next(4, 8));
+                        PlayedOn = playedOn,
+                        Location = location,
+                        Notes = round == 0 && random.NextDouble() < 0.15 ? Notes[random.Next(Notes.Length)] : null,
+                        CreatedAtUtc = playedOn.ToDateTime(new TimeOnly(19, 0)).AddMinutes(round * 45).ToUniversalTime(),
+                    };
+                    game.UpdatedAtUtc = game.CreatedAtUtc;
+
+                    for (var position = 0; position < lane.Count; position++)
+                    {
+                        var (profile, player) = lane[position];
+                        var rolls = GenerateRolls(random, profile, progress);
+                        if (isRunning)
+                        {
+                            // Laufendes Spiel: nach einigen Frames abbrechen, damit es als „läuft“ erscheint.
+                            rolls = CutAfterFrames(rolls, random.Next(4, 8));
+                        }
+
+                        var score = BowlingScorer.Score(rolls);
+                        game.Entries.Add(new GameEntry
+                        {
+                            Player = player,
+                            Position = position,
+                            Rolls = rolls,
+                            Score = score.Total,
+                            IsComplete = score.IsComplete,
+                            Strikes = score.Strikes,
+                            Spares = score.Spares,
+                        });
                     }
 
-                    var score = BowlingScorer.Score(rolls);
-                    game.Entries.Add(new GameEntry
-                    {
-                        Player = player,
-                        Position = position,
-                        Rolls = rolls,
-                        Score = score.Total,
-                        IsComplete = score.IsComplete,
-                        Strikes = score.Strikes,
-                        Spares = score.Spares,
-                    });
+                    games.Add(game);
                 }
-
-                games.Add(game);
             }
         }
 

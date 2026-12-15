@@ -38,14 +38,10 @@ export function GamesPage({ playerId, period }: Props) {
   const months = useAsync(() => api.games.months(playerId), [playerId])
   const years = useMemo(() => (months.data ? groupByYear(months.data) : undefined), [months.data])
   const days = useMemo(() => groupGameDays(games.games ?? []), [games.games])
-  // Laufende Spiele kommen eigens vom Server, damit auch ältere, noch nicht nachgeladene Spiele erscheinen.
+  // Laufende Spiele kommen eigens vom Server, samt Nummer am Spieltag, damit auch ältere, noch nicht nachgeladene
+  // Spiele vollständig erscheinen.
   const runningGames = useAsync(() => api.games.running(playerId), [playerId])
-  const running = useMemo(() => {
-    const numbers = new Map(days.flatMap((d) => d.games.map((g) => [g.game.id, g.number] as const)))
-    return (runningGames.data ?? [])
-      .filter(isRunning)
-      .map((game) => ({ game, date: game.playedOn, number: numbers.get(game.id) }))
-  }, [days, runningGames.data])
+  const running = useMemo(() => (runningGames.data ?? []).filter((r) => isRunning(r.game)), [runningGames.data])
   const playerName = players.data?.find((p) => p.id === playerId)?.name
 
   // Live: Änderungen anderer Geräte übernehmen. Kurz hintereinander eintreffende Meldungen (ein Wurf nach dem anderen)
@@ -59,7 +55,9 @@ export function GamesPage({ playerId, period }: Props) {
   // Zuletzt bekannter Stand je Spiel: daran lässt sich erkennen, ob eine Änderung die Monatsübersicht betrifft.
   const knownGames = useRef(new Map<number, Game>())
   useEffect(() => {
-    knownGames.current = new Map([...(runningGames.data ?? []), ...(games.games ?? [])].map((g) => [g.id, g]))
+    knownGames.current = new Map(
+      [...(runningGames.data ?? []).map((r) => r.game), ...(games.games ?? [])].map((g) => [g.id, g]),
+    )
   }, [games.games, runningGames.data])
   useEffect(() => () => clearTimeout(flushTimer.current), [])
   useDataChanges((change) => {
@@ -154,20 +152,23 @@ export function GamesPage({ playerId, period }: Props) {
         <div className="card running-games">
           <h2>Läuft gerade</h2>
           <ul>
-            {running.map(({ game, number, date }) => (
+            {running.map(({ game, number }) => (
               <li key={game.id}>
                 <span>
                   <strong>
-                    {formatDate(date)}
-                    {number !== undefined && ` · Spiel ${number}`}
+                    {formatDate(game.playedOn)} · Spiel {number}
                   </strong>
                   <span className="muted small">
                     {' '}
                     {game.entries.map((e) => `${e.playerName} ${e.score}`).join(' · ')}
                   </span>
                 </span>
+                {/* Sichtbar reicht „Weiterspielen“ neben dem Spiel; für Screenreader-Linklisten muss das Spiel im Namen stehen. */}
                 <a className="button button--primary" href={`#/games/${game.id}`}>
                   Weiterspielen
+                  <span className="visually-hidden">
+                    : Spiel {number} vom {formatDate(game.playedOn)}
+                  </span>
                 </a>
               </li>
             ))}

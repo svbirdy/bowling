@@ -82,18 +82,32 @@ public static class GameEndpoints
         });
 
         // Laufende Spiele (mindestens ein Spieler ist noch nicht fertig), unabhängig davon, welche Seite geladen ist.
+        // Mit der Nummer am Spieltag, die sonst nur kennt, wer den ganzen Tag geladen hat.
         group.MapGet("/running", async (int? playerId, BowlingDbContext db, CancellationToken ct) =>
         {
-            var query = Query(db).Where(g => g.Entries.Any(e => !e.IsComplete));
-            if (playerId is { } pid) query = query.Where(g => g.Entries.Any(e => e.PlayerId == pid));
+            IQueryable<Game> Filter(IQueryable<Game> games) =>
+                playerId is { } pid ? games.Where(g => g.Entries.Any(e => e.PlayerId == pid)) : games;
 
-            var games = await query
+            var games = await Filter(Query(db))
+                .Where(g => g.Entries.Any(e => !e.IsComplete))
                 .OrderByDescending(g => g.PlayedOn)
                 .ThenByDescending(g => g.Id)
                 .Take(MaxRunningGames)
                 .AsSplitQuery()
                 .ToListAsync(ct);
-            return games.Select(ToDto).ToList();
+
+            // Wie in der Spieleliste: Reihenfolge nach Id unter den (gefilterten) Spielen desselben Tages.
+            var dates = games.Select(g => g.PlayedOn).Distinct().ToList();
+            var sameDay = await Filter(db.Games.AsNoTracking())
+                .Where(g => dates.Contains(g.PlayedOn))
+                .Select(g => new { g.Id, g.PlayedOn })
+                .ToListAsync(ct);
+            var numbers = sameDay
+                .GroupBy(g => g.PlayedOn)
+                .SelectMany(day => day.OrderBy(g => g.Id).Select((g, i) => (g.Id, Number: i + 1)))
+                .ToDictionary(g => g.Id, g => g.Number);
+
+            return games.Select(g => new RunningGameDto(ToDto(g), numbers[g.Id])).ToList();
         });
 
         // Vorschläge für den Spiel-Editor: zuletzt verwendete Orte und die Aufstellung des letzten Spiels.
