@@ -100,6 +100,27 @@ describe('startLiveUpdates', () => {
     expect(emitted).toEqual([{ source: 'resync' }])
   })
 
+  it('bleibt offline, solange neue Versuche scheitern (kein Flackern), bis die Verbindung wieder steht', () => {
+    sources[0].fire('ready')
+    const seen: string[] = []
+    sources[0].fail(2)
+    for (let i = 1; i <= 3; i++) {
+      vi.advanceTimersByTime(5_000)
+      seen.push(getLiveStatus())
+      sources[i].fail(2) // Server weg: jeder Versuch scheitert gleich wieder
+      seen.push(getLiveStatus())
+    }
+    vi.advanceTimersByTime(5_000)
+    sources[4].fail(0) // auch wenn der Browser es selbst weiter versucht
+    seen.push(getLiveStatus())
+    expect(seen.every((s) => s === 'offline'), seen.join(', ')).toBe(true)
+
+    sources[4].fire('ready')
+    expect(getLiveStatus()).toBe('live')
+    sources[4].fail(0)
+    expect(getLiveStatus(), 'nach erfolgreichem Verbinden wieder normal').toBe('connecting')
+  })
+
   it('verbindet neu, wenn die Pings ausbleiben', () => {
     sources[0].fire('ready')
     clock = LIVE_STALE_AFTER_MS - 1

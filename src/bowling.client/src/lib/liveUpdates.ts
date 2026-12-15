@@ -83,17 +83,23 @@ export function startLiveUpdates(options: LiveUpdateOptions = {}): () => void {
   let connectedBefore = false
   let reconnectTimer: ReturnType<typeof setTimeout> | undefined
   let stopped = false
+  /**
+   * Seit dem letzten Fehlschlag noch nicht wieder verbunden. Solange bleibt der Status „offline“: Ist der Server weg,
+   * scheitert jeder neue Versuch sofort, und ein kurzes „Verbinde …“ dazwischen ließe das Abzeichen flackern.
+   */
+  let failed = false
 
   const connect = () => {
     clearTimeout(reconnectTimer)
     source?.close()
-    setStatus('connecting')
+    if (!failed) setStatus('connecting')
     lastMessage = now()
     const current = createEventSource(url)
     source = current
 
     current.addEventListener('ready', () => {
       lastMessage = now()
+      failed = false
       setStatus('live')
       if (connectedBefore) emit({ source: 'resync' })
       connectedBefore = true
@@ -109,10 +115,13 @@ export function startLiveUpdates(options: LiveUpdateOptions = {}): () => void {
     current.onerror = () => {
       if (stopped || source !== current) return
       // CONNECTING: Der Browser verbindet sich selbst neu. CLOSED: Er hat aufgegeben, also selbst neu verbinden.
-      setStatus(current.readyState === 2 ? 'offline' : 'connecting')
       if (current.readyState === 2) {
+        failed = true
+        setStatus('offline')
         clearTimeout(reconnectTimer)
         reconnectTimer = setTimeout(connect, RECONNECT_DELAY_MS)
+      } else if (!failed) {
+        setStatus('connecting')
       }
     }
   }
