@@ -1,18 +1,15 @@
 import { useMemo } from 'react'
 import { Bar } from 'react-chartjs-2'
 import type { ChartData, ChartOptions } from 'chart.js'
-import { SERIES_COLORS } from '../lib/charts.ts'
 import type { DateRange, RangeKey } from '../lib/dateRange.ts'
 import { formatNumber } from '../lib/format.ts'
 import { DEFAULT_HANDICAP, handicapAverage, handicapFor, handicapStandings, type HandicapRow, type HandicapSettings } from '../lib/handicap.ts'
 import { playerHref } from '../lib/router.ts'
 import type { ScoreHistoryEntry } from '../lib/types.ts'
 import { useHandicapSettings } from '../lib/useHandicapSettings.ts'
-import { CHART } from '../lib/colors.ts'
+import { useChartColors } from '../lib/theme.ts'
 import { ScrollTable } from './ScrollTable.tsx'
 
-const SCORE_COLOR = SERIES_COLORS[0]
-const HANDICAP_COLOR = SERIES_COLORS[3]
 const BASE_OPTIONS = Array.from({ length: 11 }, (_, i) => 150 + i * 10)
 const PERCENT_OPTIONS = [50, 60, 70, 80, 90, 100]
 const MIN_GAMES_OPTIONS = Array.from({ length: 10 }, (_, i) => i + 1)
@@ -102,6 +99,7 @@ function SettingsCard({ settings, onChange }: { settings: HandicapSettings; onCh
 }
 
 function HandicapChart({ rows, base }: { rows: HandicapRow[]; base: number }) {
+  const colors = useChartColors()
   const spread = (values: number[]) => Math.max(...values) - Math.min(...values)
   const scratchSpread = spread(rows.map((r) => r.ratedScratchAverage!))
   const handicapSpread = spread(rows.map((r) => r.handicapAverage!))
@@ -112,8 +110,8 @@ function HandicapChart({ rows, base }: { rows: HandicapRow[]; base: number }) {
       {
         label: 'Schnitt ohne Handicap',
         data: rows.map((r) => r.ratedScratchAverage!),
-        backgroundColor: SCORE_COLOR,
-        borderColor: CHART.separator,
+        backgroundColor: colors.series[0],
+        borderColor: colors.separator,
         borderWidth: { right: 2 },
         borderSkipped: false,
         borderRadius: { topLeft: 4, bottomLeft: 4 },
@@ -122,7 +120,7 @@ function HandicapChart({ rows, base }: { rows: HandicapRow[]; base: number }) {
       {
         label: 'Ø Handicap',
         data: rows.map((r) => r.averageHandicap!),
-        backgroundColor: HANDICAP_COLOR,
+        backgroundColor: colors.series[3],
         borderRadius: { topRight: 4, bottomRight: 4 },
         borderSkipped: false,
         maxBarThickness: 22,

@@ -55,9 +55,19 @@ async function expectWcagAA(page: Page) {
   expect(report, 'WCAG-AA-Verstöße').toEqual([])
 }
 
+/** Jede Seite in beiden Farbschemata. Die App steht ab Werk auf „System“ und folgt damit der emulierten Einstellung. */
+const schemes = [
+  { colorScheme: 'light', label: 'hell' },
+  { colorScheme: 'dark', label: 'dunkel' },
+] as const
+
 for (const { name, hash } of Object.values(pages).flat()) {
-  test(`${name} erfüllt WCAG AA`, async ({ page, request }) => {
-    await page.goto(`/${typeof hash === 'string' ? hash : await hash(request)}`)
-    await expectWcagAA(page)
-  })
+  for (const { colorScheme, label } of schemes) {
+    test(`${name} (${label}) erfüllt WCAG AA`, async ({ page, request }) => {
+      await page.emulateMedia({ colorScheme })
+      await page.goto(`/${typeof hash === 'string' ? hash : await hash(request)}`)
+      await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
+      await expectWcagAA(page)
+    })
+  }
 }

@@ -5,11 +5,9 @@ import { formatDate, formatNumber, formatPercent } from '../lib/format.ts'
 import { formatShortDate } from '../lib/charts.ts'
 import { buildHeadToHead, colorShare, DUEL_SCALE, duelColor, type HeadToHead, type PairRecord } from '../lib/headToHead.ts'
 import type { ScoreHistoryEntry } from '../lib/types.ts'
-import { CHART } from '../lib/colors.ts'
+import { useChartColors } from '../lib/theme.ts'
 import { ScrollTable } from './ScrollTable.tsx'
 
-const AHEAD_COLOR = CHART.ahead
-const BEHIND_COLOR = CHART.behind
 const RECENT_MEETINGS = 10
 
 interface Props {
@@ -140,6 +138,7 @@ function Matrix({ h2h, selected, onSelect }: { h2h: HeadToHead; selected: [numbe
 }
 
 function PairDetail({ h2h, a, b, onSwap }: { h2h: HeadToHead; a: number; b: number; onSwap: () => void }) {
+  const colors = useChartColors()
   const r = h2h.pair(a, b)
   const nameA = h2h.players.find((p) => p.id === a)?.name ?? ''
   const nameB = h2h.players.find((p) => p.id === b)?.name ?? ''
@@ -155,7 +154,7 @@ function PairDetail({ h2h, a, b, onSwap }: { h2h: HeadToHead; a: number; b: numb
       {
         label: 'Abstand',
         data: diffs,
-        backgroundColor: diffs.map((d) => (d >= 0 ? AHEAD_COLOR : BEHIND_COLOR)),
+        backgroundColor: diffs.map((d) => (d >= 0 ? colors.ahead : colors.behind)),
         borderRadius: 3,
         maxBarThickness: 28,
       },
@@ -168,7 +167,7 @@ function PairDetail({ h2h, a, b, onSwap }: { h2h: HeadToHead; a: number; b: numb
       x: { grid: { display: false }, ticks: { autoSkip: true, maxRotation: 0 } },
       y: {
         ticks: { precision: 0, callback: (v) => (Number(v) > 0 ? `+${v}` : `${v}`) },
-        grid: { color: (ctx) => (ctx.tick.value === 0 ? CHART.zeroLine : CHART.grid) },
+        grid: { color: (ctx) => (ctx.tick.value === 0 ? colors.zeroLine : colors.grid) },
       },
     },
     plugins: {

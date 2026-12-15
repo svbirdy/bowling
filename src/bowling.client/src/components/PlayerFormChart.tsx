@@ -1,15 +1,13 @@
 import { useMemo } from 'react'
 import { Line } from 'react-chartjs-2'
 import type { ChartData, ChartOptions } from 'chart.js'
-import { formatShortDate, movingAverage, SERIES_COLORS } from '../lib/charts.ts'
+import { formatShortDate, movingAverage } from '../lib/charts.ts'
 import { formatDate, formatNumber } from '../lib/format.ts'
 import type { PlayerGame } from '../lib/playerDetail.ts'
 import { navigate } from '../lib/router.ts'
-import { CHART } from '../lib/colors.ts'
+import { useChartColors } from '../lib/theme.ts'
 
 const AVERAGE_WINDOW = 5
-const PLAYER_COLOR = SERIES_COLORS[0]
-const GROUP_COLOR = CHART.group
 
 interface Props {
   games: PlayerGame[]
@@ -19,6 +17,7 @@ interface Props {
 
 /** Formkurve eines Spielers: Einzelergebnisse, gleitender Schnitt und Schnitt aller Spieler. */
 export function PlayerFormChart({ games, groupAverage }: Props) {
+  const colors = useChartColors()
   const chart = useMemo(() => {
     const scores = games.map((g) => g.score)
     const data: ChartData<'line', (number | null)[], string> = {
@@ -28,8 +27,8 @@ export function PlayerFormChart({ games, groupAverage }: Props) {
           label: 'Einzelspiele',
           data: scores,
           showLine: false,
-          borderColor: CHART.separator,
-          backgroundColor: PLAYER_COLOR,
+          borderColor: colors.separator,
+          backgroundColor: colors.series[0],
           pointRadius: 4,
           pointHoverRadius: 7,
           pointBorderWidth: 1.5,
@@ -38,8 +37,8 @@ export function PlayerFormChart({ games, groupAverage }: Props) {
         {
           label: `Schnitt der letzten ${AVERAGE_WINDOW} Spiele`,
           data: movingAverage(scores, AVERAGE_WINDOW),
-          borderColor: PLAYER_COLOR,
-          backgroundColor: PLAYER_COLOR,
+          borderColor: colors.series[0],
+          backgroundColor: colors.series[0],
           borderWidth: 2.5,
           pointRadius: 0,
           pointHoverRadius: 5,
@@ -52,8 +51,8 @@ export function PlayerFormChart({ games, groupAverage }: Props) {
               {
                 label: 'Schnitt aller Spieler',
                 data: games.map(() => groupAverage),
-                borderColor: GROUP_COLOR,
-                backgroundColor: GROUP_COLOR,
+                borderColor: colors.group,
+                backgroundColor: colors.group,
                 borderWidth: 2,
                 borderDash: [5, 4],
                 pointRadius: 0,
@@ -99,7 +98,7 @@ export function PlayerFormChart({ games, groupAverage }: Props) {
     }
 
     return { data, options }
-  }, [games, groupAverage])
+  }, [games, groupAverage, colors])
 
   return (
     <div className="card stack">

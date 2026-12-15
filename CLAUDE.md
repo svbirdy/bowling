@@ -3,7 +3,8 @@
 ## Barrierefreiheit (WCAG 2.2 AA)
 
 - Die Oberfläche muss WCAG 2.2 AA erfüllen. Geprüft wird das mit `npm run test:a11y` in `src/bowling.client`
-  (Playwright + axe-core, Desktop und Handy, eigenes Backend mit Demodaten auf den Ports 5091/5183).
+  (Playwright + axe-core, Desktop und Handy, jede Seite hell und dunkel, eigenes Backend mit Demodaten auf den Ports
+  5091/5183).
 - Jede Seite steht in `src/bowling.client/e2e/accessibility.e2e.ts` in `pages`. Der Typ verlangt einen Eintrag je
   Route aus `src/lib/router.ts`: Eine neue Route dort zuerst hier eintragen. Neue Statistik-Reiter kommen über
   `STATS_PATHS` von selbst hinzu. Eine neue Variante einer bestehenden Route (anderer Zustand, Dialog) zusätzlich
@@ -18,7 +19,13 @@
 - Alle Farbwerte stehen in `src/bowling.client/src/lib/colors.ts`. Komponenten und CSS verwenden nur diese Tokens
   bzw. die CSS-Variablen; Transparenz per `color-mix(in srgb, var(--x) N%, transparent)`.
 - Die Oberflächenfarben (`UI`) stehen zusätzlich im `:root`-Block von `index.css`; beide müssen gleich bleiben.
-- `npm test` prüft mit `colors.test.ts` Kontraste (Text 4,5:1, Grafiken 3:1), den Gleichlauf mit `index.css` und
+- Es gibt zwei Farbschemata (Hell/Dunkel, Wahl „System“ folgt dem Betriebssystem; `src/lib/theme.ts`). Jedes
+  Token braucht einen Wert in `UI` und `UI_DARK` (dunkel: Block `:root[data-theme='dark']` in `index.css`), jede
+  Diagrammfarbe einen in beiden `CHART_THEMES`. Diagramme holen ihre Farben über `useChartColors()` und nehmen sie in
+  die Abhängigkeiten von `useMemo` auf, nicht als Konstante auf Modulebene.
+- `navy`/`navy2` sind Flächen unter `onDark` (Kopfleiste, Hauptschaltflächen). Für Text, Links und kräftige Rahmen
+  auf Karten `accent` nehmen: Im dunklen Schema wäre Navy darauf unsichtbar.
+- `npm test` prüft mit `colors.test.ts` Kontraste in beiden Schemata (Text 4,5:1, Grafiken 3:1), den Gleichlauf mit `index.css` und
   dass sonst nirgends Farbwerte stehen. Eine neue Farbe für Text oder Diagramme dort in die passende Liste aufnehmen.
 
 ## GitHub: Schutz von main

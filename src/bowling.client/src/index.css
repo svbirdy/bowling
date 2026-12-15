@@ -1,5 +1,6 @@
 :root {
-  /* Farben: Spiegel von UI in src/lib/colors.ts (dort beschrieben); colors.test.ts prüft, dass beide gleich sind. */
+  /* Farben: Spiegel von UI in src/lib/colors.ts (dort beschrieben); colors.test.ts prüft, dass beide gleich sind.
+     Das dunkle Schema überschreibt sie im Block :root[data-theme='dark'] darunter. */
   --navy: #14213d;
   --navy-2: #1f3263;
   --amber: #fca311;
@@ -8,6 +9,7 @@
   --bg: #f4f5f8;
   --surface: #ffffff;
   --on-dark: #ffffff;
+  --accent: #1f3263;
   --border: #dde1ea;
   --text: #1b1f2a;
   --muted: #667085;
@@ -22,11 +24,37 @@
      --topbar-h misst die App nach (siehe App.tsx), falls die Leiste doch einmal umbricht. */
   --sticky-top: var(--topbar-h, 65px);
 
+  /* Formularelemente und Bildlaufleisten des Browsers passend zum Schema */
+  color-scheme: light;
   font-family: system-ui, 'Segoe UI', Roboto, sans-serif;
   color: var(--text);
   background: var(--bg);
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Dunkles Schema: Spiegel von UI_DARK in src/lib/colors.ts. data-theme setzt index.html schon vor dem ersten Zeichnen
+   (aus der gespeicherten Wahl oder der Systemeinstellung), danach src/lib/theme.ts. */
+:root[data-theme='dark'] {
+  --navy: #22376a;
+  --navy-2: #2e4a8c;
+  --amber: #fca311;
+  --amber-soft: #3b2a0c;
+  --amber-text: #ffc062;
+  --bg: #0f1420;
+  --surface: #1a2130;
+  --on-dark: #ffffff;
+  --accent: #9cbcff;
+  --border: #323c50;
+  --text: #e6e9f0;
+  --muted: #9ea7b8;
+  --danger: #ff7d70;
+  --danger-soft: #3a1d1b;
+  --success: #4fc98f;
+  --success-soft: #12301f;
+  --empty: #2b3344;
+
+  color-scheme: dark;
 }
 
 * {
@@ -44,7 +72,7 @@ h1 {
 }
 
 a {
-  color: var(--navy-2);
+  color: var(--accent);
 }
 
 /* Layout */
@@ -122,6 +150,19 @@ a {
 
 .topbar__live {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+/* Wahl des Farbschemas in der Kopfleiste */
+.theme-select {
+  padding: 0.25rem 0.5rem;
+  font-size: 0.85rem;
+  border-color: color-mix(in srgb, var(--on-dark) 45%, transparent);
+  background: var(--navy);
+  color: var(--on-dark);
+  cursor: pointer;
 }
 
 .topbar__live .chip {
@@ -328,7 +369,7 @@ label > textarea {
 }
 
 .button:hover:not(:disabled) {
-  border-color: var(--navy-2);
+  border-color: var(--accent);
 }
 
 .button:disabled {
@@ -611,7 +652,7 @@ label > textarea {
 .sheet__frames {
   display: grid;
   grid-template-columns: repeat(9, minmax(52px, 1fr)) minmax(72px, 1.4fr) minmax(64px, 1fr);
-  border: 1px solid var(--navy);
+  border: 1px solid var(--accent);
   border-radius: 6px;
   overflow: hidden;
   min-width: 620px;
@@ -620,7 +661,7 @@ label > textarea {
 .frame {
   display: flex;
   flex-direction: column;
-  border-right: 1px solid var(--navy);
+  border-right: 1px solid var(--accent);
 }
 
 .frame:last-child {
@@ -672,7 +713,7 @@ label > textarea {
 }
 
 .roll--spare {
-  color: var(--navy-2);
+  color: var(--accent);
 }
 
 .frame__score {
@@ -933,7 +974,7 @@ label > textarea {
 .player-toggle[aria-checked='true'] {
   color: var(--text);
   font-weight: 600;
-  border-color: var(--navy-2);
+  border-color: var(--accent);
 }
 
 .player-toggle:disabled {
@@ -1321,11 +1362,11 @@ label > textarea {
 }
 
 .duel-matrix__cell button:hover {
-  border-color: color-mix(in srgb, var(--navy) 35%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
 }
 
 .duel-matrix__cell button.is-selected {
-  border-color: var(--navy);
+  border-color: var(--accent);
   box-shadow: 0 0 0 2px var(--amber);
 }
 
@@ -1658,7 +1699,7 @@ a.attendance__mark {
 }
 
 a.attendance__mark:hover {
-  outline: 2px solid var(--navy);
+  outline: 2px solid var(--accent);
   outline-offset: -2px; /* knapp um das sichtbare Kästchen, nicht um den unsichtbaren Rand */
 }
 

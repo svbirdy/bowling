@@ -2,13 +2,10 @@ import { useMemo, useState } from 'react'
 import { Chart } from 'react-chartjs-2'
 import type { ChartData, ChartOptions } from 'chart.js'
 import { formatNumber, formatPercent } from '../lib/format.ts'
-import { SERIES_COLORS } from '../lib/charts.ts'
 import type { ScoreHistoryEntry } from '../lib/types.ts'
-import { CHART } from '../lib/colors.ts'
+import { useChartColors } from '../lib/theme.ts'
 
 const BIN_WIDTH = 10
-const PLAYER_COLOR = SERIES_COLORS[0]
-const GROUP_COLOR = CHART.group
 const ALL = 0
 
 interface Props {
@@ -39,6 +36,7 @@ function summarize(scores: number[], firstBin: number, bins: number): Summary {
 /** Histogramm der Ergebnisse in 10-Punkte-Klassen; für einen Spieler mit der Verteilung aller Spieler als Vergleich. */
 export function ScoreDistributionChart({ history }: Props) {
   const [selectedId, setSelectedId] = useState(ALL)
+  const colors = useChartColors()
 
   const players = useMemo(() => {
     const names = new Map<number, { id: number; name: string; games: number }>()
@@ -83,13 +81,13 @@ export function ScoreDistributionChart({ history }: Props) {
               type: 'line' as const,
               label: 'Alle Spieler',
               data: share(compare),
-              borderColor: GROUP_COLOR,
-              backgroundColor: GROUP_COLOR,
+              borderColor: colors.group,
+              backgroundColor: colors.group,
               borderWidth: 2,
               borderDash: [5, 4],
               pointRadius: 3,
               pointHoverRadius: 5,
-              pointBorderColor: CHART.separator,
+              pointBorderColor: colors.separator,
               pointBorderWidth: 1.5,
               tension: 0.3,
             },
@@ -99,7 +97,7 @@ export function ScoreDistributionChart({ history }: Props) {
         type: 'bar' as const,
         label: name,
         data: share(mine),
-        backgroundColor: PLAYER_COLOR,
+        backgroundColor: colors.series[0],
         borderRadius: { topLeft: 4, topRight: 4 },
         borderSkipped: 'bottom',
         // Säulen fast lückenlos (Histogramm), mit schmaler Trennfuge.

@@ -3,10 +3,8 @@ import { Chart } from 'react-chartjs-2'
 import type { ChartData, ChartOptions } from 'chart.js'
 import { formatNumber } from '../lib/format.ts'
 import type { PlayerStats } from '../lib/types.ts'
-import { CHART } from '../lib/colors.ts'
+import { useChartColors } from '../lib/theme.ts'
 
-const RANGE_COLOR = CHART.range
-const AVERAGE_COLOR = CHART.average
 const ROW_HEIGHT = 36
 
 interface Props {
@@ -18,6 +16,7 @@ interface Props {
  * dazu eine Markierung für den Schnitt. Sortiert nach Schnitt.
  */
 export function PlayerComparisonChart({ stats }: Props) {
+  const colors = useChartColors()
   const rows = useMemo(
     () =>
       stats
@@ -41,15 +40,15 @@ export function PlayerComparisonChart({ stats }: Props) {
           pointHoverRadius: 13,
           borderWidth: 3,
           pointHoverBorderWidth: 4,
-          borderColor: AVERAGE_COLOR,
-          backgroundColor: AVERAGE_COLOR,
+          borderColor: colors.average,
+          backgroundColor: colors.average,
         },
         {
           type: 'bar',
           label: 'Spanne schwächstes – bestes Spiel',
           data: rows.map((s) => [s.worst!, s.best!]),
-          backgroundColor: RANGE_COLOR,
-          hoverBackgroundColor: CHART.rangeHover,
+          backgroundColor: colors.range,
+          hoverBackgroundColor: colors.rangeHover,
           borderRadius: 4,
           borderSkipped: false,
           barThickness: 16,
@@ -65,7 +64,7 @@ export function PlayerComparisonChart({ stats }: Props) {
       scales: {
         // Spannen brauchen keine Null-Basis: Achse knapp unter dem schwächsten Spiel beginnen lassen.
         x: { min: Math.max(0, Math.floor(Math.min(...rows.map((s) => s.worst!)) / 10) * 10 - 10), ticks: { precision: 0 } },
-        y: { grid: { display: false }, ticks: { color: CHART.labelStrong, font: { weight: 600 } } },
+        y: { grid: { display: false }, ticks: { color: colors.labelStrong, font: { weight: 600 } } },
       },
       plugins: {
         legend: { position: 'top', align: 'start' },
@@ -87,7 +86,7 @@ export function PlayerComparisonChart({ stats }: Props) {
     }
 
     return { data, options }
-  }, [rows])
+  }, [rows, colors])
 
   return (
     <div className="card stack">

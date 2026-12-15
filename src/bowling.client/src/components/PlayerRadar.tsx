@@ -1,15 +1,13 @@
 import { useMemo, useState } from 'react'
 import { Radar } from 'react-chartjs-2'
 import type { ChartData, ChartOptions } from 'chart.js'
-import { SERIES_COLORS } from '../lib/charts.ts'
 import { axisPosition, MIN_GAMES, PROFILE_AXES, type PlayerProfile, type ProfileValues } from '../lib/playerProfile.ts'
-import { CHART } from '../lib/colors.ts'
+import { useChartColors } from '../lib/theme.ts'
 import { ScrollTable } from './ScrollTable.tsx'
 
 /** Überlagerte Flächen sind nur mit wenigen Farben sicher unterscheidbar. */
 const MAX_SELECTED = 3
 const DEFAULT_SELECTED = 2
-const GROUP_COLOR = CHART.group
 
 interface Props {
   players: PlayerProfile[]
@@ -31,6 +29,7 @@ export function PlayerRadar({ players, group, playerId }: Props) {
   )
   const selected = useMemo(() => players.filter((p) => selection.has(p.playerId)), [players, selection])
   const full = selection.size >= MAX_SELECTED
+  const colors = useChartColors()
 
   function toggle(playerId: number) {
     const next = new Map(selection)
@@ -47,8 +46,8 @@ export function PlayerRadar({ players, group, playerId }: Props) {
 
   const chart = useMemo(() => {
     const series = [
-      { label: 'Gruppenschnitt', values: group, color: GROUP_COLOR, isGroup: true },
-      ...selected.map((p) => ({ label: p.playerName, values: p.values, color: SERIES_COLORS[selection.get(p.playerId)!], isGroup: false })),
+      { label: 'Gruppenschnitt', values: group, color: colors.group, isGroup: true },
+      ...selected.map((p) => ({ label: p.playerName, values: p.values, color: colors.series[selection.get(p.playerId)!], isGroup: false })),
     ]
 
     const data: ChartData<'radar', number[], string> = {
@@ -64,7 +63,7 @@ export function PlayerRadar({ players, group, playerId }: Props) {
         pointRadius: s.isGroup ? 0 : 3,
         pointHoverRadius: 6,
         pointBackgroundColor: s.color,
-        pointBorderColor: CHART.separator,
+        pointBorderColor: colors.separator,
         pointBorderWidth: 1.5,
       })),
     }
@@ -77,9 +76,9 @@ export function PlayerRadar({ players, group, playerId }: Props) {
           min: 0,
           max: 100,
           ticks: { display: false, stepSize: 25 },
-          grid: { color: CHART.radarGrid },
-          angleLines: { color: CHART.radarGrid },
-          pointLabels: { color: CHART.labelStrong, font: { size: 13, weight: 600 } },
+          grid: { color: colors.radarGrid },
+          angleLines: { color: colors.radarGrid },
+          pointLabels: { color: colors.labelStrong, font: { size: 13, weight: 600 } },
         },
       },
       plugins: {
@@ -97,7 +96,7 @@ export function PlayerRadar({ players, group, playerId }: Props) {
     }
 
     return { data, options }
-  }, [group, selected, selection])
+  }, [group, selected, selection, colors])
 
   return (
     <div className="card stack">
@@ -125,7 +124,7 @@ export function PlayerRadar({ players, group, playerId }: Props) {
               title={!active && full ? `Höchstens ${MAX_SELECTED} Spieler gleichzeitig` : undefined}
               onClick={() => toggle(p.playerId)}
             >
-              <span className="player-toggle__dot" style={active ? { background: SERIES_COLORS[slot] } : undefined} />
+              <span className="player-toggle__dot" style={active ? { background: colors.series[slot] } : undefined} />
               {p.playerName}
             </button>
           )
@@ -146,7 +145,7 @@ export function PlayerRadar({ players, group, playerId }: Props) {
                 {selected.map((p) => (
                   <th key={p.playerId} className="num">
                     <span className="team-name">
-                      <span className="team-name__dot" style={{ background: SERIES_COLORS[selection.get(p.playerId)!] }} />
+                      <span className="team-name__dot" style={{ background: colors.series[selection.get(p.playerId)!] }} />
                       {p.playerName}
                     </span>
                   </th>

@@ -1,20 +1,17 @@
 import { useMemo, useState } from 'react'
 import { Bar, Line } from 'react-chartjs-2'
 import type { ChartData, ChartOptions } from 'chart.js'
-import { MAX_SERIES, SERIES_COLORS } from '../lib/charts.ts'
+import { MAX_SERIES } from '../lib/charts.ts'
 import { buildEvenings, gameNumberEffect, MAX_GAME_NUMBER, type Evening, type GameNumberStat } from '../lib/evenings.ts'
 import { formatDate, formatNumber } from '../lib/format.ts'
 import { playerHref } from '../lib/router.ts'
 import type { RangeKey } from '../lib/dateRange.ts'
 import type { ScoreHistoryEntry } from '../lib/types.ts'
-import { CHART } from '../lib/colors.ts'
+import { useChartColors } from '../lib/theme.ts'
 import { ScrollTable } from './ScrollTable.tsx'
 
 const DEFAULT_SELECTION = 4
 const ALL = -1
-/** Zweipolig: über dem eigenen Abendschnitt blau, darunter rot (wie im direkten Vergleich). */
-const ABOVE_COLOR = CHART.ahead
-const BELOW_COLOR = CHART.behind
 
 interface Props {
   history: ScoreHistoryEntry[]
@@ -84,6 +81,7 @@ function EveningChart({ evening }: { evening: Evening }) {
     () => new Map(evening.players.slice(0, DEFAULT_SELECTION).map((p, i) => [p.id, i])),
   )
   const full = slots.size >= MAX_SERIES
+  const colors = useChartColors()
 
   function toggle(playerId: number) {
     const next = new Map(slots)
@@ -91,7 +89,7 @@ function EveningChart({ evening }: { evening: Evening }) {
       next.delete(playerId)
     } else {
       const used = new Set(next.values())
-      const free = SERIES_COLORS.findIndex((_, i) => !used.has(i))
+      const free = colors.series.findIndex((_, i) => !used.has(i))
       if (free < 0) return
       next.set(playerId, free)
     }
@@ -105,7 +103,7 @@ function EveningChart({ evening }: { evening: Evening }) {
       datasets: evening.players
         .filter((p) => slots.has(p.id))
         .map((p) => {
-          const color = SERIES_COLORS[slots.get(p.id)!]
+          const color = colors.series[slots.get(p.id)!]
           return {
             label: p.name,
             data: p.scores,
@@ -114,7 +112,7 @@ function EveningChart({ evening }: { evening: Evening }) {
             borderWidth: 2,
             pointRadius: 5,
             pointHoverRadius: 7,
-            pointBorderColor: CHART.separator,
+            pointBorderColor: colors.separator,
             pointBorderWidth: 2,
             spanGaps: true,
           }
@@ -142,7 +140,7 @@ function EveningChart({ evening }: { evening: Evening }) {
       },
     }
     return { data, options }
-  }, [evening, slots])
+  }, [evening, slots, colors])
 
   if (evening.gameIds.length < 2) {
     return <p className="muted small note">An diesem Abend wurde nur ein Spiel gespielt – der Verlauf zeigt sich ab zwei Spielen.</p>
@@ -164,7 +162,7 @@ function EveningChart({ evening }: { evening: Evening }) {
               title={!active && full ? `Höchstens ${MAX_SERIES} Spieler gleichzeitig` : undefined}
               onClick={() => toggle(p.id)}
             >
-              <span className="player-toggle__dot" style={active ? { background: SERIES_COLORS[slot] } : undefined} />
+              <span className="player-toggle__dot" style={active ? { background: colors.series[slot] } : undefined} />
               {p.name}
             </button>
           )
@@ -298,6 +296,7 @@ function GameNumberCard({ evenings }: { evenings: Evening[] }) {
 }
 
 function GameNumberChart({ stats }: { stats: GameNumberStat[] }) {
+  const colors = useChartColors()
   const limit = Math.max(5, ...stats.map((s) => Math.ceil(Math.abs(s.deviation) + 1)))
   const data: ChartData<'bar', number[], string> = {
     labels: stats.map((s) => numberLabel(s.number)),
@@ -305,7 +304,8 @@ function GameNumberChart({ stats }: { stats: GameNumberStat[] }) {
       {
         label: 'Abweichung vom Abendschnitt',
         data: stats.map((s) => s.deviation),
-        backgroundColor: stats.map((s) => (s.deviation >= 0 ? ABOVE_COLOR : BELOW_COLOR)),
+        backgroundColor: stats.map((s) => // Zweipolig: über dem eigenen Abendschnitt blau, darunter rot (wie im direkten Vergleich).
+          (s.deviation >= 0 ? colors.ahead : colors.behind)),
         borderRadius: 4,
         borderSkipped: false,
         maxBarThickness: 56,
@@ -322,7 +322,7 @@ function GameNumberChart({ stats }: { stats: GameNumberStat[] }) {
         max: limit,
         ticks: { precision: 0, callback: (v) => signed(Number(v)) },
         title: { display: true, text: 'Punkte zum eigenen Abendschnitt' },
-        grid: { color: (ctx) => (ctx.tick.value === 0 ? CHART.zeroLine : CHART.grid) },
+        grid: { color: (ctx) => (ctx.tick.value === 0 ? colors.zeroLine : colors.grid) },
       },
     },
     plugins: {

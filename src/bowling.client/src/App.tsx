@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react'
 import { LiveIndicator } from './components/LiveIndicator.tsx'
 import { LiveRefresh } from './components/LiveRefresh.tsx'
 import { NetworkBadge } from './components/NetworkBadge.tsx'
+import { ThemeSelect } from './components/ThemeSelect.tsx'
 import { api } from './lib/api.ts'
 import { useRoute, type Route } from './lib/router.ts'
 import { useAsync } from './lib/useAsync.ts'
@@ -76,6 +77,7 @@ export default function App() {
         </nav>
         <div className="topbar__live">
           <LiveIndicator />
+          <ThemeSelect />
         </div>
       </header>
       <main className="content">

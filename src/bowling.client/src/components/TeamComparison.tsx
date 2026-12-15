@@ -2,13 +2,12 @@ import { useMemo } from 'react'
 import { Chart, Line } from 'react-chartjs-2'
 import type { ChartData, ChartOptions, Plugin } from 'chart.js'
 import { formatDate, formatNumber, formatPercent } from '../lib/format.ts'
-import { formatShortDate, SERIES_COLORS } from '../lib/charts.ts'
+import { formatShortDate } from '../lib/charts.ts'
 import type { TeamStats } from '../lib/types.ts'
-import { CHART } from '../lib/colors.ts'
+import { CHART_THEMES } from '../lib/colors.ts'
+import { currentTheme, useChartColors } from '../lib/theme.ts'
 import { ScrollTable } from './ScrollTable.tsx'
 
-const MEMBER_COLOR = CHART.average
-const OVERFLOW_COLOR = CHART.group
 const ROW_HEIGHT = 60
 
 interface Props {
@@ -18,12 +17,13 @@ interface Props {
 /** Teamvergleich: Teamschnitt mit Einzelschnitten der Mitglieder, Verlauf je Spieltag und Tabelle mit Duellen. */
 export function TeamComparison({ teams }: Props) {
   const active = useMemo(() => teams.filter((t) => t.gamesCompleted > 0), [teams])
+  const palette = useChartColors()
 
   // Farbe folgt dem Team (nach ID), nicht dem Rang – so bleibt sie stabil, wenn sich die Reihenfolge ändert.
   const colors = useMemo(() => {
     const byId = [...teams].sort((a, b) => a.teamId - b.teamId)
-    return new Map(byId.map((t, i) => [t.teamId, SERIES_COLORS[i] ?? OVERFLOW_COLOR]))
-  }, [teams])
+    return new Map(byId.map((t, i) => [t.teamId, palette.series[i] ?? palette.group]))
+  }, [teams, palette])
 
   return (
     <div className="stack">
@@ -41,6 +41,7 @@ export function TeamComparison({ teams }: Props) {
 }
 
 function TeamAverageChart({ teams, colors }: { teams: TeamStats[]; colors: Map<number, string> }) {
+  const palette = useChartColors()
   const chart = useMemo(() => {
     const labels = teams.map((t) => t.teamName)
     const members = teams.flatMap((t) =>
@@ -57,10 +58,10 @@ function TeamAverageChart({ teams, colors }: { teams: TeamStats[]; colors: Map<n
           showLine: false,
           pointRadius: 5,
           pointHoverRadius: 7,
-          pointBorderColor: CHART.separator,
+          pointBorderColor: palette.separator,
           pointBorderWidth: 2,
-          borderColor: MEMBER_COLOR,
-          backgroundColor: MEMBER_COLOR,
+          borderColor: palette.average,
+          backgroundColor: palette.average,
         },
         {
           type: 'bar',
@@ -82,7 +83,7 @@ function TeamAverageChart({ teams, colors }: { teams: TeamStats[]; colors: Map<n
       interaction: { mode: 'nearest', intersect: true },
       scales: {
         x: { beginAtZero: true, ticks: { precision: 0 } },
-        y: { grid: { display: false }, ticks: { color: CHART.labelStrong, font: { weight: 600 } } },
+        y: { grid: { display: false }, ticks: { color: palette.labelStrong, font: { weight: 600 } } },
       },
       plugins: {
         legend: { display: false }, // Untertitel erklärt Balken und Punkte; Namen stehen an den Punkten.
@@ -108,7 +109,7 @@ function TeamAverageChart({ teams, colors }: { teams: TeamStats[]; colors: Map<n
     }
 
     return { data, options }
-  }, [teams, colors])
+  }, [teams, colors, palette])
 
   return (
     <div className="card stack">
@@ -133,6 +134,7 @@ function TeamAverageChart({ teams, colors }: { teams: TeamStats[]; colors: Map<n
 }
 
 function TeamTrendChart({ teams, colors }: { teams: TeamStats[]; colors: Map<number, string> }) {
+  const palette = useChartColors()
   const chart = useMemo(() => {
     const dates = [...new Set(teams.flatMap((t) => t.history.map((h) => h.playedOn)))].sort()
 
@@ -149,7 +151,7 @@ function TeamTrendChart({ teams, colors }: { teams: TeamStats[]; colors: Map<num
           borderWidth: 2,
           pointRadius: 4,
           pointHoverRadius: 6,
-          pointBorderColor: CHART.separator,
+          pointBorderColor: palette.separator,
           pointBorderWidth: 2,
           spanGaps: true,
         }
@@ -181,7 +183,7 @@ function TeamTrendChart({ teams, colors }: { teams: TeamStats[]; colors: Map<num
     }
 
     return { data, options }
-  }, [teams, colors])
+  }, [teams, colors, palette])
 
   return (
     <div className="card stack">
@@ -270,7 +272,7 @@ const memberLabels: Plugin<'bar' | 'line'> = {
     const { ctx } = chart
     ctx.save()
     ctx.font = "600 11px system-ui, 'Segoe UI', Roboto, sans-serif"
-    ctx.fillStyle = CHART.labelStrong
+    ctx.fillStyle = CHART_THEMES[currentTheme()].labelStrong
     ctx.textAlign = 'center'
     const seen = new Map<string, number>()
     meta.data.forEach((element, i) => {

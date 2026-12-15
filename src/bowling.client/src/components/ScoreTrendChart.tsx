@@ -2,9 +2,9 @@ import { useMemo, useState } from 'react'
 import { Line } from 'react-chartjs-2'
 import type { ChartData, ChartOptions } from 'chart.js'
 import { formatDate, formatNumber } from '../lib/format.ts'
-import { formatShortDate, MAX_SERIES, movingAverage, SERIES_COLORS } from '../lib/charts.ts'
+import { formatShortDate, MAX_SERIES, movingAverage } from '../lib/charts.ts'
 import type { ScoreHistoryEntry } from '../lib/types.ts'
-import { CHART } from '../lib/colors.ts'
+import { useChartColors } from '../lib/theme.ts'
 
 const AVERAGE_WINDOW = 5
 const DEFAULT_SELECTION = 4
@@ -31,6 +31,7 @@ export function ScoreTrendChart({ history }: Props) {
   // Spieler-ID → Farbplatz. Ein Spieler behält seinen Platz, solange er ausgewählt ist.
   const [slots, setSlots] = useState<Map<number, number> | null>(null)
   const [mode, setMode] = useState<Mode>('scores')
+  const colors = useChartColors()
   const selection = useMemo(
     () => slots ?? new Map(players.slice(0, DEFAULT_SELECTION).map((p, i) => [p.id, i])),
     [slots, players],
@@ -42,7 +43,7 @@ export function ScoreTrendChart({ history }: Props) {
       next.delete(playerId)
     } else {
       const used = new Set(next.values())
-      const free = SERIES_COLORS.findIndex((_, i) => !used.has(i))
+      const free = colors.series.findIndex((_, i) => !used.has(i))
       if (free < 0) return
       next.set(playerId, free)
     }
@@ -68,7 +69,7 @@ export function ScoreTrendChart({ history }: Props) {
         const values = mode === 'average' ? movingAverage(own.map((e) => e.score), AVERAGE_WINDOW) : own.map((e) => e.score)
         const data: (number | null)[] = games.map(() => null)
         own.forEach((e, i) => (data[gameIndex.get(e.gameId)!] = values[i]))
-        const color = SERIES_COLORS[selection.get(p.id)!]
+        const color = colors.series[selection.get(p.id)!]
         return {
           label: p.name,
           data,
@@ -77,7 +78,7 @@ export function ScoreTrendChart({ history }: Props) {
           borderWidth: 2,
           pointRadius: mode === 'average' ? 0 : 4,
           pointHoverRadius: 6,
-          pointBorderColor: CHART.separator,
+          pointBorderColor: colors.separator,
           pointBorderWidth: 2,
           tension: mode === 'average' ? 0.3 : 0,
           spanGaps: true,
@@ -115,7 +116,7 @@ export function ScoreTrendChart({ history }: Props) {
     }
 
     return { data, options }
-  }, [history, players, selection, mode])
+  }, [history, players, selection, mode, colors])
 
   const full = selection.size >= MAX_SERIES
 
@@ -152,7 +153,7 @@ export function ScoreTrendChart({ history }: Props) {
               title={!active && full ? `Höchstens ${MAX_SERIES} Spieler gleichzeitig` : undefined}
               onClick={() => toggle(p.id)}
             >
-              <span className="player-toggle__dot" style={active ? { background: SERIES_COLORS[slot] } : undefined} />
+              <span className="player-toggle__dot" style={active ? { background: colors.series[slot] } : undefined} />
               {p.name}
             </button>
           )

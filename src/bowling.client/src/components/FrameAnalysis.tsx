@@ -3,15 +3,10 @@ import { Bar, Chart } from 'react-chartjs-2'
 import type { ChartData, ChartOptions } from 'chart.js'
 import { combineFrameStats, summarizeFrames, type FrameSummary } from '../lib/frameStats.ts'
 import { formatNumber, formatPercent } from '../lib/format.ts'
-import { SERIES_COLORS } from '../lib/charts.ts'
 import type { PlayerFrameStats } from '../lib/types.ts'
-import { CHART } from '../lib/colors.ts'
+import type { ChartPalette } from '../lib/colors.ts'
+import { useChartColors } from '../lib/theme.ts'
 
-const PLAYER_COLOR = SERIES_COLORS[0]
-const GROUP_COLOR = CHART.group
-const STRIKE_COLOR = SERIES_COLORS[0]
-const SPARE_COLOR = SERIES_COLORS[1]
-const OPEN_COLOR = CHART.open
 const ALL = 0
 
 const FRAME_LABELS = Array.from({ length: 10 }, (_, i) => String(i + 1))
@@ -107,7 +102,13 @@ interface ChartProps {
 }
 
 /** Balken des Spielers plus (optional) graue Vergleichslinie für alle Spieler. */
-function comparisonData(name: string, labels: string[], mine: number[], compare: number[] | null): ChartData<'bar' | 'line', number[], string> {
+function comparisonData(
+  colors: ChartPalette,
+  name: string,
+  labels: string[],
+  mine: number[],
+  compare: number[] | null,
+): ChartData<'bar' | 'line', number[], string> {
   return {
     labels,
     datasets: [
@@ -117,13 +118,13 @@ function comparisonData(name: string, labels: string[], mine: number[], compare:
               type: 'line' as const,
               label: 'Alle Spieler',
               data: compare,
-              borderColor: GROUP_COLOR,
-              backgroundColor: GROUP_COLOR,
+              borderColor: colors.group,
+              backgroundColor: colors.group,
               borderWidth: 2,
               borderDash: [5, 4],
               pointRadius: 4,
               pointHoverRadius: 6,
-              pointBorderColor: CHART.separator,
+              pointBorderColor: colors.separator,
               pointBorderWidth: 2,
             },
           ]
@@ -132,7 +133,7 @@ function comparisonData(name: string, labels: string[], mine: number[], compare:
         type: 'bar' as const,
         label: name,
         data: mine,
-        backgroundColor: PLAYER_COLOR,
+        backgroundColor: colors.series[0],
         borderRadius: 4,
         maxBarThickness: 32,
       },
@@ -141,7 +142,7 @@ function comparisonData(name: string, labels: string[], mine: number[], compare:
 }
 
 function PointsPerFrameChart({ name, mine, compare }: ChartProps) {
-  const data = comparisonData(name, FRAME_LABELS, mine.averagePerFrame, compare?.averagePerFrame ?? null)
+  const data = comparisonData(useChartColors(), name, FRAME_LABELS, mine.averagePerFrame, compare?.averagePerFrame ?? null)
   const options: ChartOptions<'bar' | 'line'> = {
     responsive: true,
     maintainAspectRatio: false,
@@ -175,13 +176,14 @@ function PointsPerFrameChart({ name, mine, compare }: ChartProps) {
 }
 
 function OutcomeChart({ mine }: { mine: FrameSummary }) {
-  const segment = { borderColor: CHART.separator, borderWidth: { top: 2 }, borderSkipped: false as const, maxBarThickness: 32 }
+  const colors = useChartColors()
+  const segment = { borderColor: colors.separator, borderWidth: { top: 2 }, borderSkipped: false as const, maxBarThickness: 32 }
   const data: ChartData<'bar', number[], string> = {
     labels: FRAME_LABELS,
     datasets: [
-      { label: 'Strike', data: mine.strikeShare, backgroundColor: STRIKE_COLOR, ...segment },
-      { label: 'Spare', data: mine.spareShare, backgroundColor: SPARE_COLOR, ...segment },
-      { label: 'Offen', data: mine.openShare, backgroundColor: OPEN_COLOR, ...segment },
+      { label: 'Strike', data: mine.strikeShare, backgroundColor: colors.series[0], ...segment },
+      { label: 'Spare', data: mine.spareShare, backgroundColor: colors.series[1], ...segment },
+      { label: 'Offen', data: mine.openShare, backgroundColor: colors.open, ...segment },
     ],
   }
   const options: ChartOptions<'bar'> = {
@@ -217,7 +219,7 @@ function OutcomeChart({ mine }: { mine: FrameSummary }) {
 }
 
 function FirstBallChart({ name, mine, compare }: ChartProps) {
-  const data = comparisonData(name, PIN_LABELS, mine.firstBallShare, compare?.firstBallShare ?? null)
+  const data = comparisonData(useChartColors(), name, PIN_LABELS, mine.firstBallShare, compare?.firstBallShare ?? null)
   const options: ChartOptions<'bar' | 'line'> = {
     responsive: true,
     maintainAspectRatio: false,
