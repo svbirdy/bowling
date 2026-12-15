@@ -7,7 +7,7 @@
   //       Sobald Vite bereit ist, öffnet sich die App im Standardbrowser.
   //
   //   Bowling: Produktiv (Backend + Frontend)
-  //       React-Build → wwwroot, dotnet publish (Release) → artifacts/publish, Start mit Production.
+  //       dotnet publish (Release, inkl. React-Build) → artifacts/publish, Start mit Production.
   //       ASP.NET Core liefert Frontend und API gemeinsam auf Port 5080 aus.
   //
   // Beide sind im Netzwerk unter http://<rechnername>:<port> erreichbar (Rechnername wird beim Start ermittelt).

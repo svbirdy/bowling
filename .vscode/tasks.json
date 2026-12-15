@@ -1,7 +1,7 @@
 {
   // Bowling – Entwicklungs-Tasks
   //   Debug:     "Bowling: Debug starten"     → ASP.NET Core (dotnet watch, Development) + Vite-Dev-Server (Hot Reload)
-  //   Produktiv: "Bowling: Produktiv starten" → React-Build nach wwwroot + dotnet publish (Release) + Start (Production)
+  //   Produktiv: "Bowling: Produktiv starten" → dotnet publish (Release, baut React mit; Frontend → publish/wwwroot) + Start (Production)
   // Beide sind im Netzwerk unter http://<rechnername>:<port> erreichbar; der Rechnername wird beim Start ermittelt.
   // Ports: Debug-Backend 5081, Vite 5173, Produktiv 5080 – Debug und Produktiv können gleichzeitig laufen.
   "version": "2.0.0",
@@ -25,7 +25,7 @@
     },
     {
       "label": "Bowling: Produktiv starten",
-      "detail": "Baut React nach wwwroot, veröffentlicht Release-Build nach artifacts/publish und startet ihn (Production, Port 5080)",
+      "detail": "Veröffentlicht den Release-Build samt React-App nach artifacts/publish und startet ihn (Production, Port 5080)",
       "dependsOn": ["prod: start (Production)"],
       // Läuft, sobald der Server bereit ist: öffnet die App im Standardbrowser.
       "type": "process",
@@ -166,8 +166,8 @@
 
     // ---------- Produktiv-Bausteine ----------
     {
-      "label": "frontend: build (wwwroot)",
-      "detail": "tsc + vite build → src/Bowling.Server/wwwroot",
+      "label": "frontend: build (dist)",
+      "detail": "tsc + vite build → src/bowling.client/dist (für das Paket: prod: publish)",
       "type": "shell",
       "command": "npm run build",
       "options": { "cwd": "${workspaceFolder}/src/bowling.client" },
@@ -177,7 +177,7 @@
     },
     {
       "label": "prod: publish (Release)",
-      "detail": "dotnet publish -c Release (baut dabei automatisch die React-App nach wwwroot)",
+      "detail": "dotnet publish -c Release (baut dabei die React-App und legt sie nach artifacts/publish/wwwroot)",
       "type": "process",
       "command": "dotnet",
       "args": ["publish", "${workspaceFolder}/src/Bowling.Server/Bowling.Server.csproj", "-c", "Release", "-o", "${workspaceFolder}/artifacts/publish", "/property:GenerateFullPaths=true"],

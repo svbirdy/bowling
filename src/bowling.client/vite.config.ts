@@ -11,8 +11,10 @@ const devPort = Number(process.env.BOWLING_DEV_PORT ?? 5173)
 const apiPort = Number(process.env.BOWLING_API_PORT ?? 5080)
 const devUrl = `http://${machineHost}:${devPort}`
 
-// Ausgabe des Builds direkt in den wwwroot-Ordner des ASP.NET-Core-Backends.
-const wwwroot = fileURLToPath(new URL('../Bowling.Server/wwwroot', import.meta.url))
+// Ausgabe des Builds in dist/, bewusst außerhalb des Backend-Projekts: dotnet watch beobachtet dort jeden Ordner, und
+// ein Build im Debug-Betrieb ließ es sonst abstürzen. Erst `dotnet publish` legt das Ergebnis nach wwwroot (siehe
+// Target PublishSpa in Bowling.Server.csproj).
+const outDir = fileURLToPath(new URL('./dist', import.meta.url))
 
 /** Gibt zusätzlich zur Local/Network-Ausgabe von Vite die URL mit Rechnernamen aus. */
 function printHostnameUrl(): Plugin {
@@ -99,7 +101,7 @@ export default defineConfig({
     allowedHosts: [machineHost, machineName],
   },
   build: {
-    outDir: wwwroot,
+    outDir,
     emptyOutDir: true,
   },
 })

@@ -487,7 +487,6 @@ $RECYCLE.BIN/
 *.swp
 
 # Bowling
-src/Bowling.Server/wwwroot/
 src/Bowling.Server/App_Data/
 artifacts/
 /data/

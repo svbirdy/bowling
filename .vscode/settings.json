@@ -6,7 +6,7 @@
   },
   "search.exclude": {
     "**/node_modules": true,
-    "src/Bowling.Server/wwwroot": true,
+    "src/bowling.client/dist": true,
     "artifacts": true
   },
   "editor.formatOnSave": false

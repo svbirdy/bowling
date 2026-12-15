@@ -56,7 +56,7 @@ if (app.Environment.IsDevelopment())
 app.UseExceptionHandler();
 app.UseStatusCodePages();
 
-// Im Produktivmodus liefert ASP.NET Core die gebaute React-App aus wwwroot aus.
+// Im Produktivmodus liefert ASP.NET Core die gebaute React-App aus wwwroot aus (entsteht beim dotnet publish).
 // Im Debug-Modus übernimmt das der Vite-Dev-Server (Hot Reload); siehe Fallback unten.
 if (!app.Environment.IsDevelopment())
 {
@@ -87,7 +87,7 @@ app.MapFallback((HttpContext context, IWebHostEnvironment env) =>
     return index is { Exists: true, PhysicalPath: not null }
         ? Results.File(index.PhysicalPath, "text/html; charset=utf-8")
         : Results.Problem(
-            "Das Frontend wurde noch nicht gebaut. Bitte 'npm run build' in src/bowling.client ausführen oder 'dotnet publish -c Release' verwenden.",
+            "Kein Frontend in wwwroot. Die Anwendung mit 'dotnet publish -c Release' veröffentlichen und aus dem Publish-Ordner starten.",
             statusCode: StatusCodes.Status503ServiceUnavailable);
 });
 

@@ -16,35 +16,31 @@
     <!-- Lokale Datenbank nie mit ausliefern -->
     <Content Remove="App_Data\**" />
     <None Remove="App_Data\**" />
-    <!-- dotnet watch: Datenbank und React-Build lösen keinen Neustart aus -->
-    <Watch Remove="App_Data\**;wwwroot\**" />
-    <!-- Debug: Das Frontend kommt vom Vite-Dev-Server, wwwroot wird nicht ausgeliefert (siehe Program.cs). Ohne diese
-         Zeile führt das SDK die Dateien als Static Web Assets, und dotnet watch beobachtet sie trotz Watch Remove: Ein
-         `npm run build` beendete dann das Backend, und dotnet watch stürzte dabei ab. -->
-    <Content Remove="wwwroot\**" Condition="'$(Configuration)' == 'Debug'" />
+    <!-- dotnet watch: Änderungen an der Datenbank lösen keinen Neustart aus -->
+    <Watch Remove="App_Data\**" />
   </ItemGroup>
 
-  <!-- wwwroot muss existieren, damit der Static-File-Provider angelegt wird -->
-  <Target Name="EnsureWwwroot" BeforeTargets="BeforeBuild">
-    <MakeDir Directories="$(MSBuildProjectDirectory)\wwwroot" />
-  </Target>
-
   <!--
-    Release-Build / Publish: React-App mit Vite bauen. Vite schreibt direkt nach wwwroot
+    Release-Build: React-App mit Vite bauen. Vite schreibt nach src/bowling.client/dist, bewusst nicht in dieses Projekt
     (siehe vite.config.ts → build.outDir). Mit -p:SkipSpaBuild=true überspringbar.
+    Im Debug-Betrieb liefert der Vite-Dev-Server das Frontend aus; einen wwwroot-Ordner gibt es nur im Publish-Ergebnis.
   -->
-  <Target Name="BuildSpa" BeforeTargets="BeforeBuild" DependsOnTargets="EnsureWwwroot"
+  <Target Name="BuildSpa" BeforeTargets="BeforeBuild"
           Condition="'$(Configuration)' == 'Release' And '$(SkipSpaBuild)' != 'true'">
     <Exec Command="npm ci" WorkingDirectory="$(SpaRoot)" Condition="!Exists('$(SpaRoot)node_modules')" />
     <Exec Command="npm run build" WorkingDirectory="$(SpaRoot)" />
-    <!-- Die eben erzeugten Dateien existierten bei der Auswertung des Projekts noch nicht: nachträglich aufnehmen. -->
+  </Target>
+
+  <!-- Publish: Das gebaute Frontend wird zu wwwroot im Publish-Ordner; ASP.NET Core liefert es dort aus (Program.cs). -->
+  <Target Name="PublishSpa" AfterTargets="Publish">
+    <Error Condition="!Exists('$(SpaRoot)dist\index.html')"
+           Text="Frontend fehlt: $(SpaRoot)dist\index.html. Mit -c Release veröffentlichen oder vorher 'npm run build' in src/bowling.client ausführen." />
     <ItemGroup>
-      <!-- Umgekehrt hat Vite die Dateien des vorigen Builds gelöscht (neue Hashes im Namen): Sie stehen noch in
-           @(Content) und ließen die Static Web Assets sonst mit „No file exists for the asset“ scheitern. -->
-      <Content Remove="@(Content)" Condition="!Exists('%(FullPath)')" />
-      <_SpaBuiltFiles Include="wwwroot\**" Exclude="@(Content)" />
-      <Content Include="@(_SpaBuiltFiles)" CopyToPublishDirectory="PreserveNewest" />
+      <_SpaDistFiles Include="$(SpaRoot)dist\**" />
     </ItemGroup>
+    <!-- Erst leeren: Dateien eines früheren Builds (andere Hashes im Namen) blieben sonst liegen. -->
+    <RemoveDir Directories="$(PublishDir)wwwroot" />
+    <Copy SourceFiles="@(_SpaDistFiles)" DestinationFiles="@(_SpaDistFiles->'$(PublishDir)wwwroot\%(RecursiveDir)%(Filename)%(Extension)')" />
   </Target>
 
 </Project>

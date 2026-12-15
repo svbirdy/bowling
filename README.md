@@ -16,7 +16,7 @@ erfassen (mit Live-Wertung inkl. Strike/Spare-Bonus und 10. Frame) und Statistik
 | Task | Was passiert | Adresse im Netzwerk |
 |------|--------------|---------------------|
 | **Bowling: Debug starten** (Standard-Build-Task, `Strg+Umschalt+B`) | `dotnet watch` (Development, Port 5081) + Vite-Dev-Server mit Hot Reload (Port 5173), `/api` wird an das Backend weitergeleitet; danach öffnet sich die App im Standardbrowser | `http://<rechnername>:5173` |
-| **Bowling: Produktiv starten** | React-Build → `src/Bowling.Server/wwwroot`, `dotnet publish -c Release` → `artifacts/publish`, Start mit `ASPNETCORE_ENVIRONMENT=Production`; ASP.NET Core liefert die App aus `wwwroot` aus; danach öffnet sich die App im Standardbrowser | `http://<rechnername>:5080` |
+| **Bowling: Produktiv starten** | `dotnet publish -c Release` → `artifacts/publish` (baut die React-App mit und legt sie nach `artifacts/publish/wwwroot`), Start mit `ASPNETCORE_ENVIRONMENT=Production`; ASP.NET Core liefert die App aus `wwwroot` aus; danach öffnet sich die App im Standardbrowser | `http://<rechnername>:5080` |
 
 Debug und Produktiv belegen verschiedene Ports (Debug-Backend 5081 + Vite 5173, Produktiv 5080) und eigene
 Datenbanken; sie können gleichzeitig laufen und öffnen sich jeweils in einem eigenen Browser-Tab.
@@ -24,7 +24,7 @@ Datenbanken; sie können gleichzeitig laufen und öffnen sich jeweils in einem e
 Alternativ über **Ausführen und Debuggen (F5)**, ohne zusätzliche Erweiterung:
 - *Bowling: Entwicklung (Backend + Frontend)* – startet `dotnet watch` und Vite in je einem Terminal. Sobald
   Vite bereit ist, öffnet sich die App im Standardbrowser.
-- *Bowling: Produktiv (Backend + Frontend)* – Release-Build inkl. React → wwwroot, Start mit Production,
+- *Bowling: Produktiv (Backend + Frontend)* – Release-Build inkl. React → `artifacts/publish`, Start mit Production,
   Browser öffnet sich.
 
 Stoppen (Umschalt+F5) beendet jeweils alles gemeinsam.
@@ -41,7 +41,7 @@ Stoppen (Umschalt+F5) beendet jeweils alles gemeinsam.
   zeigt dann einen kurzen Hinweis statt eines Stacktraces pro Anfrage. Für Breakpoints im C#-Code wird die
 C#-Erweiterung (`ms-dotnettools.csharp`) benötigt; sie ist nicht Voraussetzung.
 
-Weitere Tasks: `frontend: build (wwwroot)`, `prod: publish (Release)`, `test: Backend`, `netzwerk: Firewall freigeben (Admin)`.
+Weitere Tasks: `frontend: build (dist)`, `prod: publish (Release)`, `test: Backend`, `netzwerk: Firewall freigeben (Admin)`.
 
 **GitHub Actions** prüft bei jedem Push auf `main` und bei Pull Requests: „Tests“ (xUnit, Vitest), „Barrierefreiheit“
 (axe auf allen Seiten) und „Build“ (`npm run lint` mit Warnungen als Fehler, `dotnet publish -c Release`, Abgleich von Regelsatz und Jobnamen).
@@ -74,9 +74,13 @@ Ports ändern: `Network:Port` / `Network:DevServerPort` in `appsettings.json` bz
 
 ## Build-Integration React → wwwroot
 
-- `npm run build` (in `src/bowling.client`) schreibt direkt nach `src/Bowling.Server/wwwroot` (`build.outDir`).
-- `dotnet build/publish -c Release` führt das automatisch aus (Target `BuildSpa` im `.csproj`, abschaltbar mit `-p:SkipSpaBuild=true`).
-- Im Debug-Modus wird `wwwroot` nicht benutzt; Aufrufe von Seiten auf dem Backend-Port (5081) leiten auf den Vite-Dev-Server um.
+- `npm run build` (in `src/bowling.client`) schreibt nach `src/bowling.client/dist` (`build.outDir`), bewusst nicht in das
+  Backend-Projekt: `dotnet watch` beobachtet dort jeden Ordner, und ein Build ließ das laufende Debug-Backend abstürzen.
+- `dotnet build/publish -c Release` führt den Build automatisch aus (Target `BuildSpa` im `.csproj`, abschaltbar mit
+  `-p:SkipSpaBuild=true`). `dotnet publish` legt `dist` dann als `wwwroot` in den Publish-Ordner (Target `PublishSpa`).
+- Im Debug-Modus gibt es kein `wwwroot`; Aufrufe von Seiten auf dem Backend-Port (5081) leiten auf den Vite-Dev-Server um.
+- Starten lässt sich die Produktivfassung nur aus dem Publish-Ordner (Task bzw. F5 „Bowling: Produktiv“); ein eigenes
+  Startprofil dafür gibt es nicht. `launchSettings.json` enthält nur das Profil `Debug`.
 
 ## Daten
 

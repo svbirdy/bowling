@@ -1,4 +1,4 @@
-# Lint des Frontends und Produktiv-Build wie im Task „Bowling: Produktiv starten“ (Release, React nach wwwroot).
+# Lint des Frontends und Produktiv-Build wie im Task „Bowling: Produktiv starten“ (Release, React nach publish/wwwroot).
 name: Build
 
 on:
@@ -76,7 +76,7 @@ jobs:
         working-directory: src/bowling.client
         run: npm ci
 
-      # Baut über das Target BuildSpa auch das Frontend (tsc -b && vite build) nach wwwroot.
+      # Baut über das Target BuildSpa auch das Frontend (tsc -b && vite build); PublishSpa legt es nach wwwroot.
       - name: dotnet publish (Release)
         run: dotnet publish src/Bowling.Server -c Release -o artifacts/publish
 
