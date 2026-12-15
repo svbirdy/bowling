@@ -18,6 +18,10 @@
     <None Remove="App_Data\**" />
     <!-- dotnet watch: Datenbank und React-Build lösen keinen Neustart aus -->
     <Watch Remove="App_Data\**;wwwroot\**" />
+    <!-- Debug: Das Frontend kommt vom Vite-Dev-Server, wwwroot wird nicht ausgeliefert (siehe Program.cs). Ohne diese
+         Zeile führt das SDK die Dateien als Static Web Assets, und dotnet watch beobachtet sie trotz Watch Remove: Ein
+         `npm run build` beendete dann das Backend, und dotnet watch stürzte dabei ab. -->
+    <Content Remove="wwwroot\**" Condition="'$(Configuration)' == 'Debug'" />
   </ItemGroup>
 
   <!-- wwwroot muss existieren, damit der Static-File-Provider angelegt wird -->
