@@ -35,51 +35,103 @@ export interface Evening {
 const round1 = (v: number) => Math.round(v * 10) / 10
 const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length
 
-/** Alle Abende (= Spieltage), der neueste zuerst. history ist nach Datum und Spiel sortiert. */
-export function buildEvenings(history: ScoreHistoryEntry[]): Evening[] {
-  const byDate = new Map<string, ScoreHistoryEntry[]>()
+/** Ein Abend ohne Auswertung: genug für Auswahllisten. Den vollständigen Abend liefert buildEvening. */
+export interface EveningEntries {
+  /** ISO-Datum (YYYY-MM-DD) */
+  date: string
+  /** Anzahl Spiele des Abends */
+  games: number
+  /** Ergebnisse des Abends, nach Spiel sortiert */
+  entries: ScoreHistoryEntry[]
+}
+
+/**
+ * Ergebnisse je Abend (= Spieltag), der neueste zuerst. Billig, auch über 20 Jahre: Ausgewertet wird nur der Abend,
+ * der angezeigt wird (buildEvening).
+ */
+export function groupEvenings(history: ScoreHistoryEntry[]): EveningEntries[] {
+  const byDate = new Map<string, EveningEntries>()
   for (const e of history) {
-    const day = byDate.get(e.playedOn)
-    if (day) day.push(e)
-    else byDate.set(e.playedOn, [e])
+    let day = byDate.get(e.playedOn)
+    if (!day) byDate.set(e.playedOn, (day = { date: e.playedOn, games: 0, entries: [] }))
+    if (day.entries.at(-1)?.gameId !== e.gameId) day.games++
+    day.entries.push(e)
+  }
+  const days = [...byDate.values()]
+  // Die Historie kommt nach Datum und Spiel sortiert; sonst hier ordnen, damit Zählung und Reihenfolge stimmen.
+  for (const day of days) {
+    if (day.entries.some((e, i) => i > 0 && e.gameId < day.entries[i - 1].gameId)) {
+      day.entries.sort((a, b) => a.gameId - b.gameId)
+      day.games = new Set(day.entries.map((e) => e.gameId)).size
+    }
+  }
+  return days.sort((a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0))
+}
+
+/** Alle Abende vollständig ausgewertet, der neueste zuerst. */
+export function buildEvenings(history: ScoreHistoryEntry[]): Evening[] {
+  return groupEvenings(history).map(buildEvening)
+}
+
+/** Ein Abend vollständig ausgewertet: Runden, Ergebnisse je Spieler, Plätze und Bestwerte. */
+export function buildEvening({ date, entries }: EveningEntries): Evening {
+  const gameIds = [...new Set(entries.map((e) => e.gameId))]
+  const round = assignRounds(entries, gameIds)
+  const rounds: number[][] = []
+  for (const id of gameIds) (rounds[round.get(id)!] ??= []).push(id)
+
+  const players = new Map<number, EveningPlayer>()
+  for (const e of entries) {
+    let p = players.get(e.playerId)
+    if (!p) {
+      p = { id: e.playerId, name: e.playerName, scores: rounds.map(() => null), gameIds: rounds.map(() => null), games: 0, total: 0, average: 0, rank: 0 }
+      players.set(e.playerId, p)
+    }
+    p.scores[round.get(e.gameId)!] = e.score
+    p.gameIds[round.get(e.gameId)!] = e.gameId
+    p.games++
+    p.total += e.score
   }
 
-  return [...byDate.entries()]
-    .map(([date, entries]) => {
-      const gameIds = [...new Set(entries.map((e) => e.gameId))]
-      const round = assignRounds(entries, gameIds)
-      const rounds: number[][] = []
-      for (const id of gameIds) (rounds[round.get(id)!] ??= []).push(id)
+  const list = [...players.values()]
+  for (const p of list) p.average = round1(p.total / p.games)
+  list.sort((a, b) => b.average - a.average || b.games - a.games || a.name.localeCompare(b.name, 'de'))
+  // Sortiert: Der Platz ist 1 + Anzahl besserer Schnitte, also die Stelle des ersten mit gleichem Schnitt.
+  list.forEach((p, i) => (p.rank = i > 0 && list[i - 1].average === p.average ? list[i - 1].rank : i + 1))
 
-      const players = new Map<number, EveningPlayer>()
-      for (const e of entries) {
-        let p = players.get(e.playerId)
-        if (!p) {
-          p = { id: e.playerId, name: e.playerName, scores: rounds.map(() => null), gameIds: rounds.map(() => null), games: 0, total: 0, average: 0, rank: 0 }
-          players.set(e.playerId, p)
-        }
-        p.scores[round.get(e.gameId)!] = e.score
-        p.gameIds[round.get(e.gameId)!] = e.gameId
-        p.games++
-        p.total += e.score
-      }
+  return {
+    date,
+    gameIds,
+    rounds,
+    players: list,
+    average: round1(mean(entries.map((e) => e.score))),
+    bestPerRound: rounds.map((_, r) => Math.max(...list.map((p) => p.scores[r] ?? -1))),
+  }
+}
 
-      const list = [...players.values()]
-      for (const p of list) p.average = round1(p.total / p.games)
-      list.sort((a, b) => b.average - a.average || b.games - a.games || a.name.localeCompare(b.name, 'de'))
-      // Sortiert: Der Platz ist 1 + Anzahl besserer Schnitte, also die Stelle des ersten mit gleichem Schnitt.
-      list.forEach((p, i) => (p.rank = i > 0 && list[i - 1].average === p.average ? list[i - 1].rank : i + 1))
+/** Ergebnisse eines Spielers an einem Abend in Spielreihenfolge */
+export interface PlayerEvening {
+  id: number
+  name: string
+  scores: number[]
+}
 
-      return {
-        date,
-        gameIds,
-        rounds,
-        players: list,
-        average: round1(mean(entries.map((e) => e.score))),
-        bestPerRound: rounds.map((_, r) => Math.max(...list.map((p) => p.scores[r] ?? -1))),
-      }
-    })
-    .sort((a, b) => b.date.localeCompare(a.date))
+/**
+ * Alle Spieler-Abende mit mindestens zwei Spielen, für „Im Laufe des Abends“. Die Spiele eines Spielers stehen in der
+ * Reihenfolge seiner Runden (buildEvening vergibt sie je Spieler aufsteigend nach Spiel).
+ */
+export function multiGameEvenings(evenings: EveningEntries[]): PlayerEvening[] {
+  const result: PlayerEvening[] = []
+  for (const evening of evenings) {
+    const byPlayer = new Map<number, PlayerEvening>()
+    for (const e of evening.entries) {
+      const p = byPlayer.get(e.playerId)
+      if (p) p.scores.push(e.score)
+      else byPlayer.set(e.playerId, { id: e.playerId, name: e.playerName, scores: [e.score] })
+    }
+    for (const p of byPlayer.values()) if (p.scores.length > 1) result.push(p)
+  }
+  return result
 }
 
 /**
@@ -128,21 +180,17 @@ export interface GameNumberStat {
  * wird jedes Ergebnis mit dem eigenen Schnitt dieses Abends verglichen – so fallen Unterschiede zwischen starken
  * und schwachen Spielern heraus. Gezählt wird das wievielte Spiel des Spielers an diesem Abend.
  */
-export function gameNumberEffect(evenings: Evening[], playerId: number | null): GameNumberStat[] {
+export function gameNumberEffect(playerEvenings: PlayerEvening[], playerId: number | null): GameNumberStat[] {
   const buckets = Array.from({ length: MAX_GAME_NUMBER }, () => ({ deviations: [] as number[], scores: [] as number[] }))
 
-  for (const evening of evenings) {
-    for (const p of evening.players) {
-      if (playerId !== null && p.id !== playerId) continue
-      if (p.games < 2) continue
-      const own = p.scores.filter((s): s is number => s !== null)
-      const evMean = mean(own)
-      own.forEach((score, i) => {
-        const bucket = buckets[Math.min(i, MAX_GAME_NUMBER - 1)]
-        bucket.deviations.push(score - evMean)
-        bucket.scores.push(score)
-      })
-    }
+  for (const p of playerEvenings) {
+    if (playerId !== null && p.id !== playerId) continue
+    const evMean = mean(p.scores)
+    p.scores.forEach((score, i) => {
+      const bucket = buckets[Math.min(i, MAX_GAME_NUMBER - 1)]
+      bucket.deviations.push(score - evMean)
+      bucket.scores.push(score)
+    })
   }
 
   return buckets

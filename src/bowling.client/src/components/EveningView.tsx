@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { Bar, Line } from 'react-chartjs-2'
 import type { ChartData, ChartOptions } from 'chart.js'
 import { MAX_SERIES } from '../lib/charts.ts'
-import { buildEvenings, gameNumberEffect, MAX_GAME_NUMBER, type Evening, type GameNumberStat } from '../lib/evenings.ts'
+import { buildEvening, gameNumberEffect, groupEvenings, MAX_GAME_NUMBER, multiGameEvenings, type Evening, type GameNumberStat, type PlayerEvening } from '../lib/evenings.ts'
 import { formatDate, formatNumber } from '../lib/format.ts'
 import { playerHref } from '../lib/router.ts'
 import type { RangeKey } from '../lib/dateRange.ts'
@@ -22,10 +22,13 @@ interface Props {
 
 /** Abende: Verlauf eines gewählten Abends und Leistung nach dem wievielten Spiel des Abends. */
 export function EveningView({ history, range }: Props) {
-  const evenings = useMemo(() => buildEvenings(history), [history])
+  // Über 20 Jahre sind das rund tausend Abende: Alle werden nur gruppiert, ausgewertet wird der angezeigte.
+  const evenings = useMemo(() => groupEvenings(history), [history])
+  const playerEvenings = useMemo(() => multiGameEvenings(evenings), [evenings])
   const [date, setDate] = useState(evenings[0]?.date)
   const index = Math.max(0, evenings.findIndex((e) => e.date === date))
-  const evening = evenings[index]
+  const entries = evenings[index]
+  const evening = useMemo(() => buildEvening(entries), [entries])
   // Über viele Jahre erst das Jahr, dann der Abend darin: Eine Liste aller Abende wäre über tausend Einträge lang.
   const years = useMemo(() => [...new Set(evenings.map((e) => e.date.slice(0, 4)))], [evenings])
   const year = evening.date.slice(0, 4)
@@ -72,7 +75,7 @@ export function EveningView({ history, range }: Props) {
             <select aria-label="Abend" value={evening.date} onChange={(e) => setDate(e.target.value)}>
               {inYear.map((e) => (
                 <option key={e.date} value={e.date}>
-                  {formatDate(e.date)} · {e.gameIds.length} {e.gameIds.length === 1 ? 'Spiel' : 'Spiele'}
+                  {formatDate(e.date)} · {e.games} {e.games === 1 ? 'Spiel' : 'Spiele'}
                 </option>
               ))}
             </select>
@@ -93,7 +96,7 @@ export function EveningView({ history, range }: Props) {
         <EveningTable evening={evening} range={range} />
       </div>
 
-      <GameNumberCard evenings={evenings} />
+      <GameNumberCard playerEvenings={playerEvenings} />
     </div>
   )
 }
@@ -268,27 +271,24 @@ function EveningScore({ score, best, gameId }: { score: number | null; best: boo
 
 const numberLabel = (n: number) => (n === MAX_GAME_NUMBER ? `${n}. Spiel und später` : `${n}. Spiel`)
 
-function GameNumberCard({ evenings }: { evenings: Evening[] }) {
+function GameNumberCard({ playerEvenings }: { playerEvenings: PlayerEvening[] }) {
   const [playerId, setPlayerId] = useState(ALL)
 
   // Nur Spieler, die an mindestens einem Abend mehrere Spiele hatten. Bei vielen die aktivsten vorn (gekürzte Auswahl).
   const choices = useMemo(() => {
     const map = new Map<number, { id: number; name: string; evenings: number }>()
-    for (const ev of evenings) {
-      for (const p of ev.players) {
-        if (p.games < 2) continue
-        const entry = map.get(p.id) ?? { id: p.id, name: p.name, evenings: 0 }
-        entry.evenings++
-        map.set(p.id, entry)
-      }
+    for (const p of playerEvenings) {
+      const entry = map.get(p.id) ?? { id: p.id, name: p.name, evenings: 0 }
+      entry.evenings++
+      map.set(p.id, entry)
     }
     const list = [...map.values()]
     if (list.length < SEARCH_FROM) list.sort((a, b) => a.name.localeCompare(b.name, 'de'))
     else list.sort((a, b) => b.evenings - a.evenings)
     return [{ id: ALL, name: 'Alle Spieler', evenings: 0 }, ...list]
-  }, [evenings])
+  }, [playerEvenings])
 
-  const stats = useMemo(() => gameNumberEffect(evenings, playerId === ALL ? null : playerId), [evenings, playerId])
+  const stats = useMemo(() => gameNumberEffect(playerEvenings, playerId === ALL ? null : playerId), [playerEvenings, playerId])
 
   return (
     <div className="card stack">
