@@ -573,7 +573,7 @@ function AddParticipant({ available, lastLineup, onAdd, onCreated }: AddParticip
           void create()
         }}
       >
-        <input type="text" value={newName} maxLength={100} placeholder="Neuer Spieler" onChange={(e) => setNewName(e.target.value)} />
+        <input type="text" value={newName} maxLength={100} aria-label="Neuer Spieler" placeholder="Neuer Spieler" onChange={(e) => setNewName(e.target.value)} />
         <button type="submit" className="button" disabled={!newName.trim()}>
           Anlegen &amp; hinzufügen
         </button>

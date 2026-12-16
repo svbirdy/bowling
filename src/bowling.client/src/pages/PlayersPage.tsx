@@ -49,7 +49,7 @@ export function PlayersPage() {
           if (name.trim() && (await run(() => api.players.create(name.trim(), teamId)))) setName('')
         }}
       >
-        <input type="text" value={name} maxLength={100} placeholder="Name des Spielers" onChange={(e) => setName(e.target.value)} />
+        <input type="text" value={name} maxLength={100} aria-label="Name des Spielers" placeholder="Name des Spielers" onChange={(e) => setName(e.target.value)} />
         <TeamSelect teams={teamList} value={teamId} onChange={setTeamId} />
         <button type="submit" className="button button--primary" disabled={!name.trim()}>
           Spieler anlegen
@@ -83,7 +83,7 @@ export function PlayersPage() {
           if (teamName.trim() && (await run(() => api.teams.create(teamName.trim())))) setTeamName('')
         }}
       >
-        <input type="text" value={teamName} maxLength={100} placeholder="Name des Teams" onChange={(e) => setTeamName(e.target.value)} />
+        <input type="text" value={teamName} maxLength={100} aria-label="Name des Teams" placeholder="Name des Teams" onChange={(e) => setTeamName(e.target.value)} />
         <button type="submit" className="button button--primary" disabled={!teamName.trim()}>
           Team anlegen
         </button>
