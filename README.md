@@ -133,6 +133,13 @@ wöchentlicher Spielabende auf bis zu fünf Bahnen parallel (knapp 9.000 Spiele)
 - Ab 16 Einträgen bekommen Spielerlisten ein Suchfeld und zeigen zunächst nur eine Auswahl; lange Tabellen und
   Diagramme sind ebenso begrenzt („Alle … anzeigen“). Bei kleinen Daten sieht alles aus wie bisher.
 
+**Belastungsprobe** (`Database:DemoDataSize=huge`): 20 Jahre, gut 400 Spieler in 50 Teams (rund 30.000 Spiele,
+175.000 Ergebnisse). Zeigt, wo die Oberfläche bei Zeitraum „Alles“ an Grenzen stößt; nicht Teil der Browsertests.
+Start wie bei den Massendaten mit `--Database:DemoDataSize=huge` und eigener `Database:Path`.
+Stand der Messung (Handy-Simulation: CPU vierfach gedrosselt, 20 Mbit/s, Vite-Dev-Server): Die Historie für
+„Alles“ ist komprimiert 1,5 MB groß (unkomprimiert 16,7 MB). Jede Seite ist nach höchstens 9,5 s fertig, wovon etwa
+5 s auf den Dev-Server entfallen. Der Browser blockiert dabei nie länger als 1,6 s am Stück.
+
 ## API (Auszug)
 
 `GET /api/info` · `GET|POST /api/players` · `PUT|DELETE /api/players/{id}` ·

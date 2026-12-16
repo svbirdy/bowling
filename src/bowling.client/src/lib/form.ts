@@ -1,5 +1,6 @@
 import { formatNumber } from './format.ts'
 import type { ScoreHistoryEntry } from './types.ts'
+import { pushTo } from './group.ts'
 
 /** So viele der letzten Spiele bilden die aktuelle Form. */
 export const FORM_WINDOW = 5
@@ -40,7 +41,7 @@ export function computeForm(scores: number[]): Form | null {
 /** Form je Spieler aus der (chronologischen) Ergebnis-Historie. */
 export function formByPlayer(history: ScoreHistoryEntry[]): Map<number, Form | null> {
   const scores = new Map<number, number[]>()
-  for (const e of history) scores.set(e.playerId, [...(scores.get(e.playerId) ?? []), e.score])
+  for (const e of history) pushTo(scores, e.playerId, e.score)
   return new Map([...scores].map(([id, s]) => [id, computeForm(s)]))
 }
 

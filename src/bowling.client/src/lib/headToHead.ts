@@ -46,8 +46,12 @@ export const duelShare = (r: { wins: number; losses: number; ties: number }) => 
  * Direkter Vergleich: In jedem abgeschlossenen Spiel tritt jeder Teilnehmer gegen jeden anderen an;
  * die höhere Punktzahl gewinnt das Duell.
  */
+/** Schlüssel eines Spielerpaars als Zahl statt Text: Über viele Jahre gibt es hunderttausende Begegnungen. */
+const PAIR_FACTOR = 2 ** 26
+const pairKey = (a: number, b: number) => a * PAIR_FACTOR + b
+
 export function buildHeadToHead(history: ScoreHistoryEntry[]): HeadToHead {
-  const pairs = new Map<string, PairRecord>()
+  const pairs = new Map<number, PairRecord>()
   const names = new Map<number, string>()
   const byGame = new Map<number, ScoreHistoryEntry[]>()
   for (const e of history) {
@@ -58,7 +62,7 @@ export function buildHeadToHead(history: ScoreHistoryEntry[]): HeadToHead {
   }
 
   const record = (a: number, b: number) => {
-    const key = `${a}:${b}`
+    const key = pairKey(a, b)
     let r = pairs.get(key)
     if (!r) pairs.set(key, (r = { wins: 0, losses: 0, ties: 0, meetings: [] }))
     return r
@@ -81,7 +85,7 @@ export function buildHeadToHead(history: ScoreHistoryEntry[]): HeadToHead {
   // Bilanz je Spieler in einem Durchlauf über alle Paare (nicht je Spieler alle Paare: bei Hunderten Spielern zu langsam).
   const totals = new Map<number, { wins: number; losses: number; ties: number }>()
   for (const [key, r] of pairs) {
-    const id = Number(key.slice(0, key.indexOf(':')))
+    const id = Math.floor(key / PAIR_FACTOR)
     const total = totals.get(id) ?? { wins: 0, losses: 0, ties: 0 }
     total.wins += r.wins
     total.losses += r.losses
@@ -97,7 +101,7 @@ export function buildHeadToHead(history: ScoreHistoryEntry[]): HeadToHead {
     .filter((p) => p.wins + p.losses + p.ties > 0)
     .sort((a, b) => b.share - a.share || a.name.localeCompare(b.name, 'de'))
 
-  return { players, pair: (a, b) => pairs.get(`${a}:${b}`) }
+  return { players, pair: (a, b) => pairs.get(pairKey(a, b)) }
 }
 
 /** So viele gedachte Unentschieden fließen in die Farbe ein: wenige Spiele ergeben blassere Farben. */

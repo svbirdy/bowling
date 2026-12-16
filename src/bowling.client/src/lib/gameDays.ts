@@ -1,5 +1,6 @@
 import { buildEvenings, type EveningPlayer } from './evenings.ts'
 import type { Game, ScoreHistoryEntry } from './types.ts'
+import { pushTo } from './group.ts'
 
 export interface GameDay {
   /** ISO-Datum (YYYY-MM-DD) */
@@ -20,7 +21,7 @@ export const isRunning = (game: Game) => game.entries.some((e) => !e.isComplete)
 /** Fasst Spiele nach Spieltag zusammen, der neueste Tag zuerst. */
 export function groupGameDays(games: Game[]): GameDay[] {
   const byDate = new Map<string, Game[]>()
-  for (const g of games) byDate.set(g.playedOn, [...(byDate.get(g.playedOn) ?? []), g])
+  for (const g of games) pushTo(byDate, g.playedOn, g)
 
   return [...byDate.entries()]
     .sort(([a], [b]) => b.localeCompare(a))

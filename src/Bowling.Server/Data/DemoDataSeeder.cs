@@ -30,12 +30,20 @@ public sealed record DemoDataOptions(
     public static DemoDataOptions Large(DateOnly? endDate = null) =>
         new(Weeks: 520, EndDate: endDate, ExtraPlayers: 190, ExtraTeams: 22, MaxPlayersPerGame: 6);
 
+    /// <summary>
+    /// Belastungsprobe: 20 Jahre, gut 400 Spieler in 50 Teams. Zeigt, wo die Oberfläche bei „Alles“ an Grenzen stößt;
+    /// nicht Teil der Browsertests.
+    /// </summary>
+    public static DemoDataOptions Huge(DateOnly? endDate = null) =>
+        new(Weeks: 1040, EndDate: endDate, ExtraPlayers: 390, ExtraTeams: 47, MaxPlayersPerGame: 6);
+
     /// <summary>Optionen nach <see cref="SizeConfigKey"/>; unbekannte Werte sind ein Fehler.</summary>
     public static DemoDataOptions FromSize(string? size) => size?.Trim().ToLowerInvariant() switch
     {
         null or "" or "small" => new DemoDataOptions(),
         "large" => Large(),
-        _ => throw new InvalidOperationException($"Unbekannter Umfang der Demodaten: „{size}“ (erlaubt: small, large)."),
+        "huge" => Huge(),
+        _ => throw new InvalidOperationException($"Unbekannter Umfang der Demodaten: „{size}“ (erlaubt: small, large, huge)."),
     };
 }
 

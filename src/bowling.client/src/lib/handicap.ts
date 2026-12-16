@@ -1,5 +1,6 @@
 import type { DateRange } from './dateRange.ts'
 import type { ScoreHistoryEntry } from './types.ts'
+import { pushTo } from './group.ts'
 
 export interface HandicapSettings {
   /** Bezugswert: Wer im Schnitt so viel spielt, bekommt kein Handicap. */
@@ -114,24 +115,33 @@ export function handicapStandings(history: ScoreHistoryEntry[], range: DateRange
   // Siege nach Handicap je Spiel.
   const wins = new Map<number, number>()
   const byGame = new Map<number, HandicapGame[]>()
-  for (const g of inPeriod) if (g.handicap !== null) byGame.set(g.gameId, [...(byGame.get(g.gameId) ?? []), g])
+  for (const g of inPeriod) if (g.handicap !== null) pushTo(byGame, g.gameId, g)
   for (const entries of byGame.values()) {
     if (entries.length < 2) continue
     const best = Math.max(...entries.map((g) => g.score + g.handicap!))
     for (const g of entries) if (g.score + g.handicap! === best) wins.set(g.playerId, (wins.get(g.playerId) ?? 0) + 1)
   }
 
-  const players = new Map<number, string>()
-  for (const g of inPeriod) players.set(g.playerId, g.playerName)
+  // Einmal nach Spielern gruppieren statt je Spieler die ganze Historie zu durchsuchen: Über viele Jahre und hunderte
+  // Spieler wäre das sonst Spieler × Ergebnisse.
+  const ownGames = new Map<number, HandicapGame[]>()
+  for (const g of inPeriod) pushTo(ownGames, g.playerId, g)
+  const totals = new Map<number, { sum: number; games: number }>()
+  for (const e of history) {
+    const t = totals.get(e.playerId)
+    if (t) {
+      t.sum += e.score
+      t.games++
+    } else totals.set(e.playerId, { sum: e.score, games: 1 })
+  }
 
-  const rows = [...players].map(([playerId, playerName]): HandicapRow => {
-    const own = inPeriod.filter((g) => g.playerId === playerId)
+  const rows = [...ownGames].map(([playerId, own]): HandicapRow => {
     const rated = own.filter((g) => g.handicap !== null)
-    const all = history.filter((e) => e.playerId === playerId).map((e) => e.score)
-    const overallAverage = mean(all)
+    const total = totals.get(playerId)!
+    const overallAverage = total.sum / total.games
     return {
       playerId,
-      playerName,
+      playerName: own[own.length - 1].playerName,
       games: own.length,
       rated: rated.length,
       scratchAverage: round1(mean(own.map((g) => g.score))),
@@ -139,9 +149,9 @@ export function handicapStandings(history: ScoreHistoryEntry[], range: DateRange
       averageHandicap: rated.length ? round1(mean(rated.map((g) => g.handicap!))) : null,
       handicapAverage: rated.length ? round1(mean(rated.map((g) => g.score + g.handicap!))) : null,
       wins: wins.get(playerId) ?? 0,
-      nextHandicap: all.length >= s.minGames ? handicapFor(overallAverage, s) : null,
+      nextHandicap: total.games >= s.minGames ? handicapFor(overallAverage, s) : null,
       overallAverage: round1(overallAverage),
-      overallGames: all.length,
+      overallGames: total.games,
     }
   })
 

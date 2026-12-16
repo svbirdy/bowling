@@ -1,5 +1,6 @@
 import { combineFrameStats, summarizeFrames } from './frameStats.ts'
 import type { PlayerFrameStats, ScoreHistoryEntry } from './types.ts'
+import { pushTo } from './group.ts'
 
 /** Mindestzahl abgeschlossener Spiele, damit ein Profil aussagekräftig ist. */
 export const MIN_GAMES = 3
@@ -66,7 +67,7 @@ function standardDeviation(values: number[]): number {
 /** Siege und Spiele mit Gegnern je Spieler (Gleichstand zählt für alle Besten). */
 function winCounts(history: ScoreHistoryEntry[]) {
   const byGame = new Map<number, ScoreHistoryEntry[]>()
-  for (const e of history) byGame.set(e.gameId, [...(byGame.get(e.gameId) ?? []), e])
+  for (const e of history) pushTo(byGame, e.gameId, e)
 
   const counts = new Map<number, { played: number; won: number }>()
   for (const entries of byGame.values()) {
@@ -98,7 +99,7 @@ function profileValues(frames: PlayerFrameStats, scores: number[], wins: { playe
 export function buildProfiles(frames: PlayerFrameStats[], history: ScoreHistoryEntry[]): { players: PlayerProfile[]; group: ProfileValues | null } {
   const wins = winCounts(history)
   const scoresByPlayer = new Map<number, number[]>()
-  for (const e of history) scoresByPlayer.set(e.playerId, [...(scoresByPlayer.get(e.playerId) ?? []), e.score])
+  for (const e of history) pushTo(scoresByPlayer, e.playerId, e.score)
 
   const players = frames
     .filter((f) => f.games >= MIN_GAMES)
