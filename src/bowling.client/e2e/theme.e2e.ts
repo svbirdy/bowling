@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test'
 /** Wahl des Farbschemas in der Kopfleiste: Hell, Dunkel, System. */
 test('Farbschema: Wahl gilt sofort, bleibt nach dem Neuladen und „System“ folgt dem Betriebssystem', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' })
-  await page.goto('/#/stats')
+  await page.goto('/stats')
   const html = page.locator('html')
   const group = page.getByRole('radiogroup', { name: 'Farbschema' })
   const option = (name: string) => group.getByRole('radio', { name })
@@ -30,7 +30,7 @@ test('Farbschema: Wahl gilt sofort, bleibt nach dem Neuladen und „System“ fo
 
 test('Farbschema: per Tastatur wählbar', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light' })
-  await page.goto('/#/games')
+  await page.goto('/games')
   const option = (name: string) => page.getByRole('radiogroup', { name: 'Farbschema' }).getByRole('radio', { name })
   await option('System').focus()
   await page.keyboard.press('ArrowRight')

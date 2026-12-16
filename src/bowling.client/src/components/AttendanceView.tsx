@@ -151,7 +151,7 @@ export function AttendanceView({ history, range }: Props) {
                   </th>
                   {evenings.map((e) => (
                     <td key={e.date} className="attendance__count">
-                      <a href={`#/games/${e.firstGameId}`} title={`${formatDate(e.date)} · ${e.players} Spieler · ${e.games} ${e.games === 1 ? 'Spiel' : 'Spiele'}`}>
+                      <a href={`/games/${e.firstGameId}`} title={`${formatDate(e.date)} · ${e.players} Spieler · ${e.games} ${e.games === 1 ? 'Spiel' : 'Spiele'}`}>
                         {e.players}
                       </a>
                     </td>
@@ -179,7 +179,7 @@ function Cell({ cell, date, name }: { cell: AttendanceCell; date: string; name: 
       className="attendance__mark"
       // backgroundColor statt background: Die Kurzform würde background-clip aus dem CSS zurücksetzen.
       style={{ backgroundColor: shade }}
-      href={`#/games/${cell.firstGameId}`}
+      href={`/games/${cell.firstGameId}`}
       title={`${formatDate(date)}: ${name} · ${cell.games} ${cell.games === 1 ? 'Spiel' : 'Spiele'} · Ø ${formatNumber(cell.average)}`}
     >
       <span className="visually-hidden">

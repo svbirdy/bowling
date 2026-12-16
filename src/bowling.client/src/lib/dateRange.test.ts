@@ -16,8 +16,8 @@ describe('Zeitraum: einzelne Jahre', () => {
   })
 
   it('steht in der URL und wird von dort gelesen', () => {
-    expect(statsHref('overview', '2019')).toBe('#/stats?zeitraum=2019')
-    expect(parseRoute('#/stats/duels?zeitraum=2019')).toEqual({ name: 'stats', tab: 'duels', range: '2019' })
-    expect(parseRoute('#/players/3?zeitraum=2019')).toEqual({ name: 'player', id: 3, range: '2019' })
+    expect(statsHref('overview', '2019')).toBe('/stats?zeitraum=2019')
+    expect(parseRoute('/stats/duels?zeitraum=2019')).toEqual({ name: 'stats', tab: 'duels', range: '2019' })
+    expect(parseRoute('/players/3?zeitraum=2019')).toEqual({ name: 'player', id: 3, range: '2019' })
   })
 })

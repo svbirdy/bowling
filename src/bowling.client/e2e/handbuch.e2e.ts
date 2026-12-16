@@ -24,7 +24,7 @@ type Bild = {
   datei: string
   /** Handbuchseiten, die das Bild einbinden müssen */
   seiten: [Seite, ...Seite[]]
-  hash: string | ((request: APIRequestContext) => Promise<string>)
+  url: string | ((request: APIRequestContext) => Promise<string>)
   prepare?: (page: Page) => Promise<void>
   handy?: boolean
   dunkel?: boolean
@@ -36,7 +36,7 @@ async function spiel(request: APIRequestContext, fertig: boolean) {
   const { items } = (await (await request.get('/api/games')).json()) as Spiele
   const game = items.find((g) => g.entries.length > 1 && g.entries.every((e) => e.isComplete) === fertig)
   if (!game) throw new Error(`Kein ${fertig ? 'abgeschlossenes' : 'laufendes'} Spiel mit mehreren Spielern in den Demodaten`)
-  return `#/games/${game.id}`
+  return `/games/${game.id}`
 }
 
 /** Je Statistik-Reiter ein Bild: Ein neuer Reiter in STATS_PATHS braucht hier einen Eintrag und einen Abschnitt im Handbuch. */
@@ -52,20 +52,20 @@ const statistik: Record<StatsTab, string> = {
   handicap: 'statistik-handicap',
 }
 
-const statistikBild = (tab: StatsTab): Bild => ({ datei: statistik[tab], seiten: ['Statistik'], hash: `#${STATS_PATHS[tab]}` })
+const statistikBild = (tab: StatsTab): Bild => ({ datei: statistik[tab], seiten: ['Statistik'], url: STATS_PATHS[tab] })
 
 /** Bilder je Route; jede Route braucht mindestens eines. */
 const bilder: Record<Route['name'], [Bild, ...Bild[]]> = {
   games: [
-    { datei: 'spieleliste', seiten: ['Home', 'Spiele'], hash: '#/games' },
-    { datei: 'spieleliste-handy', seiten: ['Bedienung'], hash: '#/games', handy: true },
-    { datei: 'dunkel', seiten: ['Bedienung'], hash: '#/games', dunkel: true },
+    { datei: 'spieleliste', seiten: ['Home', 'Spiele'], url: '/games' },
+    { datei: 'spieleliste-handy', seiten: ['Bedienung'], url: '/games', handy: true },
+    { datei: 'dunkel', seiten: ['Bedienung'], url: '/games', dunkel: true },
   ],
   'new-game': [
     {
       datei: 'neues-spiel',
       seiten: ['Spiel-erfassen'],
-      hash: '#/games/new',
+      url: '/games/new',
       prepare: async (page) => {
         await page.getByRole('button', { name: /^Aufstellung vom letzten Spiel/ }).click()
         await page.getByRole('button', { name: '9', exact: true }).click()
@@ -73,11 +73,11 @@ const bilder: Record<Route['name'], [Bild, ...Bild[]]> = {
     },
   ],
   game: [
-    { datei: 'spielzettel-laufend', seiten: ['Spiel-erfassen'], hash: (r) => spiel(r, false) },
+    { datei: 'spielzettel-laufend', seiten: ['Spiel-erfassen'], url: (r) => spiel(r, false) },
     {
       datei: 'spielzettel-handy',
       seiten: ['Spiel-erfassen'],
-      hash: (r) => spiel(r, false),
+      url: (r) => spiel(r, false),
       handy: true,
       // Oben stehen Datum und Spielerauswahl; das Bild soll Tastenfeld und Spielzettel zeigen.
       prepare: (page) =>
@@ -86,14 +86,14 @@ const bilder: Record<Route['name'], [Bild, ...Bild[]]> = {
           window.scrollTo(0, el.getBoundingClientRect().top + window.scrollY - topbar - 8)
         }),
     },
-    { datei: 'spielzettel-abgeschlossen', seiten: ['Spiel-erfassen'], hash: (r) => spiel(r, true) },
+    { datei: 'spielzettel-abgeschlossen', seiten: ['Spiel-erfassen'], url: (r) => spiel(r, true) },
   ],
-  players: [{ datei: 'spielerliste', seiten: ['Spieler-und-Teams'], hash: '#/players' }],
+  players: [{ datei: 'spielerliste', seiten: ['Spieler-und-Teams'], url: '/players' }],
   player: [
     {
       datei: 'spielerseite',
       seiten: ['Spieler-und-Teams'],
-      hash: async (request) => `#/players/${(await (await request.get('/api/players')).json())[0].id}`,
+      url: async (request) => `/players/${(await (await request.get('/api/players')).json())[0].id}`,
     },
   ],
   stats: [statistikBild('overview'), ...(Object.keys(STATS_PATHS) as StatsTab[]).filter((t) => t !== 'overview').map(statistikBild)],
@@ -113,7 +113,7 @@ async function waitUntilLoaded(page: Page) {
 
 test.beforeAll(() => mkdirSync(BILDER, { recursive: true }))
 
-for (const { datei, seiten, hash, prepare, handy, dunkel } of alleBilder) {
+for (const { datei, seiten, url, prepare, handy, dunkel } of alleBilder) {
   test.describe(datei, () => {
     if (handy) test.use({ viewport: { width: 412, height: 915 }, deviceScaleFactor: 2, isMobile: true, hasTouch: true })
 
@@ -122,7 +122,7 @@ for (const { datei, seiten, hash, prepare, handy, dunkel } of alleBilder) {
         expect(seiteLesen(seite), `${seite}.md bindet bilder/${datei}.png ein`).toContain(`(bilder/${datei}.png)`)
       }
       await page.emulateMedia({ colorScheme: dunkel ? 'dark' : 'light' })
-      await page.goto(`/${typeof hash === 'string' ? hash : await hash(request)}`)
+      await page.goto(typeof url === 'string' ? url : await url(request))
       await waitUntilLoaded(page)
       if (prepare) await prepare(page)
       // Diagramme zeichnen nach dem Laden noch; ohne Animation (reducedMotion) reicht ein Bild ohne Bewegung.

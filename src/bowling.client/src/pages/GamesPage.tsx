@@ -120,7 +120,7 @@ export function GamesPage({ playerId, period }: Props) {
             <PlayerOptions players={players.data ?? []} />
           </select>
           <PeriodJump period={period} years={years} onChange={(p) => navigate(gamesHref(playerId, p))} />
-          <a className="button button--primary" href="#/games/new">
+          <a className="button button--primary" href="/games/new">
             + Neues Spiel
           </a>
         </div>
@@ -141,7 +141,7 @@ export function GamesPage({ playerId, period }: Props) {
           </div>
         ) : playerId === undefined ? (
           <div className="empty">
-            Noch keine Spiele erfasst. <a href="#/games/new">Jetzt das erste Spiel anlegen</a>.
+            Noch keine Spiele erfasst. <a href="/games/new">Jetzt das erste Spiel anlegen</a>.
           </div>
         ) : (
           <div className="empty">
@@ -172,7 +172,7 @@ export function GamesPage({ playerId, period }: Props) {
                   </span>
                 </span>
                 {/* Sichtbar reicht „Weiterspielen“ neben dem Spiel; für Screenreader-Linklisten muss das Spiel im Namen stehen. */}
-                <a className="button button--primary" href={`#/games/${game.id}`}>
+                <a className="button button--primary" href={`/games/${game.id}`}>
                   Weiterspielen
                   <span className="visually-hidden">
                     : Spiel {number} vom {formatDate(game.playedOn)}
@@ -341,7 +341,7 @@ function GameCard({ game, number, showLocation }: { game: Game; number: number; 
   const best = complete.length > 1 && complete.length === game.entries.length ? Math.max(...complete.map((e) => e.score)) : null
 
   return (
-    <a className="card game-card" href={`#/games/${game.id}`}>
+    <a className="card game-card" href={`/games/${game.id}`}>
       <div className="game-card__head">
         <strong>Spiel {number}</strong>
         {showLocation && game.location && <span className="muted">{game.location}</span>}

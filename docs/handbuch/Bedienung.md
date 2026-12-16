@@ -6,8 +6,9 @@ Die Kopfleiste führt zu den vier Bereichen [Spiele](Spiele.md), [Neues Spiel](S
 [Spieler](Spieler-und-Teams.md) und [Statistik](Statistik.md). Ein Klick auf das Logo führt zur Spieleliste.
 
 Jede Ansicht hat eine eigene Adresse, auch ein Statistik-Reiter mit gewähltem Zeitraum, ein gefilterter Ausschnitt der
-Spieleliste oder ein einzelnes Spiel. Ihr könnt sie als Lesezeichen speichern oder als Link verschicken; die
-Zurück-Taste des Browsers funktioniert wie gewohnt.
+Spieleliste oder ein einzelnes Spiel, etwa `http://bowlingrechner:5080/stats/teams?zeitraum=2025`. Ihr könnt sie als
+Lesezeichen speichern oder als Link verschicken; die Zurück-Taste des Browsers funktioniert wie gewohnt. Ältere
+Lesezeichen mit `#` in der Adresse (`…:5080/#/stats`) funktionieren weiter.
 
 ## Farbschema
 

@@ -63,16 +63,16 @@ describe('gameMonths', () => {
 
 describe('Spieleliste in der URL', () => {
   it('liest Spieler und Zeitraum und lässt ungültige Werte weg', () => {
-    expect(parseRoute('#/games?spieler=3&ab=2025-03')).toEqual({ name: 'games', playerId: 3, period: '2025-03' })
-    expect(parseRoute('#/games?ab=2025')).toEqual({ name: 'games', period: '2025' })
-    expect(parseRoute('#/games?ab=2025-3')).toEqual({ name: 'games' })
-    expect(parseRoute('#/games')).toEqual({ name: 'games' })
+    expect(parseRoute('/games?spieler=3&ab=2025-03')).toEqual({ name: 'games', playerId: 3, period: '2025-03' })
+    expect(parseRoute('/games?ab=2025')).toEqual({ name: 'games', period: '2025' })
+    expect(parseRoute('/games?ab=2025-3')).toEqual({ name: 'games' })
+    expect(parseRoute('/games')).toEqual({ name: 'games' })
   })
 
   it('baut Links mit Spieler und Zeitraum', () => {
-    expect(gamesHref()).toBe('#/games')
-    expect(gamesHref(3)).toBe('#/games?spieler=3')
-    expect(gamesHref(undefined, '2025')).toBe('#/games?ab=2025')
-    expect(gamesHref(3, '2025-03')).toBe('#/games?spieler=3&ab=2025-03')
+    expect(gamesHref()).toBe('/games')
+    expect(gamesHref(3)).toBe('/games?spieler=3')
+    expect(gamesHref(undefined, '2025')).toBe('/games?ab=2025')
+    expect(gamesHref(3, '2025-03')).toBe('/games?spieler=3&ab=2025-03')
   })
 })

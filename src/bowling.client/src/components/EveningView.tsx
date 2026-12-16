@@ -220,7 +220,7 @@ function EveningTable({ evening, range }: { evening: Evening; range: RangeKey })
             {evening.rounds.map((games, i) => (
               <th key={games[0]} className="num">
                 {games.length === 1 ? (
-                  <a href={`#/games/${games[0]}`} title="Spielzettel öffnen">
+                  <a href={`/games/${games[0]}`} title="Spielzettel öffnen">
                     Spiel {i + 1}
                   </a>
                 ) : (
@@ -263,7 +263,7 @@ function EveningTable({ evening, range }: { evening: Evening; range: RangeKey })
 function EveningScore({ score, best, gameId }: { score: number | null; best: boolean; gameId: number | null }) {
   if (score === null) return <span className="muted">–</span>
   const text = best ? <strong className="score-best">{score}</strong> : score
-  return gameId === null ? text : <a href={`#/games/${gameId}`} title="Spielzettel öffnen">{text}</a>
+  return gameId === null ? text : <a href={`/games/${gameId}`} title="Spielzettel öffnen">{text}</a>
 }
 
 const numberLabel = (n: number) => (n === MAX_GAME_NUMBER ? `${n}. Spiel und später` : `${n}. Spiel`)

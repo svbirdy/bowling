@@ -68,7 +68,7 @@ export function PlayerPage({ playerId, range }: Props) {
   if (players.data && !player) {
     return (
       <section className="stack">
-        <a className="back-link" href="#/players">
+        <a className="back-link" href="/players">
           ← Alle Spieler
         </a>
         <div className="alert">Diesen Spieler gibt es nicht (mehr).</div>
@@ -80,7 +80,7 @@ export function PlayerPage({ playerId, range }: Props) {
     <section className="stack">
       <div className="page-header">
         <div className="stack stack--tight">
-          <a className="back-link" href="#/players">
+          <a className="back-link" href="/players">
             ← Alle Spieler
           </a>
           <div className="row row--wrap">
@@ -288,7 +288,7 @@ function MilestonesCard({ records, playerId, isFiltered }: { records: RecordBook
                     – {formatNumber(entry.value)} {category.unit}
                   </span>
                 </span>
-                <a className="milestone-feed__date" href={`#/games/${entry.gameId}`}>
+                <a className="milestone-feed__date" href={`/games/${entry.gameId}`}>
                   {formatDate(entry.playedOn)}
                 </a>
               </li>
@@ -310,7 +310,7 @@ function MilestonesCard({ records, playerId, isFiltered }: { records: RecordBook
                   {e.title}
                   <span className="muted small"> – {e.detail}</span>
                 </span>
-                <a className="milestone-feed__date" href={`#/games/${e.gameId}`}>
+                <a className="milestone-feed__date" href={`/games/${e.gameId}`}>
                   {formatDate(e.playedOn)}
                 </a>
               </li>
@@ -352,7 +352,7 @@ function RecentGames({ games }: { games: PlayerGame[] }) {
               <td className="num">{g.score === best ? <strong className="score-best">{g.score}</strong> : g.score}</td>
               <td className="num">{g.participants > 1 ? `${g.rank}. von ${g.participants}` : <span className="muted">allein</span>}</td>
               <td className="num">
-                <a href={`#/games/${g.gameId}`}>Spielzettel</a>
+                <a href={`/games/${g.gameId}`}>Spielzettel</a>
               </td>
             </tr>
           ))}

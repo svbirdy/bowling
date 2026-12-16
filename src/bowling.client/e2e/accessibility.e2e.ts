@@ -7,13 +7,13 @@ import { baseUrl, type Dataset } from './servers.ts'
 const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa']
 
 /**
- * Eine zu prüfende Seite: fester Hash oder einer, der erst aus den Demodaten ermittelt wird (z. B. eine ID). Varianten
+ * Eine zu prüfende Seite: feste Adresse oder eine, die erst aus den Demodaten ermittelt wird (z. B. eine ID). Varianten
  * (aufgeklappte Listen, Suche) bringen die Seite mit prepare in den gewünschten Zustand; only beschränkt sie auf einen
  * Datenbestand, etwa wenn Suchfelder und gekürzte Listen erst bei vielen Spielern erscheinen.
  */
 type PageUnderTest = {
   name: string
-  hash: string | ((request: APIRequestContext) => Promise<string>)
+  url: string | ((request: APIRequestContext) => Promise<string>)
   prepare?: (page: Page) => Promise<void>
   only?: Dataset
 }
@@ -34,7 +34,7 @@ async function finishedGame(request: APIRequestContext) {
   const { items } = (await (await request.get('/api/games')).json()) as { items: { id: number; entries: { isComplete: boolean }[] }[] }
   const game = items.find((g) => g.entries.length > 0 && g.entries.every((e) => e.isComplete))
   if (!game) throw new Error('Kein abgeschlossenes Spiel in den Demodaten')
-  return `#/games/${game.id}`
+  return `/games/${game.id}`
 }
 
 /**
@@ -44,14 +44,14 @@ async function finishedGame(request: APIRequestContext) {
  */
 const pages: Record<Route['name'], PageUnderTest[]> = {
   games: [
-    { name: 'Spieleliste', hash: '#/games' },
-    { name: 'Spieleliste, alle laufenden Spiele', hash: '#/games', only: 'large', prepare: (page) => expand(page, /^Alle \d+ anzeigen$/) },
+    { name: 'Spieleliste', url: '/games' },
+    { name: 'Spieleliste, alle laufenden Spiele', url: '/games', only: 'large', prepare: (page) => expand(page, /^Alle \d+ anzeigen$/) },
   ],
   'new-game': [
-    { name: 'Neues Spiel', hash: '#/games/new' },
+    { name: 'Neues Spiel', url: '/games/new' },
     {
       name: 'Neues Spiel, Spielersuche mit allen Treffern',
-      hash: '#/games/new',
+      url: '/games/new',
       only: 'large',
       prepare: async (page) => {
         await page.getByRole('searchbox', { name: 'Spieler suchen' }).fill('a')
@@ -62,20 +62,20 @@ const pages: Record<Route['name'], PageUnderTest[]> = {
   game: [
     {
       name: 'Spielzettel',
-      hash: async (request) => `#/games/${(await (await request.get('/api/games')).json()).items[0].id}`,
+      url: async (request) => `/games/${(await (await request.get('/api/games')).json()).items[0].id}`,
     },
-    { name: 'Spielzettel, abgeschlossen', hash: finishedGame },
+    { name: 'Spielzettel, abgeschlossen', url: finishedGame },
     {
       name: 'Spielzettel, abgeschlossen, zum Bearbeiten freigegeben',
-      hash: finishedGame,
+      url: finishedGame,
       prepare: (page) => page.getByRole('button', { name: 'Bearbeiten', exact: true }).click(),
     },
   ],
   players: [
-    { name: 'Spieler', hash: '#/players' },
+    { name: 'Spieler', url: '/players' },
     {
       name: 'Spieler, gefiltert',
-      hash: '#/players',
+      url: '/players',
       only: 'large',
       prepare: async (page) => {
         await page.getByRole('searchbox', { name: 'Spieler suchen' }).fill('er')
@@ -84,7 +84,7 @@ const pages: Record<Route['name'], PageUnderTest[]> = {
     },
     {
       name: 'Spieler, ehemalige und alle Teams',
-      hash: '#/players',
+      url: '/players',
       only: 'large',
       prepare: async (page) => {
         await page.getByRole('combobox', { name: 'Nach Aktivität filtern' }).selectOption({ label: 'Länger nicht gespielt' })
@@ -95,14 +95,14 @@ const pages: Record<Route['name'], PageUnderTest[]> = {
   player: [
     {
       name: 'Spielerseite',
-      hash: async (request) => `#/players/${(await (await request.get('/api/players')).json())[0].id}`,
+      url: async (request) => `/players/${(await (await request.get('/api/players')).json())[0].id}`,
     },
   ],
   stats: [
-    ...Object.entries(STATS_PATHS).map(([tab, path]) => ({ name: `Statistik: ${tab}`, hash: `#${path}` })),
+    ...Object.entries(STATS_PATHS).map(([tab, path]) => ({ name: `Statistik: ${tab}`, url: path })),
     {
       name: 'Statistik: overview, alle Spieler aufgeklappt',
-      hash: `#${STATS_PATHS.overview}`,
+      url: STATS_PATHS.overview,
       only: 'large',
       prepare: async (page) => {
         // Formkurve, Spielervergleich, Verteilung und Tabelle: jede Liste ganz zeigen, sobald alle geladen sind.
@@ -113,7 +113,7 @@ const pages: Record<Route['name'], PageUnderTest[]> = {
     },
     {
       name: 'Statistik: teams, alle Teams aufgeklappt',
-      hash: `#${STATS_PATHS.teams}`,
+      url: STATS_PATHS.teams,
       only: 'large',
       prepare: async (page) => {
         // Teamschnitt, Verlauf und Tabelle: jede Liste ganz zeigen.
@@ -124,7 +124,7 @@ const pages: Record<Route['name'], PageUnderTest[]> = {
     },
     {
       name: 'Statistik: attendance, ältere Abende',
-      hash: `#${STATS_PATHS.attendance}`,
+      url: STATS_PATHS.attendance,
       only: 'large',
       prepare: async (page) => {
         const range = page.getByText(/^.* – .* · Abende \d+–\d+ von \d+$/)
@@ -135,7 +135,7 @@ const pages: Record<Route['name'], PageUnderTest[]> = {
     },
     {
       name: 'Statistik: duels, Matrix aus der Suche ergänzt',
-      hash: `#${STATS_PATHS.duels}`,
+      url: STATS_PATHS.duels,
       only: 'large',
       prepare: async (page) => {
         const search = page.getByRole('searchbox', { name: 'Spieler suchen' })
@@ -192,12 +192,12 @@ for (const { dataset, suffix } of datasets) {
     // Aufgeklappte Listen mit Hunderten Spielern: axe braucht für so große Seiten länger.
     if (dataset === 'large') test.slow()
 
-    for (const { name, hash, prepare, only } of Object.values(pages).flat()) {
+    for (const { name, url, prepare, only } of Object.values(pages).flat()) {
       if (only && only !== dataset) continue
       for (const { colorScheme, label } of schemes) {
         test(`${name} (${label}${suffix}) erfüllt WCAG AA`, async ({ page, request }) => {
           await page.emulateMedia({ colorScheme })
-          await page.goto(`/${typeof hash === 'string' ? hash : await hash(request)}`)
+          await page.goto(typeof url === 'string' ? url : await url(request))
           await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
           if (prepare) {
             await waitUntilLoaded(page)

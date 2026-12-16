@@ -144,7 +144,7 @@ function TeamsTab({ range }: TabProps) {
       {teams.error && <div className="alert">{teams.error.message}</div>}
       {teams.data?.length === 0 && (
         <div className="empty">
-          Noch keine Teams angelegt. Teams lassen sich auf der <a href="#/players">Spielerseite</a> anlegen und zuordnen.
+          Noch keine Teams angelegt. Teams lassen sich auf der <a href="/players">Spielerseite</a> anlegen und zuordnen.
         </div>
       )}
       {!!teams.data?.length && (

@@ -293,7 +293,7 @@ function PairDetail({ h2h, a, b, onSwap }: { h2h: HeadToHead; a: number; b: numb
                   return (
                     <tr key={m.gameId}>
                       <td>
-                        <a href={`#/games/${m.gameId}`}>{formatDate(m.playedOn)}</a>
+                        <a href={`/games/${m.gameId}`}>{formatDate(m.playedOn)}</a>
                       </td>
                       <td className="num">{d > 0 ? <strong>{m.scoreA}</strong> : m.scoreA}</td>
                       <td className="num">{d < 0 ? <strong>{m.scoreB}</strong> : m.scoreB}</td>

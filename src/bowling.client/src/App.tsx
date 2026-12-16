@@ -13,10 +13,10 @@ import { PlayersPage } from './pages/PlayersPage.tsx'
 import { StatsPage } from './pages/StatsPage.tsx'
 
 const navItems: { href: string; label: string; active: (r: Route) => boolean }[] = [
-  { href: '#/games', label: 'Spiele', active: (r) => r.name === 'games' || r.name === 'game' },
-  { href: '#/games/new', label: 'Neues Spiel', active: (r) => r.name === 'new-game' },
-  { href: '#/players', label: 'Spieler', active: (r) => r.name === 'players' || r.name === 'player' },
-  { href: '#/stats', label: 'Statistik', active: (r) => r.name === 'stats' },
+  { href: '/games', label: 'Spiele', active: (r) => r.name === 'games' || r.name === 'game' },
+  { href: '/games/new', label: 'Neues Spiel', active: (r) => r.name === 'new-game' },
+  { href: '/players', label: 'Spieler', active: (r) => r.name === 'players' || r.name === 'player' },
+  { href: '/stats', label: 'Statistik', active: (r) => r.name === 'stats' },
 ]
 
 function Page({ route }: { route: Route }) {
@@ -64,7 +64,7 @@ export default function App() {
   return (
     <div className="app">
       <header className="topbar" ref={topbar}>
-        <a className="brand" href="#/games">
+        <a className="brand" href="/games">
           <img className="brand__logo" src="/logo.svg" alt="BHDQ Bowling World" width={56} height={41} />
           <span className="brand__text">Bowling</span>
         </a>

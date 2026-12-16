@@ -46,7 +46,7 @@ export function RecordsView({ records, isFiltered = false }: Props) {
                     <span className="record-list__value">
                       {formatNumber(e.value)}
                     </span>
-                    <a className="record-list__date" href={`#/games/${e.gameId}`} title={`Zum Spiel vom ${formatDate(e.playedOn)}`}>
+                    <a className="record-list__date" href={`/games/${e.gameId}`} title={`Zum Spiel vom ${formatDate(e.playedOn)}`}>
                       {formatShortDate(e.playedOn)}
                     </a>
                   </li>
@@ -108,7 +108,7 @@ export function RecordsView({ records, isFiltered = false }: Props) {
                           <td key={d.key} className="milestone-table__cell">
                             {m ? (
                               <a
-                                href={`#/games/${m.firstGameId}`}
+                                href={`/games/${m.firstGameId}`}
                                 title={
                                   `${d.title} – ${d.description}. ` +
                                   (m.lastGameId === m.firstGameId
@@ -151,7 +151,7 @@ function MilestoneFeed({ events, definitions }: { events: MilestoneEvent[]; defi
             <strong>{e.playerName}</strong> · {e.title}
             <span className="muted small"> – {e.detail}</span>
           </span>
-          <a className="milestone-feed__date" href={`#/games/${e.gameId}`}>
+          <a className="milestone-feed__date" href={`/games/${e.gameId}`}>
             {formatDate(e.playedOn)}
           </a>
         </li>
