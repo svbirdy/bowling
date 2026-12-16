@@ -4,10 +4,15 @@ import { MILESTONE_ICONS } from '../lib/milestones.ts'
 import { MilestoneLegend } from './MilestoneLegend.tsx'
 import { playerHref } from '../lib/router.ts'
 import type { MilestoneDefinition, MilestoneEvent, RecordBook } from '../lib/types.ts'
+import { SEARCH_FROM } from '../lib/playerSearch.ts'
+import { PlayerFilter } from './PlayerFilter.tsx'
 import { ScrollTable } from './ScrollTable.tsx'
 
 /** Länge der Liste „Neueste Meilensteine“; so viele Ereignisse genügen vom Server. */
 export const FEED_LENGTH = 12
+
+/** So viele Spieler zeigt die Meilenstein-Tabelle ohne Suche */
+const TABLE_ROWS = 25
 
 interface Props {
   records: RecordBook
@@ -17,6 +22,8 @@ interface Props {
 
 /** Bestenlisten, neueste Meilensteine und die Meilenstein-Übersicht je Spieler. */
 export function RecordsView({ records, isFiltered = false }: Props) {
+  // Bei vielen Spielern die mit den meisten Spielen zuerst: Die gekürzte Tabelle zeigt nur die ersten.
+  const tablePlayers = records.players.length < SEARCH_FROM ? records.players : [...records.players].sort((a, b) => b.games - a.games)
   const feed = records.events.slice(-FEED_LENGTH).reverse()
 
   return (
@@ -58,70 +65,75 @@ export function RecordsView({ records, isFiltered = false }: Props) {
         {feed.length === 0 ? <p className="muted small note">Noch keine Meilensteine erreicht.</p> : <MilestoneFeed events={feed} definitions={records.definitions} />}
       </div>
 
-      <ScrollTable className="card" label="Meilensteine je Spieler">
-        <div className="table-caption">
-          <h2>Meilensteine je Spieler</h2>
-          <span className="muted small">
-            Datum des ersten Erreichens · ×n = wie oft insgesamt{isFiltered && ' · immer über alle Spiele, unabhängig vom Zeitraum'}
-          </span>
-        </div>
-        <MilestoneLegend definitions={records.definitions} />
-        <table className="table milestone-table">
-          <thead>
-            <tr>
-              <th>Spieler</th>
-              <th className="num">Spiele</th>
-              {records.definitions.map((d) => (
-                <th key={d.key} className="milestone-table__col" title={d.description}>
-                  <span className="badge" aria-hidden="true">
-                    {MILESTONE_ICONS[d.key]}
-                  </span>
-                  <span>{d.title}</span>
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {records.players.map((p) => {
-              const reached = new Map(p.milestones.map((m) => [m.key, m]))
-              return (
-                <tr key={p.playerId}>
-                  <td>
-                    <a className="player-link" href={playerHref(p.playerId)}>
-                      <strong>{p.playerName}</strong>
-                    </a>
-                  </td>
-                  <td className="num">{p.games}</td>
-                  {records.definitions.map((d) => {
-                    const m = reached.get(d.key)
-                    return (
-                      <td key={d.key} className="milestone-table__cell">
-                        {m ? (
-                          <a
-                            href={`#/games/${m.firstGameId}`}
-                            title={
-                              `${d.title} – ${d.description}. ` +
-                              (m.lastGameId === m.firstGameId
-                                ? `Erreicht am ${formatDate(m.firstOn)}: ${m.lastDetail}`
-                                : `Zuerst am ${formatDate(m.firstOn)}, zuletzt am ${formatDate(m.lastOn)}: ${m.lastDetail}`) +
-                              (m.count > 1 ? ` · ${m.count}× insgesamt` : '')
-                            }
-                          >
-                            {formatShortDate(m.firstOn)}
-                            {m.count > 1 && <span className="muted small"> ×{m.count}</span>}
-                          </a>
-                        ) : (
-                          <span className="muted">–</span>
-                        )}
-                      </td>
-                    )
-                  })}
+      <PlayerFilter items={tablePlayers} name={(p) => p.playerName} limit={TABLE_ROWS} barInside>
+        {(players, bar) => (
+          <ScrollTable className="card" label="Meilensteine je Spieler">
+            <div className="table-caption">
+              <h2>Meilensteine je Spieler</h2>
+              <span className="muted small">
+                Datum des ersten Erreichens · ×n = wie oft insgesamt{isFiltered && ' · immer über alle Spiele, unabhängig vom Zeitraum'}
+              </span>
+            </div>
+            {bar}
+            <MilestoneLegend definitions={records.definitions} />
+            <table className="table milestone-table">
+              <thead>
+                <tr>
+                  <th>Spieler</th>
+                  <th className="num">Spiele</th>
+                  {records.definitions.map((d) => (
+                    <th key={d.key} className="milestone-table__col" title={d.description}>
+                      <span className="badge" aria-hidden="true">
+                        {MILESTONE_ICONS[d.key]}
+                      </span>
+                      <span>{d.title}</span>
+                    </th>
+                  ))}
                 </tr>
-              )
-            })}
-          </tbody>
-        </table>
-      </ScrollTable>
+              </thead>
+              <tbody>
+                {players.map((p) => {
+                  const reached = new Map(p.milestones.map((m) => [m.key, m]))
+                  return (
+                    <tr key={p.playerId}>
+                      <td>
+                        <a className="player-link" href={playerHref(p.playerId)}>
+                          <strong>{p.playerName}</strong>
+                        </a>
+                      </td>
+                      <td className="num">{p.games}</td>
+                      {records.definitions.map((d) => {
+                        const m = reached.get(d.key)
+                        return (
+                          <td key={d.key} className="milestone-table__cell">
+                            {m ? (
+                              <a
+                                href={`#/games/${m.firstGameId}`}
+                                title={
+                                  `${d.title} – ${d.description}. ` +
+                                  (m.lastGameId === m.firstGameId
+                                    ? `Erreicht am ${formatDate(m.firstOn)}: ${m.lastDetail}`
+                                    : `Zuerst am ${formatDate(m.firstOn)}, zuletzt am ${formatDate(m.lastOn)}: ${m.lastDetail}`) +
+                                  (m.count > 1 ? ` · ${m.count}× insgesamt` : '')
+                                }
+                              >
+                                {formatShortDate(m.firstOn)}
+                                {m.count > 1 && <span className="muted small"> ×{m.count}</span>}
+                              </a>
+                            ) : (
+                              <span className="muted">–</span>
+                            )}
+                          </td>
+                        )
+                      })}
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </ScrollTable>
+        )}
+      </PlayerFilter>
     </div>
   )
 }

@@ -12,7 +12,8 @@ public sealed record InfoDto(
     string Environment,
     string Framework);
 
-public sealed record PlayerDto(int Id, string Name, int? TeamId, string? TeamName, DateTime CreatedAtUtc, int GamesPlayed);
+/// <param name="LastPlayedOn">Datum des letzten Spiels (auch laufende); <c>null</c>, wenn der Spieler noch nie gespielt hat.</param>
+public sealed record PlayerDto(int Id, string Name, int? TeamId, string? TeamName, DateTime CreatedAtUtc, int GamesPlayed, DateOnly? LastPlayedOn);
 
 /// <summary>Spieler anlegen/ändern. <c>TeamId = null</c> bedeutet: keinem Team zugeordnet.</summary>
 public sealed record SavePlayerRequest(string? Name, int? TeamId);

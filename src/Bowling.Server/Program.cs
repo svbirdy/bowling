@@ -30,7 +30,8 @@ using (var scope = app.Services.CreateScope())
     if (app.Configuration.GetValue<bool>(DemoDataSeeder.ConfigKey))
     {
         var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Bowling");
-        if (await DemoDataSeeder.SeedAsync(db) is { } seeded)
+        var options = DemoDataOptions.FromSize(app.Configuration[DemoDataOptions.SizeConfigKey]);
+        if (await DemoDataSeeder.SeedAsync(db, options) is { } seeded)
         {
             logger.LogInformation(
                 "Demodaten angelegt: {Teams} Teams, {Players} Spieler, {Games} Spiele, {Entries} Spielzettel.",

@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Chart } from 'react-chartjs-2'
 import type { ChartData, ChartOptions } from 'chart.js'
 import { formatNumber } from '../lib/format.ts'
@@ -6,6 +6,9 @@ import type { PlayerStats } from '../lib/types.ts'
 import { useChartColors } from '../lib/theme.ts'
 
 const ROW_HEIGHT = 36
+
+/** So viele Spieler zeigt das Diagramm, bis man alle anfordert */
+const MAX_ROWS = 20
 
 interface Props {
   stats: PlayerStats[]
@@ -17,13 +20,16 @@ interface Props {
  */
 export function PlayerComparisonChart({ stats }: Props) {
   const colors = useChartColors()
-  const rows = useMemo(
+  const [showAll, setShowAll] = useState(false)
+  const ranked = useMemo(
     () =>
       stats
         .filter((s) => s.gamesCompleted > 0 && s.average !== null && s.best !== null && s.worst !== null)
         .sort((a, b) => b.average! - a.average!),
     [stats],
   )
+  // Bei vielen Spielern zunächst nur die besten: sonst wird das Diagramm mehrere Bildschirme hoch.
+  const rows = useMemo(() => (showAll ? ranked : ranked.slice(0, MAX_ROWS)), [ranked, showAll])
 
   const chart = useMemo(() => {
     const data: ChartData<'bar' | 'line', unknown[], string> = {
@@ -93,8 +99,16 @@ export function PlayerComparisonChart({ stats }: Props) {
       <div className="chart-header">
         <div>
           <h2>Spielervergleich</h2>
-          <span className="muted small">Je länger der Balken, desto stärker schwanken die Ergebnisse</span>
+          <span className="muted small">
+            Je länger der Balken, desto stärker schwanken die Ergebnisse
+            {ranked.length > MAX_ROWS && !showAll && ` · die besten ${MAX_ROWS} von ${ranked.length} Spielern`}
+          </span>
         </div>
+        {ranked.length > MAX_ROWS && (
+          <button type="button" className="button button--small" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
+            {showAll ? `Nur die besten ${MAX_ROWS}` : `Alle ${ranked.length} anzeigen`}
+          </button>
+        )}
       </div>
       {rows.length > 0 ? (
         <div className="chart-box" style={{ height: rows.length * ROW_HEIGHT + 70 }}>

@@ -4,6 +4,8 @@ import type { ChartData, ChartOptions } from 'chart.js'
 import { formatNumber, formatPercent } from '../lib/format.ts'
 import type { ScoreHistoryEntry } from '../lib/types.ts'
 import { useChartColors } from '../lib/theme.ts'
+import { SEARCH_FROM } from '../lib/playerSearch.ts'
+import { PlayerFilter } from './PlayerFilter.tsx'
 
 const BIN_WIDTH = 10
 const ALL = 0
@@ -45,17 +47,21 @@ export function ScoreDistributionChart({ history }: Props) {
       p.games++
       names.set(e.playerId, p)
     }
-    return [...names.values()].sort((a, b) => a.name.localeCompare(b.name, 'de'))
+    // Bei vielen Spielern die aktivsten vorn: Die gekürzte Auswahl zeigt nur die ersten.
+    const list = [...names.values()]
+    return list.length < SEARCH_FROM ? list.sort((a, b) => a.name.localeCompare(b.name, 'de')) : list.sort((a, b) => b.games - a.games)
   }, [history])
 
   // Klassen über alle Ergebnisse, damit Spieler und Gruppe dieselbe Einteilung haben.
   const bins = useMemo(() => {
     const scores = history.map((e) => e.score)
-    const first = Math.floor(Math.min(...scores) / BIN_WIDTH) * BIN_WIDTH
-    const last = Math.floor(Math.max(...scores) / BIN_WIDTH) * BIN_WIDTH
+    // reduce statt Math.min(...scores): Bei Zehntausenden Ergebnissen wären das zu viele Argumente.
+    const first = Math.floor(scores.reduce((a, b) => Math.min(a, b)) / BIN_WIDTH) * BIN_WIDTH
+    const last = Math.floor(scores.reduce((a, b) => Math.max(a, b)) / BIN_WIDTH) * BIN_WIDTH
     return { first, count: (last - first) / BIN_WIDTH + 1 }
   }, [history])
 
+  const choices = useMemo(() => [{ id: ALL, name: 'Alle Spieler', games: history.length }, ...players], [players, history])
   const group = useMemo(() => summarize(history.map((e) => e.score), bins.first, bins.count), [history, bins])
   const selectedPlayer = players.find((p) => p.id === selectedId)
   const mine = useMemo(
@@ -142,13 +148,23 @@ export function ScoreDistributionChart({ history }: Props) {
           </span>
         </div>
       </div>
-      <div className="player-toggles" role="radiogroup" aria-label="Spieler">
-        {[{ id: ALL, name: 'Alle Spieler' }, ...players].map((p) => (
-          <button key={p.id} type="button" role="radio" className="player-toggle" aria-checked={p.id === selectedId} onClick={() => setSelectedId(p.id)}>
-            {p.name}
-          </button>
-        ))}
-      </div>
+      <PlayerFilter
+        items={choices}
+        name={(p) => p.name}
+        // „Alle Spieler“ bleibt immer sichtbar.
+        isSelected={(p) => p.id === ALL || p.id === selectedId}
+        onPick={(p) => setSelectedId(p.id)}
+      >
+        {(visible) => (
+          <div className="player-toggles" role="radiogroup" aria-label="Spieler">
+            {visible.map((p) => (
+              <button key={p.id} type="button" role="radio" className="player-toggle" aria-checked={p.id === selectedId} onClick={() => setSelectedId(p.id)}>
+                {p.name}
+              </button>
+            ))}
+          </div>
+        )}
+      </PlayerFilter>
       <div className="chart-box chart-box--frames">
         <Chart type="bar" data={data} options={options} aria-label={`Verteilung der Ergebnisse: ${name}`} role="img" />
       </div>

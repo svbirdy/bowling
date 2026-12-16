@@ -102,6 +102,16 @@ ergibt dieselben Daten. Enthält die Datenbank schon Spieler, Teams oder Spiele,
   `dotnet run --project src/Bowling.Server -- --Database:Path=App_Data/bowling.demo.db --Database:SeedDemoData=true`
 - Im Code/Test: `await DemoDataSeeder.SeedAsync(db, new DemoDataOptions(Seed: 1, Weeks: 12));`
 
+**Massendaten** (`Database:DemoDataSize=large`, Standard `small`): zum Ausprobieren, wie sich die Oberfläche mit sehr vielen
+Daten bedienen lässt – 25 Teams, rund 200 Spieler, die im Lauf der Jahre dazukommen und wieder aufhören, und zehn Jahre
+wöchentlicher Spielabende auf bis zu fünf Bahnen parallel (knapp 9.000 Spiele). Das Anlegen dauert einige Sekunden.
+
+- VS Code: Task **Bowling: Massendaten starten** (F5: **Bowling: Massendaten (Backend + Frontend)**) – Datenbank
+  `App_Data/bowling.large.db`, neu anlegen mit **demo: Massendatenbank löschen**.
+- Kommandozeile: wie oben, zusätzlich `--Database:DemoDataSize=large` und eine eigene `Database:Path`.
+- Ab 16 Einträgen bekommen Spielerlisten ein Suchfeld und zeigen zunächst nur eine Auswahl; lange Tabellen und
+  Diagramme sind ebenso begrenzt („Alle … anzeigen“). Bei kleinen Daten sieht alles aus wie bisher.
+
 ## API (Auszug)
 
 `GET /api/info` · `GET|POST /api/players` · `PUT|DELETE /api/players/{id}` ·

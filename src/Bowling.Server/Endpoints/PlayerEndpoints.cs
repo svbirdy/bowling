@@ -15,7 +15,8 @@ public static class PlayerEndpoints
             await db.Players
                 .Where(p => teamId == null || p.TeamId == teamId)
                 .OrderBy(p => p.Name)
-                .Select(p => new PlayerDto(p.Id, p.Name, p.TeamId, p.Team != null ? p.Team.Name : null, p.CreatedAtUtc, p.Entries.Count))
+                .Select(p => new PlayerDto(p.Id, p.Name, p.TeamId, p.Team != null ? p.Team.Name : null, p.CreatedAtUtc, p.Entries.Count,
+                    p.Entries.Max(e => (DateOnly?)e.Game.PlayedOn)))
                 .ToListAsync(ct));
 
         group.MapPost("/", async Task<Results<Created<PlayerDto>, ValidationProblem, Conflict<string>>> (
@@ -37,7 +38,7 @@ public static class PlayerEndpoints
             await db.SaveChangesAsync(ct);
             feed.Publish(http, "player", "created", player.Id, affectsResults: false);
             return TypedResults.Created($"/api/players/{player.Id}",
-                new PlayerDto(player.Id, player.Name, team?.Id, team?.Name, player.CreatedAtUtc, 0));
+                new PlayerDto(player.Id, player.Name, team?.Id, team?.Name, player.CreatedAtUtc, 0, null));
         });
 
         group.MapPut("/{id:int}", async Task<Results<Ok<PlayerDto>, NotFound, ValidationProblem, Conflict<string>>> (
@@ -62,7 +63,8 @@ public static class PlayerEndpoints
             await db.SaveChangesAsync(ct);
             feed.Publish(http, "player", "updated", id);
             var games = await db.GameEntries.CountAsync(e => e.PlayerId == id, ct);
-            return TypedResults.Ok(new PlayerDto(player.Id, player.Name, team?.Id, team?.Name, player.CreatedAtUtc, games));
+            var lastPlayedOn = await db.GameEntries.Where(e => e.PlayerId == id).MaxAsync(e => (DateOnly?)e.Game.PlayedOn, ct);
+            return TypedResults.Ok(new PlayerDto(player.Id, player.Name, team?.Id, team?.Name, player.CreatedAtUtc, games, lastPlayedOn));
         });
 
         group.MapDelete("/{id:int}", async Task<Results<NoContent, NotFound, Conflict<string>>> (

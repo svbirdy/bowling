@@ -2,9 +2,10 @@ import { useMemo, useState } from 'react'
 import { Line } from 'react-chartjs-2'
 import type { ChartData, ChartOptions } from 'chart.js'
 import { formatDate, formatNumber } from '../lib/format.ts'
-import { formatShortDate, MAX_SERIES, movingAverage } from '../lib/charts.ts'
+import { formatShortDate, MANY_POINTS, MAX_SERIES, movingAverage } from '../lib/charts.ts'
 import type { ScoreHistoryEntry } from '../lib/types.ts'
 import { useChartColors } from '../lib/theme.ts'
+import { PlayerFilter } from './PlayerFilter.tsx'
 
 const AVERAGE_WINDOW = 5
 const DEFAULT_SELECTION = 4
@@ -30,7 +31,8 @@ export function ScoreTrendChart({ history }: Props) {
 
   // Spieler-ID → Farbplatz. Ein Spieler behält seinen Platz, solange er ausgewählt ist.
   const [slots, setSlots] = useState<Map<number, number> | null>(null)
-  const [mode, setMode] = useState<Mode>('scores')
+  // Über Jahre hinweg sind Einzelspiele nur noch eine Punktwolke: dann mit dem gleitenden Schnitt beginnen.
+  const [mode, setMode] = useState<Mode>(() => (new Set(history.map((e) => e.gameId)).size > MANY_POINTS * 2 ? 'average' : 'scores'))
   const colors = useChartColors()
   const selection = useMemo(
     () => slots ?? new Map(players.slice(0, DEFAULT_SELECTION).map((p, i) => [p.id, i])),
@@ -76,7 +78,7 @@ export function ScoreTrendChart({ history }: Props) {
           borderColor: color,
           backgroundColor: color,
           borderWidth: 2,
-          pointRadius: mode === 'average' ? 0 : 4,
+          pointRadius: mode === 'average' || games.length > MANY_POINTS ? 0 : 4,
           pointHoverRadius: 6,
           pointBorderColor: colors.separator,
           pointBorderWidth: 2,
@@ -139,26 +141,30 @@ export function ScoreTrendChart({ history }: Props) {
         </div>
       </div>
 
-      <div className="player-toggles" role="group" aria-label="Spieler auswählen">
-        {players.map((p) => {
-          const slot = selection.get(p.id)
-          const active = slot !== undefined
-          return (
-            <button
-              key={p.id}
-              type="button"
-              className="player-toggle"
-              aria-pressed={active}
-              disabled={!active && full}
-              title={!active && full ? `Höchstens ${MAX_SERIES} Spieler gleichzeitig` : undefined}
-              onClick={() => toggle(p.id)}
-            >
-              <span className="player-toggle__dot" style={active ? { background: colors.series[slot] } : undefined} />
-              {p.name}
-            </button>
-          )
-        })}
-      </div>
+      <PlayerFilter items={players} name={(p) => p.name} isSelected={(p) => selection.has(p.id)} onPick={(p) => !full && toggle(p.id)}>
+        {(visible) => (
+          <div className="player-toggles" role="group" aria-label="Spieler auswählen">
+            {visible.map((p) => {
+              const slot = selection.get(p.id)
+              const active = slot !== undefined
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  className="player-toggle"
+                  aria-pressed={active}
+                  disabled={!active && full}
+                  title={!active && full ? `Höchstens ${MAX_SERIES} Spieler gleichzeitig` : undefined}
+                  onClick={() => toggle(p.id)}
+                >
+                  <span className="player-toggle__dot" style={active ? { background: colors.series[slot] } : undefined} />
+                  {p.name}
+                </button>
+              )
+            })}
+          </div>
+        )}
+      </PlayerFilter>
 
       <div className="chart-box chart-box--trend">
         {selection.size > 0 ? (

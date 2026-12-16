@@ -1,10 +1,17 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { buildAttendance, type AttendanceCell } from '../lib/attendance.ts'
 import type { RangeKey } from '../lib/dateRange.ts'
 import { formatDate, formatNumber, formatPercent } from '../lib/format.ts'
 import { playerHref } from '../lib/router.ts'
 import type { ScoreHistoryEntry } from '../lib/types.ts'
 import { useChartColors } from '../lib/theme.ts'
+import { PlayerFilter } from './PlayerFilter.tsx'
+
+/** So viele Abende zeigt der Kalender auf einmal (etwa ein Jahr); ältere über „Ältere Abende“. */
+export const ATTENDANCE_WINDOW = 52
+
+/** So viele Spieler zeigt die Tabelle ohne Suche (die treuesten zuerst). */
+const ATTENDANCE_ROWS = 30
 
 const monthFormat = new Intl.DateTimeFormat('de-DE', { month: 'short', year: '2-digit' })
 
@@ -16,14 +23,21 @@ interface Props {
 /** Anwesenheitskalender: wer war an welchem Abend da, mit Quote und Abenden in Folge. */
 export function AttendanceView({ history, range }: Props) {
   const calendar = useMemo(() => buildAttendance(history), [history])
-  const { evenings, rows } = calendar
+  const { evenings: allEvenings, rows } = calendar
   const scroller = useRef<HTMLDivElement>(null)
 
-  // Die neuesten Abende stehen rechts: dorthin scrollen.
+  // Fenster über die Abende: Ende (ausschließlich), ohne Wahl die neuesten. Quote und Serien gelten für den ganzen Zeitraum.
+  const [chosenEnd, setChosenEnd] = useState<number | null>(null)
+  const end = Math.min(chosenEnd ?? allEvenings.length, allEvenings.length)
+  const start = Math.max(0, end - ATTENDANCE_WINDOW)
+  const evenings = useMemo(() => allEvenings.slice(start, end), [allEvenings, start, end])
+  const paged = allEvenings.length > ATTENDANCE_WINDOW
+
+  // Die neuesten Abende des Fensters stehen rechts: dorthin scrollen.
   useEffect(() => {
     const el = scroller.current
     if (el) el.scrollLeft = el.scrollWidth
-  }, [calendar])
+  }, [calendar, end])
 
   const months = useMemo(() => {
     const groups: { key: string; label: string; span: number }[] = []
@@ -39,7 +53,7 @@ export function AttendanceView({ history, range }: Props) {
     return groups
   }, [evenings])
 
-  const averagePlayers = evenings.reduce((sum, e) => sum + e.players, 0) / evenings.length
+  const averagePlayers = allEvenings.reduce((sum, e) => sum + e.players, 0) / allEvenings.length
 
   return (
     <div className="card stack">
@@ -47,85 +61,108 @@ export function AttendanceView({ history, range }: Props) {
         <div>
           <h2>Anwesenheit</h2>
           <span className="muted small">
-            {evenings.length} {evenings.length === 1 ? 'Abend' : 'Abende'} · im Schnitt {formatNumber(Math.round(averagePlayers * 10) / 10)} Spieler pro
+            {allEvenings.length} {allEvenings.length === 1 ? 'Abend' : 'Abende'} · im Schnitt {formatNumber(Math.round(averagePlayers * 10) / 10)} Spieler pro
             Abend · Quote ab dem ersten Auftritt im Zeitraum
           </span>
         </div>
         <AttendanceLegend />
       </div>
 
-      <div className="attendance" ref={scroller}>
-        <table className="attendance__table">
-          <thead>
-            <tr>
-              <th className="attendance__sticky" rowSpan={2}>
-                Spieler
-              </th>
-              {months.map((m) => (
-                <th key={m.key} colSpan={m.span} className="attendance__month">
-                  {m.span >= 2 ? m.label : ''}
-                </th>
-              ))}
-              <th rowSpan={2} className="num attendance__stat">
-                Quote
-              </th>
-              <th rowSpan={2} className="num attendance__stat" title="Abende in Folge bis zum letzten Abend">
-                In Folge
-              </th>
-              <th rowSpan={2} className="num attendance__stat" title="Meiste Abende in Folge im Zeitraum">
-                Rekord
-              </th>
-            </tr>
-            <tr>
-              {evenings.map((e) => (
-                <th key={e.date} className="attendance__day" title={formatDate(e.date)}>
-                  {Number(e.date.slice(8))}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.map((r) => (
-              <tr key={r.id}>
-                <th className="attendance__sticky" scope="row">
-                  <a className="player-link" href={playerHref(r.id, range)}>
-                    {r.name}
-                  </a>
-                </th>
-                {r.cells.map((c, i) => (
-                  <td key={evenings[i].date} className="attendance__cell">
-                    <Cell cell={c} date={evenings[i].date} name={r.name} />
-                  </td>
+      {paged && (
+        <div className="row row--wrap attendance-pager">
+          <button type="button" className="button button--small" disabled={start === 0} onClick={() => setChosenEnd(Math.max(ATTENDANCE_WINDOW, start))}>
+            ‹ Ältere Abende
+          </button>
+          <span className="small" aria-live="polite">
+            {formatDate(evenings[0].date)} – {formatDate(evenings[evenings.length - 1].date)} · Abende {start + 1}–{end} von {allEvenings.length}
+          </span>
+          <button
+            type="button"
+            className="button button--small"
+            disabled={end === allEvenings.length}
+            onClick={() => setChosenEnd(Math.min(allEvenings.length, end + ATTENDANCE_WINDOW))}
+          >
+            Neuere Abende ›
+          </button>
+        </div>
+      )}
+
+      <PlayerFilter items={rows} name={(r) => r.name} limit={ATTENDANCE_ROWS}>
+        {(visibleRows) => (
+          <div className="attendance" ref={scroller}>
+            <table className="attendance__table">
+              <thead>
+                <tr>
+                  <th className="attendance__sticky" rowSpan={2}>
+                    Spieler
+                  </th>
+                  {months.map((m) => (
+                    <th key={m.key} colSpan={m.span} className="attendance__month">
+                      {m.span >= 2 ? m.label : ''}
+                    </th>
+                  ))}
+                  <th rowSpan={2} className="num attendance__stat">
+                    Quote
+                  </th>
+                  <th rowSpan={2} className="num attendance__stat" title="Abende in Folge bis zum letzten Abend">
+                    In Folge
+                  </th>
+                  <th rowSpan={2} className="num attendance__stat" title="Meiste Abende in Folge im Zeitraum">
+                    Rekord
+                  </th>
+                </tr>
+                <tr>
+                  {evenings.map((e) => (
+                    <th key={e.date} className="attendance__day" title={formatDate(e.date)}>
+                      {Number(e.date.slice(8))}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {visibleRows.map((r) => (
+                  <tr key={r.id}>
+                    <th className="attendance__sticky" scope="row">
+                      <a className="player-link" href={playerHref(r.id, range)}>
+                        {r.name}
+                      </a>
+                    </th>
+                    {r.cells.slice(start, end).map((c, i) => (
+                      <td key={evenings[i].date} className="attendance__cell">
+                        <Cell cell={c} date={evenings[i].date} name={r.name} />
+                      </td>
+                    ))}
+                    <td className="num attendance__stat" title={`${r.present} von ${r.possible} Abenden`}>
+                      <strong>{formatPercent(r.rate)}</strong>
+                      <span className="muted small">
+                        {' '}
+                        {r.present}/{r.possible}
+                      </span>
+                    </td>
+                    <td className="num attendance__stat">{r.currentStreak}</td>
+                    <td className="num attendance__stat">{r.longestStreak}</td>
+                  </tr>
                 ))}
-                <td className="num attendance__stat" title={`${r.present} von ${r.possible} Abenden`}>
-                  <strong>{formatPercent(r.rate)}</strong>
-                  <span className="muted small">
-                    {' '}
-                    {r.present}/{r.possible}
-                  </span>
-                </td>
-                <td className="num attendance__stat">{r.currentStreak}</td>
-                <td className="num attendance__stat">{r.longestStreak}</td>
-              </tr>
-            ))}
-          </tbody>
-          <tfoot>
-            <tr>
-              <th className="attendance__sticky muted" scope="row">
-                Spieler da
-              </th>
-              {evenings.map((e) => (
-                <td key={e.date} className="attendance__count">
-                  <a href={`#/games/${e.firstGameId}`} title={`${formatDate(e.date)} · ${e.players} Spieler · ${e.games} ${e.games === 1 ? 'Spiel' : 'Spiele'}`}>
-                    {e.players}
-                  </a>
-                </td>
-              ))}
-              <td colSpan={3} />
-            </tr>
-          </tfoot>
-        </table>
-      </div>
+              </tbody>
+              <tfoot>
+                <tr>
+                  <th className="attendance__sticky muted" scope="row">
+                    Spieler da
+                  </th>
+                  {evenings.map((e) => (
+                    <td key={e.date} className="attendance__count">
+                      <a href={`#/games/${e.firstGameId}`} title={`${formatDate(e.date)} · ${e.players} Spieler · ${e.games} ${e.games === 1 ? 'Spiel' : 'Spiele'}`}>
+                        {e.players}
+                      </a>
+                    </td>
+                  ))}
+                  <td colSpan={3} />
+                </tr>
+              </tfoot>
+            </table>
+          </div>
+        )}
+      </PlayerFilter>
     </div>
   )
 }

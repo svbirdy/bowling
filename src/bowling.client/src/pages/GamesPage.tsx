@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, ApiError } from '../lib/api.ts'
 import { useDataChanges } from '../lib/liveUpdates.ts'
 import { formatDate, formatNumber } from '../lib/format.ts'
@@ -29,6 +29,9 @@ interface Props {
 /** So lange werden Meldungen über geänderte Spiele gesammelt, bevor sie geholt werden. */
 const LIVE_BATCH_MS = 300
 
+/** So viele laufende Spiele zeigt die Liste, bis man alle anfordert (an Vereinsabenden laufen viele Bahnen zugleich). */
+const MAX_RUNNING_SHOWN = 5
+
 const gamesLabel = (n: number) => `${n} ${n === 1 ? 'Spiel' : 'Spiele'}`
 const daysLabel = (n: number) => `${n} ${n === 1 ? 'Abend' : 'Abende'}`
 
@@ -43,6 +46,7 @@ export function GamesPage({ playerId, period }: Props) {
   const runningGames = useAsync(() => api.games.running(playerId), [playerId])
   const running = useMemo(() => (runningGames.data ?? []).filter((r) => isRunning(r.game)), [runningGames.data])
   const playerName = players.data?.find((p) => p.id === playerId)?.name
+  const [showAllRunning, setShowAllRunning] = useState(false)
 
   // Live: Änderungen anderer Geräte übernehmen. Kurz hintereinander eintreffende Meldungen (ein Wurf nach dem anderen)
   // werden gesammelt; jedes geänderte Spiel wird dann einmal geholt.
@@ -150,9 +154,16 @@ export function GamesPage({ playerId, period }: Props) {
 
       {running.length > 0 && (
         <div className="card running-games">
-          <h2>Läuft gerade</h2>
+          <div className="running-games__head">
+            <h2>Läuft gerade{running.length > MAX_RUNNING_SHOWN && ` (${running.length})`}</h2>
+            {running.length > MAX_RUNNING_SHOWN && (
+              <button type="button" className="button button--small" aria-expanded={showAllRunning} onClick={() => setShowAllRunning(!showAllRunning)}>
+                {showAllRunning ? 'Weniger anzeigen' : `Alle ${running.length} anzeigen`}
+              </button>
+            )}
+          </div>
           <ul>
-            {running.map(({ game, number }) => (
+            {(showAllRunning ? running : running.slice(0, MAX_RUNNING_SHOWN)).map(({ game, number }) => (
               <li key={game.id}>
                 <span>
                   <strong>

@@ -3,12 +3,17 @@ import { Bar } from 'react-chartjs-2'
 import type { ChartData, ChartOptions } from 'chart.js'
 import { formatDate, formatNumber, formatPercent } from '../lib/format.ts'
 import { formatShortDate } from '../lib/charts.ts'
-import { buildHeadToHead, colorShare, DUEL_SCALE, duelColor, type HeadToHead, type PairRecord } from '../lib/headToHead.ts'
+import { buildHeadToHead, colorShare, DUEL_SCALE, duelColor, type DuelPlayer, type HeadToHead, type PairRecord } from '../lib/headToHead.ts'
 import type { ScoreHistoryEntry } from '../lib/types.ts'
 import { useChartColors } from '../lib/theme.ts'
+import { PlayerFilter } from './PlayerFilter.tsx'
 import { ScrollTable } from './ScrollTable.tsx'
 
 const RECENT_MEETINGS = 10
+
+/** Mehr Spieler passen nicht lesbar in die Matrix; bei mehr wählt man aus. */
+const MATRIX_MAX = 12
+const DEFAULT_MATRIX = 8
 
 interface Props {
   history: ScoreHistoryEntry[]
@@ -25,18 +30,33 @@ function describe(a: string, b: string, r: PairRecord) {
 export function HeadToHeadView({ history }: Props) {
   const h2h = useMemo(() => buildHeadToHead(history), [history])
 
-  // Vorauswahl: das Paar mit den meisten gemeinsamen Spielen.
+  // Viele Spieler passen nicht lesbar in eine Matrix: dann nur eine Auswahl, vorbelegt mit den Spielern mit den meisten Duellen.
+  const many = h2h.players.length > MATRIX_MAX
+  const byActivity = useMemo(() => [...h2h.players].sort((a, b) => b.duels - a.duels || a.name.localeCompare(b.name, 'de')), [h2h])
+  const [picked, setPicked] = useState<Set<number> | null>(null)
+  const members = useMemo(() => picked ?? new Set(byActivity.slice(0, DEFAULT_MATRIX).map((p) => p.id)), [picked, byActivity])
+  const shown = useMemo(() => (many ? h2h.players.filter((p) => members.has(p.id)) : h2h.players), [many, h2h, members])
+  const full = members.size >= MATRIX_MAX
+
+  function toggleMember(id: number) {
+    const next = new Set(members)
+    if (next.has(id)) next.delete(id)
+    else if (!full) next.add(id)
+    setPicked(next)
+  }
+
+  // Vorauswahl: das Paar mit den meisten gemeinsamen Spielen unter den gezeigten Spielern.
   const defaultPair = useMemo(() => {
     let best: [number, number] | null = null
     let most = 0
-    for (const a of h2h.players) {
-      for (const b of h2h.players) {
+    for (const a of shown) {
+      for (const b of shown) {
         const n = a.id < b.id ? (h2h.pair(a.id, b.id)?.meetings.length ?? 0) : 0
         if (n > most) [best, most] = [[a.id, b.id], n]
       }
     }
     return best
-  }, [h2h])
+  }, [h2h, shown])
   const [chosen, setChosen] = useState<[number, number] | null>(null)
   const selected = chosen ?? defaultPair
 
@@ -53,7 +73,41 @@ export function HeadToHeadView({ history }: Props) {
             Zeile gegen Spalte: Siege : Niederlagen in gemeinsamen Spielen (höhere Punktzahl gewinnt). Bei wenigen gemeinsamen Spielen ist die Farbe blasser. Auf ein Feld klicken für Details.
           </span>
         </div>
-        <Matrix h2h={h2h} selected={selected} onSelect={setChosen} />
+        {many && (
+          <div className="stack stack--tight">
+            <span className="small">
+              Spieler in der Matrix: {members.size} von {h2h.players.length} (höchstens {MATRIX_MAX}), vorausgewählt die mit den meisten
+              Duellen
+            </span>
+            <PlayerFilter items={byActivity} name={(p) => p.name} isSelected={(p) => members.has(p.id)} onPick={(p) => toggleMember(p.id)}>
+              {(visible) => (
+                <div className="player-toggles" role="group" aria-label="Spieler in der Matrix">
+                  {visible.map((p) => {
+                    const active = members.has(p.id)
+                    return (
+                      <button
+                        key={p.id}
+                        type="button"
+                        className="player-toggle"
+                        aria-pressed={active}
+                        disabled={!active && full}
+                        title={!active && full ? `Höchstens ${MATRIX_MAX} Spieler gleichzeitig` : `${p.duels} Duelle`}
+                        onClick={() => toggleMember(p.id)}
+                      >
+                        {p.name}
+                      </button>
+                    )
+                  })}
+                </div>
+              )}
+            </PlayerFilter>
+          </div>
+        )}
+        {shown.length >= 2 ? (
+          <Matrix h2h={h2h} players={shown} selected={selected} onSelect={setChosen} />
+        ) : (
+          <div className="empty">Wähle mindestens zwei Spieler für die Matrix aus.</div>
+        )}
         <div className="duel-legend" aria-hidden="true">
           {DUEL_SCALE.map((s, i) => (
             <span key={i} className="duel-legend__step" style={{ background: s.color }} />
@@ -71,7 +125,18 @@ export function HeadToHeadView({ history }: Props) {
   )
 }
 
-function Matrix({ h2h, selected, onSelect }: { h2h: HeadToHead; selected: [number, number] | null; onSelect: (pair: [number, number]) => void }) {
+function Matrix({
+  h2h,
+  players,
+  selected,
+  onSelect,
+}: {
+  h2h: HeadToHead
+  /** Zeilen und Spalten */
+  players: DuelPlayer[]
+  selected: [number, number] | null
+  onSelect: (pair: [number, number]) => void
+}) {
   return (
     <ScrollTable label="Duell-Matrix">
       <table className="duel-matrix">
@@ -80,7 +145,7 @@ function Matrix({ h2h, selected, onSelect }: { h2h: HeadToHead; selected: [numbe
             <th className="duel-matrix__corner" scope="col">
               <span className="muted small">Zeile ↓ gegen Spalte →</span>
             </th>
-            {h2h.players.map((p) => (
+            {players.map((p) => (
               <th key={p.id} scope="col" className="duel-matrix__col">
                 {p.name}
               </th>
@@ -91,12 +156,12 @@ function Matrix({ h2h, selected, onSelect }: { h2h: HeadToHead; selected: [numbe
           </tr>
         </thead>
         <tbody>
-          {h2h.players.map((a) => (
+          {players.map((a) => (
             <tr key={a.id}>
               <th scope="row" className="duel-matrix__row">
                 {a.name}
               </th>
-              {h2h.players.map((b) => {
+              {players.map((b) => {
                 if (a.id === b.id) return <td key={b.id} className="duel-matrix__self" aria-hidden="true" />
                 const r = h2h.pair(a.id, b.id)
                 if (!r) {

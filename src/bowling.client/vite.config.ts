@@ -75,6 +75,9 @@ function quietBackendRestarts() {
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react(), printHostnameUrl()],
+  // Eigener Cache je Port: Laufen mehrere Dev-Server zugleich (Debug und die Browsertests mit zwei Datenbeständen), stören
+  // sie sich sonst beim Vorbereiten der Abhängigkeiten, und Vite lädt offene Seiten neu.
+  cacheDir: fileURLToPath(new URL(`./node_modules/.vite/${devPort}`, import.meta.url)),
   customLogger: quietBackendRestarts(),
   define: {
     __DEV_NETWORK_URL__: JSON.stringify(devUrl),

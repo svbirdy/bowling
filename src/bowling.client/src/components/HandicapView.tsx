@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Bar } from 'react-chartjs-2'
 import type { ChartData, ChartOptions } from 'chart.js'
 import type { DateRange, RangeKey } from '../lib/dateRange.ts'
@@ -8,7 +8,12 @@ import { playerHref } from '../lib/router.ts'
 import type { ScoreHistoryEntry } from '../lib/types.ts'
 import { useHandicapSettings } from '../lib/useHandicapSettings.ts'
 import { useChartColors } from '../lib/theme.ts'
+import { PlayerFilter } from './PlayerFilter.tsx'
 import { ScrollTable } from './ScrollTable.tsx'
+
+/** So viele Spieler zeigen Diagramm und Tabelle, bis man alle anfordert bzw. sucht */
+const MAX_CHART_ROWS = 20
+const TABLE_ROWS = 25
 
 const BASE_OPTIONS = Array.from({ length: 11 }, (_, i) => 150 + i * 10)
 const PERCENT_OPTIONS = [50, 60, 70, 80, 90, 100]
@@ -98,11 +103,14 @@ function SettingsCard({ settings, onChange }: { settings: HandicapSettings; onCh
   )
 }
 
-function HandicapChart({ rows, base }: { rows: HandicapRow[]; base: number }) {
+function HandicapChart({ rows: all, base }: { rows: HandicapRow[]; base: number }) {
   const colors = useChartColors()
-  const spread = (values: number[]) => Math.max(...values) - Math.min(...values)
-  const scratchSpread = spread(rows.map((r) => r.ratedScratchAverage!))
-  const handicapSpread = spread(rows.map((r) => r.handicapAverage!))
+  const [showAll, setShowAll] = useState(false)
+  const spread = (values: number[]) => values.reduce((a, b) => Math.max(a, b)) - values.reduce((a, b) => Math.min(a, b))
+  const scratchSpread = spread(all.map((r) => r.ratedScratchAverage!))
+  const handicapSpread = spread(all.map((r) => r.handicapAverage!))
+  // Bei vielen Spielern zunächst nur die vorderen Plätze, sonst wird das Diagramm mehrere Bildschirme hoch.
+  const rows = showAll ? all : all.slice(0, MAX_CHART_ROWS)
 
   const data: ChartData<'bar', number[], string> = {
     labels: rows.map((r) => r.playerName),
@@ -152,12 +160,20 @@ function HandicapChart({ rows, base }: { rows: HandicapRow[]; base: number }) {
 
   return (
     <div className="card stack">
-      <div>
-        <h2>Mit und ohne Handicap</h2>
-        <span className="muted small">
-          Ohne Handicap liegen die Schnitte {formatNumber(Math.round(scratchSpread * 10) / 10)} Punkte auseinander, mit Handicap nur noch{' '}
-          {formatNumber(Math.round(handicapSpread * 10) / 10)} · nur gewertete Spiele
-        </span>
+      <div className="chart-header">
+        <div>
+          <h2>Mit und ohne Handicap</h2>
+          <span className="muted small">
+            Ohne Handicap liegen die Schnitte {formatNumber(Math.round(scratchSpread * 10) / 10)} Punkte auseinander, mit Handicap nur noch{' '}
+            {formatNumber(Math.round(handicapSpread * 10) / 10)} · nur gewertete Spiele
+            {rows.length < all.length && ` · die ersten ${rows.length} von ${all.length} Spielern`}
+          </span>
+        </div>
+        {all.length > MAX_CHART_ROWS && (
+          <button type="button" className="button button--small" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
+            {showAll ? `Nur die ersten ${MAX_CHART_ROWS}` : `Alle ${all.length} anzeigen`}
+          </button>
+        )}
       </div>
       <div className="chart-box" style={{ height: `${Math.max(180, rows.length * 34 + 70)}px` }}>
         <Bar data={data} options={options} aria-label="Schnitt ohne Handicap plus durchschnittliches Handicap je Spieler" role="img" />
@@ -166,68 +182,74 @@ function HandicapChart({ rows, base }: { rows: HandicapRow[]; base: number }) {
   )
 }
 
-function StandingsTable({ rows, settings, rangeKey }: { rows: HandicapRow[]; settings: HandicapSettings; rangeKey: RangeKey }) {
-  // Gewertete Spieler stehen vorne (siehe handicapStandings), daher ist der Platz der Index.
+function StandingsTable({ rows: all, settings, rangeKey }: { rows: HandicapRow[]; settings: HandicapSettings; rangeKey: RangeKey }) {
+  // Gewertete Spieler stehen vorne (siehe handicapStandings), daher ist der Platz die Stelle in der ganzen Liste.
+  const places = useMemo(() => new Map(all.map((r, i) => [r.playerId, i + 1])), [all])
   return (
-    <ScrollTable className="card" label="Handicap-Wertung">
-      <div className="table-caption">
-        <h2>Handicap-Wertung</h2>
-        <span className="muted small">Nach Schnitt mit Handicap · Schnitt und Handicap aus den gewerteten Spielen · Siege: höchstes Ergebnis mit Handicap in einem Spiel mit mindestens zwei gewerteten Spielern</span>
-      </div>
-      <table className="table">
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>Spieler</th>
-            <th className="num" title="Gewertete Spiele / alle Spiele im Zeitraum">
-              Spiele
-            </th>
-            <th className="num">Schnitt</th>
-            <th className="num">Ø Handicap</th>
-            <th className="num">Schnitt mit HC</th>
-            <th className="num">Siege mit HC</th>
-            <th className="num" title="Aus dem Schnitt aller bisherigen Spiele">
-              Handicap nächster Abend
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map((r, index) => {
-            const rated = r.handicapAverage !== null
-            return (
-              <tr key={r.playerId}>
-                <td className="muted">{rated ? index + 1 : '–'}</td>
-                <td>
-                  <a className="player-link" href={playerHref(r.playerId, rangeKey)}>
-                    <strong>{r.playerName}</strong>
-                  </a>
-                </td>
-                <td className="num">
-                  {r.rated}
-                  <span className="muted small"> / {r.games}</span>
-                </td>
-                <td className="num" title={rated ? `Schnitt der gewerteten Spiele; alle Spiele im Zeitraum: ${formatNumber(r.scratchAverage)}` : 'Noch keine gewerteten Spiele'}>
-                  {rated ? formatNumber(r.ratedScratchAverage) : <span className="muted">{formatNumber(r.scratchAverage)}</span>}
-                </td>
-                <td className="num">{rated ? `+${formatNumber(r.averageHandicap)}` : '–'}</td>
-                <td className="num">
-                  <strong>{formatNumber(r.handicapAverage)}</strong>
-                </td>
-                <td className="num">{rated ? r.wins : '–'}</td>
-                <td className="num" title={`Schnitt ${formatNumber(r.overallAverage)} aus ${r.overallGames} Spielen`}>
-                  {r.nextHandicap === null ? (
-                    <span className="muted small">
-                      ab {settings.minGames} {settings.minGames === 1 ? 'Spiel' : 'Spielen'}
-                    </span>
-                  ) : (
-                    <span className="handicap-pill">+{r.nextHandicap}</span>
-                  )}
-                </td>
+    <PlayerFilter items={all} name={(r) => r.playerName} limit={TABLE_ROWS} barInside>
+      {(rows, bar) => (
+        <ScrollTable className="card" label="Handicap-Wertung">
+          <div className="table-caption">
+            <h2>Handicap-Wertung</h2>
+            <span className="muted small">Nach Schnitt mit Handicap · Schnitt und Handicap aus den gewerteten Spielen · Siege: höchstes Ergebnis mit Handicap in einem Spiel mit mindestens zwei gewerteten Spielern</span>
+          </div>
+          {bar}
+          <table className="table">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Spieler</th>
+                <th className="num" title="Gewertete Spiele / alle Spiele im Zeitraum">
+                  Spiele
+                </th>
+                <th className="num">Schnitt</th>
+                <th className="num">Ø Handicap</th>
+                <th className="num">Schnitt mit HC</th>
+                <th className="num">Siege mit HC</th>
+                <th className="num" title="Aus dem Schnitt aller bisherigen Spiele">
+                  Handicap nächster Abend
+                </th>
               </tr>
-            )
-          })}
-        </tbody>
-      </table>
-    </ScrollTable>
+            </thead>
+            <tbody>
+              {rows.map((r) => {
+                const rated = r.handicapAverage !== null
+                return (
+                  <tr key={r.playerId}>
+                    <td className="muted">{rated ? places.get(r.playerId) : '–'}</td>
+                    <td>
+                      <a className="player-link" href={playerHref(r.playerId, rangeKey)}>
+                        <strong>{r.playerName}</strong>
+                      </a>
+                    </td>
+                    <td className="num">
+                      {r.rated}
+                      <span className="muted small"> / {r.games}</span>
+                    </td>
+                    <td className="num" title={rated ? `Schnitt der gewerteten Spiele; alle Spiele im Zeitraum: ${formatNumber(r.scratchAverage)}` : 'Noch keine gewerteten Spiele'}>
+                      {rated ? formatNumber(r.ratedScratchAverage) : <span className="muted">{formatNumber(r.scratchAverage)}</span>}
+                    </td>
+                    <td className="num">{rated ? `+${formatNumber(r.averageHandicap)}` : '–'}</td>
+                    <td className="num">
+                      <strong>{formatNumber(r.handicapAverage)}</strong>
+                    </td>
+                    <td className="num">{rated ? r.wins : '–'}</td>
+                    <td className="num" title={`Schnitt ${formatNumber(r.overallAverage)} aus ${r.overallGames} Spielen`}>
+                      {r.nextHandicap === null ? (
+                        <span className="muted small">
+                          ab {settings.minGames} {settings.minGames === 1 ? 'Spiel' : 'Spielen'}
+                        </span>
+                      ) : (
+                        <span className="handicap-pill">+{r.nextHandicap}</span>
+                      )}
+                    </td>
+                  </tr>
+                )
+              })}
+            </tbody>
+          </table>
+        </ScrollTable>
+      )}
+    </PlayerFilter>
   )
 }

@@ -613,8 +613,17 @@ label > textarea {
 }
 
 .running-games h2 {
-  margin: 0 0 0.5rem;
+  margin: 0;
   font-size: 1rem;
+}
+
+.running-games__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.5rem;
 }
 
 .running-games ul {
@@ -652,10 +661,17 @@ label > textarea {
 
 .list__item {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 0.5rem;
   padding: 0.75rem 1rem;
   border-bottom: 1px solid var(--border);
+}
+
+/* Name und Angaben nehmen den Platz; wird es zu eng (Handy), rutschen die Bedienelemente in die nächste Zeile. */
+.list__item > .grow {
+  flex: 1 1 14rem;
+  min-width: 0;
 }
 
 .list__item:last-child {
@@ -894,6 +910,9 @@ label > textarea {
 .table-wrap {
   overflow-x: auto;
   padding: 0;
+  /* Bezugsrahmen für absolut positionierte Inhalte (.visually-hidden): Sonst ragen sie aus weit rechts liegenden
+     Spalten über die Seite hinaus und machen sie auf dem Handy breiter als den Bildschirm. */
+  position: relative;
 }
 
 .table {
@@ -964,7 +983,7 @@ label > textarea {
 
 @media (max-width: 860px) {
   .editor {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .editor__side {
@@ -973,7 +992,7 @@ label > textarea {
   }
 
   .form-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .content {
@@ -1000,6 +1019,12 @@ label > textarea {
   width: 100%;
 }
 
+/* Chart.js legt die Leinwand zuerst 300px breit an und passt sie erst danach an: Auf schmalen Bildschirmen wäre die
+   Seite so lange breiter als das Fenster. */
+.chart-box > canvas {
+  max-width: 100%;
+}
+
 .chart-box--trend {
   height: 340px;
 }
@@ -1011,6 +1036,14 @@ label > textarea {
   border: 1px solid var(--border);
   border-radius: 8px;
   background: var(--bg);
+  /* Zu breit für den Bildschirm (Statistik-Reiter auf dem Handy): in sich seitlich scrollen statt die Seite zu verbreitern. */
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.page-header > .row {
+  min-width: 0;
+  max-width: 100%;
 }
 
 .segmented button {
@@ -1141,7 +1174,7 @@ label > textarea {
 
 @media (max-width: 520px) {
   .chart-grid {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1179,7 +1212,7 @@ label > textarea {
 
 @media (max-width: 860px) {
   .radar-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .chart-box--radar {
@@ -1514,7 +1547,7 @@ label > textarea {
 
 @media (max-width: 860px) {
   .duel-detail {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
@@ -1701,13 +1734,15 @@ label > textarea {
 
 @media (max-width: 800px) {
   .evening-effect {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
 /* Anwesenheit */
 .attendance {
   overflow-x: auto;
+  /* wie .table-wrap: Bezugsrahmen für .visually-hidden in den Zellen */
+  position: relative;
 }
 
 .attendance__table {
@@ -1900,4 +1935,45 @@ a.attendance__mark:hover {
   background: var(--amber-soft);
   color: var(--amber-text);
   box-shadow: var(--shadow);
+}
+
+/* Spielerauswahl mit Suche (ab vielen Spielern) */
+.button--small {
+  font-size: 0.85rem;
+  padding: 0.25rem 0.7rem;
+}
+
+.player-filter {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.player-filter__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.player-filter__search {
+  flex: 0 1 16rem;
+  width: 16rem;
+}
+
+/* Filterleiste über langen Listen (Spielerseite) */
+.list-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+}
+
+.list-toolbar input[type='search'] {
+  flex: 1 1 14rem;
+  max-width: 22rem;
+}
+
+.row--center {
+  justify-content: center;
 }

@@ -8,6 +8,8 @@ import { playerHref } from '../lib/router.ts'
 import type { RangeKey } from '../lib/dateRange.ts'
 import type { ScoreHistoryEntry } from '../lib/types.ts'
 import { useChartColors } from '../lib/theme.ts'
+import { SEARCH_FROM } from '../lib/playerSearch.ts'
+import { PlayerFilter } from './PlayerFilter.tsx'
 import { ScrollTable } from './ScrollTable.tsx'
 
 const DEFAULT_SELECTION = 4
@@ -32,7 +34,9 @@ export function EveningView({ history, range }: Props) {
           <div>
             <h2>Abendverlauf</h2>
             <span className="muted small">
-              {evening.gameIds.length} {evening.gameIds.length === 1 ? 'Spiel' : 'Spiele'} · {evening.players.length} Spieler · Abendschnitt{' '}
+              {evening.gameIds.length} {evening.gameIds.length === 1 ? 'Spiel' : 'Spiele'}
+              {evening.rounds.length < evening.gameIds.length && ` auf mehreren Bahnen in ${evening.rounds.length} ${evening.rounds.length === 1 ? 'Runde' : 'Runden'}`} ·{' '}
+              {evening.players.length} Spieler · Abendschnitt{' '}
               {formatNumber(evening.average)}
             </span>
           </div>
@@ -97,7 +101,7 @@ function EveningChart({ evening }: { evening: Evening }) {
   }
 
   const chart = useMemo(() => {
-    const labels = evening.gameIds.map((_, i) => `Spiel ${i + 1}`)
+    const labels = evening.rounds.map((_, i) => `Spiel ${i + 1}`)
     const data: ChartData<'line', (number | null)[], string> = {
       labels,
       datasets: evening.players
@@ -132,7 +136,10 @@ function EveningChart({ evening }: { evening: Evening }) {
         tooltip: {
           itemSort: (a, b) => (b.parsed.y ?? 0) - (a.parsed.y ?? 0),
           callbacks: {
-            title: (items) => `${items[0]?.label} · Spiel #${evening.gameIds[items[0]?.dataIndex ?? 0]}`,
+            title: (items) => {
+              const games = evening.rounds[items[0]?.dataIndex ?? 0] ?? []
+              return games.length === 1 ? `${items[0]?.label} · Spiel #${games[0]}` : `${items[0]?.label} · ${games.length} Bahnen`
+            },
             label: (item) => ` ${item.dataset.label}: ${formatNumber(item.parsed.y)}`,
           },
           filter: (item) => item.raw !== null,
@@ -142,32 +149,36 @@ function EveningChart({ evening }: { evening: Evening }) {
     return { data, options }
   }, [evening, slots, colors])
 
-  if (evening.gameIds.length < 2) {
+  if (evening.rounds.length < 2) {
     return <p className="muted small note">An diesem Abend wurde nur ein Spiel gespielt – der Verlauf zeigt sich ab zwei Spielen.</p>
   }
 
   return (
     <>
-      <div className="player-toggles" role="group" aria-label="Spieler auswählen">
-        {evening.players.map((p) => {
-          const slot = slots.get(p.id)
-          const active = slot !== undefined
-          return (
-            <button
-              key={p.id}
-              type="button"
-              className="player-toggle"
-              aria-pressed={active}
-              disabled={!active && full}
-              title={!active && full ? `Höchstens ${MAX_SERIES} Spieler gleichzeitig` : undefined}
-              onClick={() => toggle(p.id)}
-            >
-              <span className="player-toggle__dot" style={active ? { background: colors.series[slot] } : undefined} />
-              {p.name}
-            </button>
-          )
-        })}
-      </div>
+      <PlayerFilter items={evening.players} name={(p) => p.name} isSelected={(p) => slots.has(p.id)} onPick={(p) => !full && toggle(p.id)}>
+        {(visible) => (
+          <div className="player-toggles" role="group" aria-label="Spieler auswählen">
+            {visible.map((p) => {
+              const slot = slots.get(p.id)
+              const active = slot !== undefined
+              return (
+                <button
+                  key={p.id}
+                  type="button"
+                  className="player-toggle"
+                  aria-pressed={active}
+                  disabled={!active && full}
+                  title={!active && full ? `Höchstens ${MAX_SERIES} Spieler gleichzeitig` : undefined}
+                  onClick={() => toggle(p.id)}
+                >
+                  <span className="player-toggle__dot" style={active ? { background: colors.series[slot] } : undefined} />
+                  {p.name}
+                </button>
+              )
+            })}
+          </div>
+        )}
+      </PlayerFilter>
       <div className="chart-box chart-box--evening">
         {slots.size > 0 ? (
           <Line data={chart.data} options={chart.options} aria-label="Ergebnisse je Spiel des Abends" role="img" />
@@ -187,11 +198,15 @@ function EveningTable({ evening, range }: { evening: Evening; range: RangeKey })
           <tr>
             <th>Platz</th>
             <th>Spieler</th>
-            {evening.gameIds.map((id, i) => (
-              <th key={id} className="num">
-                <a href={`#/games/${id}`} title="Spielzettel öffnen">
-                  Spiel {i + 1}
-                </a>
+            {evening.rounds.map((games, i) => (
+              <th key={games[0]} className="num">
+                {games.length === 1 ? (
+                  <a href={`#/games/${games[0]}`} title="Spielzettel öffnen">
+                    Spiel {i + 1}
+                  </a>
+                ) : (
+                  <span title={`${games.length} Spiele auf parallelen Bahnen`}>Spiel {i + 1}</span>
+                )}
               </th>
             ))}
             <th className="num">Gesamt</th>
@@ -209,7 +224,7 @@ function EveningTable({ evening, range }: { evening: Evening; range: RangeKey })
               </td>
               {p.scores.map((s, i) => (
                 <td key={i} className="num">
-                  {s === null ? <span className="muted">–</span> : s === evening.bestPerGame[i] && evening.players.length > 1 ? <strong className="score-best">{s}</strong> : s}
+                  <EveningScore score={s} best={s === evening.bestPerRound[i] && evening.players.length > 1} gameId={evening.rounds[i].length > 1 ? p.gameIds[i] : null} />
                 </td>
               ))}
               <td className="num">{p.total}</td>
@@ -225,16 +240,33 @@ function EveningTable({ evening, range }: { evening: Evening; range: RangeKey })
   )
 }
 
+/** Ergebnis in der Abendtabelle; bei parallelen Bahnen mit Link auf das eigene Spiel (der Spaltenkopf verlinkt dann nicht). */
+function EveningScore({ score, best, gameId }: { score: number | null; best: boolean; gameId: number | null }) {
+  if (score === null) return <span className="muted">–</span>
+  const text = best ? <strong className="score-best">{score}</strong> : score
+  return gameId === null ? text : <a href={`#/games/${gameId}`} title="Spielzettel öffnen">{text}</a>
+}
+
 const numberLabel = (n: number) => (n === MAX_GAME_NUMBER ? `${n}. Spiel und später` : `${n}. Spiel`)
 
 function GameNumberCard({ evenings }: { evenings: Evening[] }) {
   const [playerId, setPlayerId] = useState(ALL)
 
-  // Nur Spieler, die an mindestens einem Abend mehrere Spiele hatten.
-  const players = useMemo(() => {
-    const map = new Map<number, string>()
-    for (const ev of evenings) for (const p of ev.players) if (p.games >= 2) map.set(p.id, p.name)
-    return [...map].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, 'de'))
+  // Nur Spieler, die an mindestens einem Abend mehrere Spiele hatten. Bei vielen die aktivsten vorn (gekürzte Auswahl).
+  const choices = useMemo(() => {
+    const map = new Map<number, { id: number; name: string; evenings: number }>()
+    for (const ev of evenings) {
+      for (const p of ev.players) {
+        if (p.games < 2) continue
+        const entry = map.get(p.id) ?? { id: p.id, name: p.name, evenings: 0 }
+        entry.evenings++
+        map.set(p.id, entry)
+      }
+    }
+    const list = [...map.values()]
+    if (list.length < SEARCH_FROM) list.sort((a, b) => a.name.localeCompare(b.name, 'de'))
+    else list.sort((a, b) => b.evenings - a.evenings)
+    return [{ id: ALL, name: 'Alle Spieler', evenings: 0 }, ...list]
   }, [evenings])
 
   const stats = useMemo(() => gameNumberEffect(evenings, playerId === ALL ? null : playerId), [evenings, playerId])
@@ -251,13 +283,23 @@ function GameNumberCard({ evenings }: { evenings: Evening[] }) {
         </div>
       </div>
 
-      <div className="player-toggles" role="radiogroup" aria-label="Spieler">
-        {[{ id: ALL, name: 'Alle Spieler' }, ...players].map((p) => (
-          <button key={p.id} type="button" role="radio" className="player-toggle" aria-checked={p.id === playerId} onClick={() => setPlayerId(p.id)}>
-            {p.name}
-          </button>
-        ))}
-      </div>
+      <PlayerFilter
+        items={choices}
+        name={(p) => p.name}
+        // „Alle Spieler“ bleibt immer sichtbar.
+        isSelected={(p) => p.id === ALL || p.id === playerId}
+        onPick={(p) => setPlayerId(p.id)}
+      >
+        {(visible) => (
+          <div className="player-toggles" role="radiogroup" aria-label="Spieler">
+            {visible.map((p) => (
+              <button key={p.id} type="button" role="radio" className="player-toggle" aria-checked={p.id === playerId} onClick={() => setPlayerId(p.id)}>
+                {p.name}
+              </button>
+            ))}
+          </div>
+        )}
+      </PlayerFilter>
 
       {stats.length === 0 ? (
         <div className="empty">Noch keine Abende mit mindestens zwei Spielen.</div>

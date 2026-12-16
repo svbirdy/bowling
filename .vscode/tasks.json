@@ -89,6 +89,34 @@
       "presentation": { "reveal": "always" },
       "problemMatcher": []
     },
+    {
+      "label": "Bowling: Massendaten starten",
+      "detail": "Wie \"Demodaten starten\", aber mit rund 200 Spielern, 25 Teams und 10 Jahren Spielabenden (App_Data/bowling.large.db) – zum Ausprobieren mit sehr vielen Daten",
+      "dependsOn": ["backend: watch (Massendaten)", "frontend: dev (Vite)", "frontend: typecheck (watch)"],
+      "dependsOrder": "parallel",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-Command",
+        "$port = if ($env:BOWLING_DEV_PORT) { $env:BOWLING_DEV_PORT } else { 5173 }; Start-Process \"http://$($env:COMPUTERNAME.ToLower()):$port/\""
+      ],
+      "presentation": { "reveal": "never" },
+      "problemMatcher": []
+    },
+    {
+      "label": "demo: Massendatenbank löschen",
+      "detail": "Löscht App_Data/bowling.large.db – beim nächsten Start von \"Bowling: Massendaten\" werden neue Daten angelegt",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-Command",
+        "Remove-Item -Path '${workspaceFolder}/src/Bowling.Server/App_Data/bowling.large.db*' -ErrorAction SilentlyContinue; Write-Host 'Massendatenbank gelöscht.'"
+      ],
+      "presentation": { "reveal": "always" },
+      "problemMatcher": []
+    },
 
     // ---------- Debug-Bausteine ----------
     {
@@ -119,6 +147,29 @@
           // Relativ zum Server-Projekt: src/Bowling.Server/App_Data/bowling.demo.db
           "Database__Path": "App_Data/bowling.demo.db",
           "Database__SeedDemoData": "true"
+        }
+      },
+      "isBackground": true,
+      "presentation": { "group": "bowling-debug", "panel": "dedicated", "reveal": "always" },
+      "problemMatcher": {
+        "base": "$msCompile",
+        "background": { "beginsPattern": "dotnet watch", "endsPattern": "Im Netzwerk erreichbar|Build failed|Fehler beim Buildvorgang" }
+      }
+    },
+    {
+      "label": "backend: watch (Massendaten)",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["watch", "run", "--project", "${workspaceFolder}/src/Bowling.Server/Bowling.Server.csproj", "--launch-profile", "Debug"],
+      "options": {
+        "env": {
+          "DOTNET_WATCH_RESTART_ON_RUDE_EDIT": "true",
+          "DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER": "1",
+          "Network__Port": "5081",
+          // Relativ zum Server-Projekt: src/Bowling.Server/App_Data/bowling.large.db
+          "Database__Path": "App_Data/bowling.large.db",
+          "Database__SeedDemoData": "true",
+          "Database__DemoDataSize": "large"
         }
       },
       "isBackground": true,

@@ -23,6 +23,8 @@ import { useAsync } from '../lib/useAsync.ts'
 import { useScoreHistory } from '../lib/useScoreHistory.ts'
 import { HistoryProgress } from '../components/HistoryProgress.tsx'
 import { ScrollTable } from '../components/ScrollTable.tsx'
+import { PlayerFilter } from '../components/PlayerFilter.tsx'
+import type { PlayerStats } from '../lib/types.ts'
 
 const TABS: { tab: StatsTab; label: string }[] = [
   { tab: 'overview', label: 'Übersicht' },
@@ -187,64 +189,88 @@ function OverviewTab({ range, rangeKey, isFiltered }: TabProps) {
       {!!history.data?.length && <ScoreDistributionChart history={history.data} />}
 
       {!!stats.data?.length && (
-        <ScrollTable className="card" label="Spielertabelle">
-          <table className="table table--wrap-head">
-            <thead>
-              <tr>
-                <th>#</th>
-                <th>Spieler</th>
-                <th className="num">Spiele</th>
-                <th className="num">Schnitt</th>
-                <th className="num" title={`Schnitt der letzten ${FORM_WINDOW} Spiele gegenüber den Spielen davor`}>
-                  Form
-                </th>
-                <th className="num">Bestes</th>
-                <th className="num">Schwächstes</th>
-                <th className="num">Strikes / Spiel</th>
-                <th className="num">Spares / Spiel</th>
-                <th className="num">Siege</th>
-                <th>Letzte Ergebnisse</th>
-                <th>Zuletzt gespielt</th>
-              </tr>
-            </thead>
-            <tbody>
-              {stats.data.map((s, index) => (
-                <tr key={s.playerId}>
-                  <td className="muted">{s.gamesCompleted > 0 ? index + 1 : '–'}</td>
-                  <td>
-                    <a className="player-link" href={playerHref(s.playerId, rangeKey)}>
-                      <strong>{s.playerName}</strong>
-                    </a>
-                  </td>
-                  <td className="num">{s.gamesCompleted}</td>
-                  <td className="num">
-                    <strong>{formatNumber(s.average)}</strong>
-                  </td>
-                  <td className="num">
-                    <FormArrow form={forms?.get(s.playerId) ?? null} />
-                  </td>
-                  <td className="num">{formatNumber(s.best)}</td>
-                  <td className="num">{formatNumber(s.worst)}</td>
-                  <td className="num">{formatNumber(s.strikesPerGame)}</td>
-                  <td className="num">{formatNumber(s.sparesPerGame)}</td>
-                  <td className="num">{s.wins}</td>
-                  <td>
-                    <span className="recent">
-                      {s.recentScores.map((score, i) => (
-                        <span key={i} className={score === s.best ? 'recent__best' : undefined}>
-                          {score}
-                        </span>
-                      ))}
-                    </span>
-                  </td>
-                  <td className="muted">{s.lastPlayedOn ? formatDate(s.lastPlayedOn) : '–'}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </ScrollTable>
+        <PlayerFilter items={stats.data} name={(s) => s.playerName} limit={TABLE_ROWS}>
+          {(rows) => <PlayerTable rows={rows} all={stats.data!} forms={forms} rangeKey={rangeKey} />}
+        </PlayerFilter>
       )}
     </>
+  )
+}
+
+/** So viele Spieler zeigt die Tabelle der Übersicht ohne Suche (nach Schnitt, die besten zuerst). */
+const TABLE_ROWS = 25
+
+function PlayerTable({
+  rows,
+  all,
+  forms,
+  rangeKey,
+}: {
+  /** anzuzeigende Zeilen */
+  rows: PlayerStats[]
+  /** alle Spieler in Rangfolge, für den Platz */
+  all: PlayerStats[]
+  forms: ReturnType<typeof formByPlayer> | null
+  rangeKey: RangeKey
+}) {
+  const ranks = useMemo(() => new Map(all.map((s, i) => [s.playerId, i + 1])), [all])
+  return (
+    <ScrollTable className="card" label="Spielertabelle">
+      <table className="table table--wrap-head">
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>Spieler</th>
+            <th className="num">Spiele</th>
+            <th className="num">Schnitt</th>
+            <th className="num" title={`Schnitt der letzten ${FORM_WINDOW} Spiele gegenüber den Spielen davor`}>
+              Form
+            </th>
+            <th className="num">Bestes</th>
+            <th className="num">Schwächstes</th>
+            <th className="num">Strikes / Spiel</th>
+            <th className="num">Spares / Spiel</th>
+            <th className="num">Siege</th>
+            <th>Letzte Ergebnisse</th>
+            <th>Zuletzt gespielt</th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((s) => (
+            <tr key={s.playerId}>
+              <td className="muted">{s.gamesCompleted > 0 ? ranks.get(s.playerId) : '–'}</td>
+              <td>
+                <a className="player-link" href={playerHref(s.playerId, rangeKey)}>
+                  <strong>{s.playerName}</strong>
+                </a>
+              </td>
+              <td className="num">{s.gamesCompleted}</td>
+              <td className="num">
+                <strong>{formatNumber(s.average)}</strong>
+              </td>
+              <td className="num">
+                <FormArrow form={forms?.get(s.playerId) ?? null} />
+              </td>
+              <td className="num">{formatNumber(s.best)}</td>
+              <td className="num">{formatNumber(s.worst)}</td>
+              <td className="num">{formatNumber(s.strikesPerGame)}</td>
+              <td className="num">{formatNumber(s.sparesPerGame)}</td>
+              <td className="num">{s.wins}</td>
+              <td>
+                <span className="recent">
+                  {s.recentScores.map((score, i) => (
+                    <span key={i} className={score === s.best ? 'recent__best' : undefined}>
+                      {score}
+                    </span>
+                  ))}
+                </span>
+              </td>
+              <td className="muted">{s.lastPlayedOn ? formatDate(s.lastPlayedOn) : '–'}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </ScrollTable>
   )
 }
 

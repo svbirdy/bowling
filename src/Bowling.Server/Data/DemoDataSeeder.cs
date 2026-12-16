@@ -7,7 +7,37 @@ namespace Bowling.Server.Data;
 /// <param name="Seed">Startwert des Zufallsgenerators: gleicher Wert (und gleiches Enddatum) ergibt dieselben Daten.</param>
 /// <param name="Weeks">Anzahl Wochen mit Spielabenden, rückwärts ab <paramref name="EndDate"/>.</param>
 /// <param name="EndDate">Datum des letzten Spielabends; ohne Angabe heute.</param>
-public sealed record DemoDataOptions(int Seed = 4711, int Weeks = 26, DateOnly? EndDate = null);
+/// <param name="ExtraPlayers">Zusätzliche, zufällig erzeugte Spieler (mit Eintritt und Austritt im Zeitraum).</param>
+/// <param name="ExtraTeams">Zusätzliche, zufällig benannte Teams für die zusätzlichen Spieler.</param>
+/// <param name="MaxPlayersPerGame">
+/// Höchstens so viele Spieler je Bahn; mehr Anwesende verteilen sich auf mehrere Spiele. Ohne Angabe spielen alle zusammen.
+/// </param>
+public sealed record DemoDataOptions(
+    int Seed = 4711,
+    int Weeks = 26,
+    DateOnly? EndDate = null,
+    int ExtraPlayers = 0,
+    int ExtraTeams = 0,
+    int? MaxPlayersPerGame = null)
+{
+    /// <summary>Konfigurationsschlüssel für den Umfang: <c>small</c> (Standard) oder <c>large</c>.</summary>
+    public const string SizeConfigKey = "Database:DemoDataSize";
+
+    /// <summary>
+    /// Großer Verein über zehn Jahre: gut 200 Spieler in 25 Teams, an jedem Abend viele Bahnen. Zum Ausprobieren, wie sich
+    /// die Oberfläche mit sehr vielen Daten bedienen lässt.
+    /// </summary>
+    public static DemoDataOptions Large(DateOnly? endDate = null) =>
+        new(Weeks: 520, EndDate: endDate, ExtraPlayers: 190, ExtraTeams: 22, MaxPlayersPerGame: 6);
+
+    /// <summary>Optionen nach <see cref="SizeConfigKey"/>; unbekannte Werte sind ein Fehler.</summary>
+    public static DemoDataOptions FromSize(string? size) => size?.Trim().ToLowerInvariant() switch
+    {
+        null or "" or "small" => new DemoDataOptions(),
+        "large" => Large(),
+        _ => throw new InvalidOperationException($"Unbekannter Umfang der Demodaten: „{size}“ (erlaubt: small, large)."),
+    };
+}
 
 /// <summary>Was beim Anlegen der Demodaten entstanden ist.</summary>
 public sealed record DemoDataResult(int Teams, int Players, int Games, int Entries);
@@ -27,7 +57,10 @@ public static class DemoDataSeeder
     /// <param name="Trend">Veränderung der Stärke über den gesamten Zeitraum (positiv = wird besser).</param>
     /// <param name="Consistency">0–1; niedrig = stark schwankende Ergebnisse.</param>
     /// <param name="Attendance">Wahrscheinlichkeit, an einem Spielabend dabei zu sein.</param>
-    private sealed record Profile(string Name, string? Team, double Skill, double Trend, double Consistency, double Attendance);
+    /// <param name="ActiveFrom">Eintritt als Anteil am Zeitraum (0 = von Anfang an).</param>
+    /// <param name="ActiveTo">Austritt als Anteil am Zeitraum (1 = bis zuletzt dabei).</param>
+    private sealed record Profile(
+        string Name, string? Team, double Skill, double Trend, double Consistency, double Attendance, double ActiveFrom = 0, double ActiveTo = 1);
 
     /// <summary>
     /// So viele Wochen vor dem letzten Abend wurde ein Spiel nie beendet: mehr als <see cref="Endpoints.GameEndpoints.DefaultPageDays"/>
@@ -63,6 +96,33 @@ public static class DemoDataSeeder
         "Turnier-Vorbereitung.",
     ];
 
+    private static readonly string[] FirstNames =
+    [
+        "Alexander", "Andrea", "Ben", "Birgit", "Christian", "Claudia", "Daniel", "Doris", "Elias", "Elke", "Felix", "Franziska",
+        "Georg", "Gabi", "Hannes", "Heike", "Ingo", "Ines", "Jan", "Julia", "Kai", "Katrin", "Lukas", "Laura", "Markus", "Monika",
+        "Niklas", "Nina", "Oliver", "Olga", "Peter", "Petra", "Quirin", "Rainer", "Renate", "Sebastian", "Sabine", "Thomas",
+        "Tanja", "Uwe", "Ulrike", "Volker", "Vanessa", "Werner", "Wiebke", "Xaver", "Yvonne", "Zoe", "Ahmet", "Aylin", "Dimitri",
+        "Elif", "Giuseppe", "Ivana", "Jakub", "Mehmet", "Natalia", "Piotr", "Sofia", "Tobias",
+    ];
+
+    private static readonly string[] LastNames =
+    [
+        "Müller", "Schmidt", "Schneider", "Fischer", "Weber", "Meyer", "Wagner", "Becker", "Schulz", "Hoffmann", "Koch", "Richter",
+        "Klein", "Wolf", "Schröder", "Neumann", "Schwarz", "Braun", "Zimmermann", "Krüger", "Hartmann", "Lange", "Werner", "Krause",
+        "Lehmann", "Köhler", "Maier", "Huber", "Kaiser", "Fuchs", "Peters", "Scholz", "Möller", "Weiß", "Jung", "Hahn", "Vogel",
+        "Friedrich", "Keller", "Günther", "Yılmaz", "Kowalski", "Rossi", "Nowak", "Popović",
+    ];
+
+    private static readonly string[] TeamPrefixes =
+    [
+        "Bahn", "Kugel", "Pin", "Strike", "Spare", "Turbo", "Lucky", "Rinnen", "Donnerstags", "Nord", "Hafen", "Alt", "Super",
+    ];
+
+    private static readonly string[] TeamSuffixes =
+    [
+        "Bande", "Piraten", "Wölfe", "Adler", "Rebellen", "Könige", "Crew", "Rollers", "Hunters", "Füchse", "Haie", "Freunde",
+    ];
+
     /// <summary>True, wenn weder Spieler, Teams noch Spiele vorhanden sind.</summary>
     public static async Task<bool> IsEmptyAsync(BowlingDbContext db, CancellationToken ct = default) =>
         !await db.Players.AnyAsync(ct) && !await db.Teams.AnyAsync(ct) && !await db.Games.AnyAsync(ct);
@@ -79,8 +139,9 @@ public static class DemoDataSeeder
         var random = new Random(options.Seed);
         var endDate = options.EndDate ?? DateOnly.FromDateTime(DateTime.Today);
 
-        var teams = TeamNames.ToDictionary(name => name, name => new Team { Name = name });
-        var players = Profiles.Select(p => (Profile: p, Player: new Player { Name = p.Name, Team = p.Team is null ? null : teams[p.Team] })).ToList();
+        var (profiles, teamNames) = BuildRoster(options);
+        var teams = teamNames.ToDictionary(name => name, name => new Team { Name = name });
+        var players = profiles.Select(p => (Profile: p, Player: new Player { Name = p.Name, Team = p.Team is null ? null : teams[p.Team] })).ToList();
         db.Teams.AddRange(teams.Values);
         db.Players.AddRange(players.Select(p => p.Player));
 
@@ -96,13 +157,14 @@ public static class DemoDataSeeder
             // Gelegentlich fällt ein Abend aus (Urlaub, Feiertag) – nie der letzte und nie der mit dem vergessenen Spiel.
             if (!isLastEvening && week != forgottenWeek && random.NextDouble() < 0.1) continue;
 
-            var present = players.Where(p => random.NextDouble() < p.Profile.Attendance).ToList();
+            var progress = options.Weeks == 1 ? 1 : (double)week / (options.Weeks - 1);
+            var members = players.Where(p => p.Profile.ActiveFrom <= progress && progress <= p.Profile.ActiveTo).ToList();
+            var present = members.Where(p => random.NextDouble() < p.Profile.Attendance).ToList();
             if (present.Count < 2)
             {
-                present = [.. players.OrderBy(_ => random.Next()).Take(3)];
+                present = [.. members.OrderBy(_ => random.Next()).Take(3)];
             }
 
-            var progress = options.Weeks == 1 ? 1 : (double)week / (options.Weeks - 1);
             var location = Locations[random.Next(Locations.Length)];
             var rounds = random.Next(1, 4); // ein bis drei Spiele pro Abend
 
@@ -115,10 +177,10 @@ public static class DemoDataSeeder
                 var isLastRound = round == rounds - 1;
                 var isRunning = isLastRound && (isLastEvening || week == forgottenWeek);
 
-                // Am letzten Abend läuft die letzte Runde auf zwei Bahnen zugleich: zwei laufende Spiele am selben Tag.
-                List<List<(Profile Profile, Player Player)>> lanes = isLastEvening && isLastRound
-                    ? [lineup[..((lineup.Count + 1) / 2)], lineup[((lineup.Count + 1) / 2)..]]
-                    : [lineup];
+                // Am letzten Abend läuft die letzte Runde auf mindestens zwei Bahnen zugleich: mehrere laufende Spiele am selben Tag.
+                var laneCount = options.MaxPlayersPerGame is { } max ? (lineup.Count + max - 1) / max : 1;
+                if (isLastEvening && isLastRound) laneCount = Math.Max(laneCount, 2);
+                var lanes = SplitEvenly(lineup, laneCount);
 
                 foreach (var lane in lanes.Where(l => l.Count > 0))
                 {
@@ -163,6 +225,57 @@ public static class DemoDataSeeder
         await db.SaveChangesAsync(ct);
 
         return new DemoDataResult(teams.Count, players.Count, games.Count, games.Sum(g => g.Entries.Count));
+    }
+
+    /// <summary>
+    /// Die festen Profile und Teams, ergänzt um <see cref="DemoDataOptions.ExtraPlayers"/> zufällige Spieler und
+    /// <see cref="DemoDataOptions.ExtraTeams"/> Teams. Mit eigenem Zufallsgenerator, damit die Spielabende der kleinen
+    /// Demodaten gleich bleiben.
+    /// </summary>
+    private static (List<Profile> Profiles, List<string> Teams) BuildRoster(DemoDataOptions options)
+    {
+        var profiles = Profiles.ToList();
+        var teams = TeamNames.ToList();
+        if (options.ExtraPlayers <= 0 && options.ExtraTeams <= 0) return (profiles, teams);
+
+        var random = new Random(options.Seed + 1);
+        var teamPool = TeamPrefixes.SelectMany(p => TeamSuffixes.Select(s => $"{p}-{s}")).OrderBy(_ => random.Next()).ToList();
+        var extraTeams = teamPool.Take(Math.Max(0, options.ExtraTeams)).ToList();
+        teams.AddRange(extraTeams);
+
+        var namePool = FirstNames.SelectMany(f => LastNames.Select(l => $"{f} {l}")).OrderBy(_ => random.Next()).ToList();
+        foreach (var name in namePool.Take(Math.Max(0, options.ExtraPlayers)))
+        {
+            // Etwa ein Viertel ist von Anfang an dabei, die anderen kommen später; manche hören wieder auf.
+            var from = random.NextDouble() < 0.25 ? 0 : random.NextDouble() * 0.9;
+            var to = random.NextDouble() < 0.6 ? 1 : from + (1 - from) * (0.1 + random.NextDouble() * 0.8);
+            profiles.Add(new Profile(
+                name,
+                extraTeams.Count > 0 && random.NextDouble() < 0.8 ? extraTeams[random.Next(extraTeams.Count)] : null,
+                Skill: 0.15 + random.NextDouble() * 0.75,
+                Trend: (random.NextDouble() - 0.4) * 0.3,
+                Consistency: 0.1 + random.NextDouble() * 0.85,
+                Attendance: 0.15 + random.NextDouble() * 0.6,
+                ActiveFrom: from,
+                ActiveTo: to));
+        }
+
+        return (profiles, teams);
+    }
+
+    /// <summary>Teilt die Liste in <paramref name="parts"/> möglichst gleich große, zusammenhängende Teile (vorne die größeren).</summary>
+    private static List<List<T>> SplitEvenly<T>(List<T> items, int parts)
+    {
+        var result = new List<List<T>>(parts);
+        var start = 0;
+        for (var i = 0; i < parts; i++)
+        {
+            var size = (items.Count - start + (parts - i) - 1) / (parts - i);
+            result.Add(items.GetRange(start, size));
+            start += size;
+        }
+
+        return result;
     }
 
     /// <summary>Erzeugt ein vollständiges, regelkonformes Spiel für den Spieler in seiner aktuellen Form.</summary>

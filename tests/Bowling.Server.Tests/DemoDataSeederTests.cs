@@ -117,6 +117,51 @@ public sealed class DemoDataSeederTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Large_variant_has_many_players_on_several_lanes_who_come_and_go()
+    {
+        await using var db = await CreateDatabaseAsync();
+        // Ein Jahr statt zehn: gleiche Mechanik, schnellerer Test.
+        var options = DemoDataOptions.Large(Options.EndDate) with { Weeks = 52 };
+
+        var result = await DemoDataSeeder.SeedAsync(db, options);
+
+        Assert.NotNull(result);
+        Assert.Equal(11 + options.ExtraPlayers, result.Players);
+        Assert.Equal(3 + options.ExtraTeams, result.Teams);
+        Assert.Equal(result.Players, await db.Players.Select(p => p.Name).Distinct().CountAsync());
+
+        // Keine Bahn mit mehr als sechs Spielern, an einem Abend viele Spiele.
+        var games = await db.Games.AsNoTracking().Select(g => new { g.PlayedOn, Players = g.Entries.Count }).ToListAsync();
+        Assert.All(games, g => Assert.InRange(g.Players, 1, options.MaxPlayersPerGame!.Value));
+        Assert.True(games.GroupBy(g => g.PlayedOn).Average(d => d.Count()) > 10);
+
+        // Wer erst später kommt oder aufhört, hat nicht an allen Abenden gespielt: einige Spieler fehlen am Anfang, andere am Ende.
+        var spans = await db.GameEntries.AsNoTracking()
+            .GroupBy(e => e.PlayerId)
+            .Select(g => new { First = g.Min(e => e.Game.PlayedOn), Last = g.Max(e => e.Game.PlayedOn) })
+            .ToListAsync();
+        var start = games.Min(g => g.PlayedOn);
+        var end = games.Max(g => g.PlayedOn);
+        Assert.Contains(spans, s => s.First > start.AddDays(90));
+        Assert.Contains(spans, s => s.Last < end.AddDays(-90));
+
+        // Laufende Spiele am letzten Abend auf mehreren Bahnen.
+        var running = await db.Games.CountAsync(g => g.PlayedOn == end && g.Entries.Any(e => !e.IsComplete));
+        Assert.True(running >= 2, $"{running} laufende Spiele am letzten Abend");
+    }
+
+    [Theory]
+    [InlineData(null, 0)]
+    [InlineData("small", 0)]
+    [InlineData(" Large ", 190)]
+    public void Size_setting_selects_variant(string? size, int extraPlayers) =>
+        Assert.Equal(extraPlayers, DemoDataOptions.FromSize(size).ExtraPlayers);
+
+    [Fact]
+    public void Unknown_size_setting_is_an_error() =>
+        Assert.Throws<InvalidOperationException>(() => DemoDataOptions.FromSize("riesig"));
+
+    [Fact]
     public async Task Does_nothing_when_database_already_has_data()
     {
         await using var db = await CreateDatabaseAsync();

@@ -16,6 +16,8 @@ export interface Player {
   teamName: string | null
   createdAtUtc: string
   gamesPlayed: number
+  /** Datum des letzten Spiels (ISO); null = noch nie gespielt */
+  lastPlayedOn: string | null
 }
 
 export interface Team {

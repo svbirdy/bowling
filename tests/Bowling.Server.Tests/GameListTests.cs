@@ -170,6 +170,44 @@ public sealed class GameListApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Days_with_many_games_end_the_page_early_but_stay_whole()
+    {
+        // Vereinsabende mit vielen Bahnen: 70, 25, 25 und 25 Spiele (der neueste Tag zuerst).
+        var newest = new DateOnly(2026, 1, 4);
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<BowlingDbContext>();
+            var anna = new Player { Name = "Anna" };
+            db.Players.Add(anna);
+            foreach (var (day, count) in new[] { (newest, 70), (newest.AddDays(-1), 25), (newest.AddDays(-2), 25), (newest.AddDays(-3), 25) })
+            {
+                for (var i = 0; i < count; i++)
+                {
+                    var game = new Game { PlayedOn = day };
+                    game.Entries.Add(new GameEntry { Player = anna, Rolls = [.. Complete], Score = 20, IsComplete = true });
+                    db.Games.Add(game);
+                }
+            }
+
+            await db.SaveChangesAsync();
+        }
+
+        // Der erste Tag zählt ganz, auch über der Grenze.
+        var first = await GetPageAsync("/api/games");
+        Assert.Equal(70, first.Items.Count);
+        Assert.Equal(newest, first.NextBefore);
+
+        // Danach ganze Tage, solange es höchstens MaxPageGames Spiele bleiben: 25 + 25, nicht 75.
+        var second = await GetPageAsync($"/api/games?before={first.NextBefore:yyyy-MM-dd}");
+        Assert.Equal(50, second.Items.Count);
+        Assert.Equal([newest.AddDays(-1), newest.AddDays(-2)], second.Items.Select(g => g.PlayedOn).Distinct());
+
+        var third = await GetPageAsync($"/api/games?before={second.NextBefore:yyyy-MM-dd}");
+        Assert.Equal(25, third.Items.Count);
+        Assert.Null(third.NextBefore);
+    }
+
+    [Fact]
     public async Task Paging_through_large_history_returns_every_game_exactly_once()
     {
         // Zehn Jahre wöchentlicher Spielabende

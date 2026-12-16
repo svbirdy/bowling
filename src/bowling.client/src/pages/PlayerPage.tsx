@@ -19,7 +19,11 @@ import type { PlayerStats, RecordBook } from '../lib/types.ts'
 import { useAsync } from '../lib/useAsync.ts'
 import { useScoreHistory } from '../lib/useScoreHistory.ts'
 import { HistoryProgress } from '../components/HistoryProgress.tsx'
+import { PlayerFilter } from '../components/PlayerFilter.tsx'
 import { ScrollTable } from '../components/ScrollTable.tsx'
+
+/** So viele Gegner zeigt die Spielerseite ohne Suche (die häufigsten) */
+const OPPONENT_ROWS = 15
 
 const RECENT_GAMES = 15
 const RECENT_EVENTS = 10
@@ -174,46 +178,54 @@ function OpponentsCard({ opponents, range }: { opponents: OpponentRecord[]; rang
       {opponents.length === 0 ? (
         <div className="muted">Noch keine gemeinsamen Spiele mit anderen.</div>
       ) : (
-        <ScrollTable label="Gegner">
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Gegner</th>
-                <th className="num">Spiele</th>
-                <th className="num" title="Siege – Unentschieden – Niederlagen">
-                  S – U – N
-                </th>
-                <th className="num">Gewonnen</th>
-                <th className="num" title="Eigener Schnitt : Schnitt des Gegners in den gemeinsamen Spielen">
-                  Ø gemeinsam
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {opponents.map((o) => (
-                <tr key={o.id}>
-                  <td>
-                    <a className="player-link" href={playerHref(o.id, range)}>
-                      {o.name}
-                    </a>
-                  </td>
-                  <td className="num">{o.games}</td>
-                  <td className="num">
-                    {o.wins} – {o.ties} – {o.losses}
-                  </td>
-                  <td className="num">
-                    <span className="share-pill" style={duelColor(o.colorShare)}>
-                      {formatPercent(o.share)}
-                    </span>
-                  </td>
-                  <td className="num">
-                    {formatNumber(o.averageOwn)} : {formatNumber(o.averageOpponent)}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </ScrollTable>
+        // Häufigste Gegner zuerst; bei vielen nur die ersten, der Rest über Suche oder „Alle anzeigen“.
+        <PlayerFilter items={opponents} name={(o) => o.name} label="Gegner suchen" limit={OPPONENT_ROWS} barInside>
+          {(rows, bar) => (
+            <>
+              {bar}
+              <ScrollTable label="Gegner">
+                <table className="table">
+                  <thead>
+                    <tr>
+                      <th>Gegner</th>
+                      <th className="num">Spiele</th>
+                      <th className="num" title="Siege – Unentschieden – Niederlagen">
+                        S – U – N
+                      </th>
+                      <th className="num">Gewonnen</th>
+                      <th className="num" title="Eigener Schnitt : Schnitt des Gegners in den gemeinsamen Spielen">
+                        Ø gemeinsam
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((o) => (
+                      <tr key={o.id}>
+                        <td>
+                          <a className="player-link" href={playerHref(o.id, range)}>
+                            {o.name}
+                          </a>
+                        </td>
+                        <td className="num">{o.games}</td>
+                        <td className="num">
+                          {o.wins} – {o.ties} – {o.losses}
+                        </td>
+                        <td className="num">
+                          <span className="share-pill" style={duelColor(o.colorShare)}>
+                            {formatPercent(o.share)}
+                          </span>
+                        </td>
+                        <td className="num">
+                          {formatNumber(o.averageOwn)} : {formatNumber(o.averageOpponent)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </ScrollTable>
+            </>
+          )}
+        </PlayerFilter>
       )}
     </div>
   )

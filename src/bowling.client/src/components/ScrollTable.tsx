@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 
 interface Props {
   /** Name des Bereichs für Screenreader, solange er scrollt (z. B. „Letzte Spiele“) */
@@ -16,6 +16,13 @@ interface Props {
 export function ScrollTable({ label, className, children }: Props) {
   const ref = useRef<HTMLDivElement>(null)
   const [scrolls, setScrolls] = useState(false)
+
+  // Bei neuem Inhalt noch vor dem Zeichnen prüfen: Nachgeladene Daten machen die Hülle sonst erst einen Frame später
+  // (über den ResizeObserver) fokussierbar, und so lange wäre sie per Tastatur nicht erreichbar.
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (el) setScrolls(el.scrollWidth > el.clientWidth)
+  }, [children])
 
   useEffect(() => {
     const el = ref.current

@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { PinPad } from '../components/PinPad.tsx'
 import { MilestoneLegend } from '../components/MilestoneLegend.tsx'
+import { PlayerFilter } from '../components/PlayerFilter.tsx'
 import { ScoreSheet } from '../components/ScoreSheet.tsx'
 import { api, ApiError, onDataChanged } from '../lib/api.ts'
 import { today } from '../lib/format.ts'
 import { navigate } from '../lib/router.ts'
+import { SEARCH_FROM } from '../lib/playerSearch.ts'
 import { inputToPins, scoreGame } from '../lib/scoring.ts'
 import type { Game, Player } from '../lib/types.ts'
 import { useAsync } from '../lib/useAsync.ts'
@@ -513,6 +515,9 @@ interface AddParticipantProps {
   onCreated: () => void
 }
 
+/** Bis zu so vielen Teams je eine Schaltfläche, darüber eine Auswahlliste */
+const MAX_TEAM_BUTTONS = 6
+
 function AddParticipant({ available, lastLineup, onAdd, onCreated }: AddParticipantProps) {
   const [newName, setNewName] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -521,6 +526,14 @@ function AddParticipant({ available, lastLineup, onAdd, onCreated }: AddParticip
   const teams = [...new Map(available.filter((p) => p.teamId !== null).map((p) => [p.teamId!, p.teamName ?? 'Team'])).entries()]
     .map(([id, name]) => ({ id, name, members: available.filter((p) => p.teamId === id) }))
     .filter((t) => t.members.length > 1)
+  // Bei vielen Spielern die zuletzt aktiven zuerst: Die gekürzte Auswahl zeigt nur die ersten.
+  const choices = useMemo(
+    () =>
+      available.length < SEARCH_FROM
+        ? available
+        : [...available].sort((a, b) => (b.lastPlayedOn ?? '').localeCompare(a.lastPlayedOn ?? '') || b.gamesPlayed - a.gamesPlayed),
+    [available],
+  )
 
   const create = async () => {
     const name = newName.trim()
@@ -550,21 +563,44 @@ function AddParticipant({ available, lastLineup, onAdd, onCreated }: AddParticip
               Aufstellung vom letzten Spiel ({lastLineup.length})
             </button>
           )}
-          {teams.map((t) => (
-            <button key={t.id} type="button" className="button" onClick={() => onAdd(t.members)} title={t.members.map((p) => p.name).join(', ')}>
-              + Team {t.name} ({t.members.length})
-            </button>
-          ))}
+          {teams.length <= MAX_TEAM_BUTTONS ? (
+            teams.map((t) => (
+              <button key={t.id} type="button" className="button" onClick={() => onAdd(t.members)} title={t.members.map((p) => p.name).join(', ')}>
+                + Team {t.name} ({t.members.length})
+              </button>
+            ))
+          ) : (
+            // Bei vielen Teams eine Auswahl statt einer Wand aus Schaltflächen; die Wahl fügt das Team sofort hinzu.
+            <select
+              aria-label="Ganzes Team hinzufügen"
+              value=""
+              onChange={(e) => {
+                const team = teams.find((t) => t.id === Number(e.target.value))
+                if (team) onAdd(team.members)
+              }}
+            >
+              <option value="">+ Ganzes Team hinzufügen …</option>
+              {teams.map((t) => (
+                <option key={t.id} value={t.id}>
+                  Team {t.name} ({t.members.length})
+                </option>
+              ))}
+            </select>
+          )}
         </div>
       )}
       {available.length > 0 && (
-        <div className="player-picker" role="group" aria-label="Spieler hinzufügen">
-          {available.map((p) => (
-            <button key={p.id} type="button" className="player-picker__item" onClick={() => onAdd([p])} title={`${p.name} hinzufügen`}>
-              + {p.name}
-            </button>
-          ))}
-        </div>
+        <PlayerFilter items={choices} name={(p) => p.name} label="Spieler suchen" onPick={(p) => onAdd([p])}>
+          {(visible) => (
+            <div className="player-picker" role="group" aria-label="Spieler hinzufügen">
+              {visible.map((p) => (
+                <button key={p.id} type="button" className="player-picker__item" onClick={() => onAdd([p])} title={`${p.name} hinzufügen`}>
+                  + {p.name}
+                </button>
+              ))}
+            </div>
+          )}
+        </PlayerFilter>
       )}
       <form
         className="row row--wrap"

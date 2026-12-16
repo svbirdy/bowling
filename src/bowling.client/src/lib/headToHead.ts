@@ -26,6 +26,8 @@ export interface DuelPlayer {
   ties: number
   /** Anteil gewonnener Duelle (Unentschieden zählen halb), 0–1 */
   share: number
+  /** Duelle insgesamt (wins + losses + ties) */
+  duels: number
 }
 
 export interface HeadToHead {
@@ -50,7 +52,9 @@ export function buildHeadToHead(history: ScoreHistoryEntry[]): HeadToHead {
   const byGame = new Map<number, ScoreHistoryEntry[]>()
   for (const e of history) {
     names.set(e.playerId, e.playerName)
-    byGame.set(e.gameId, [...(byGame.get(e.gameId) ?? []), e])
+    const game = byGame.get(e.gameId)
+    if (game) game.push(e)
+    else byGame.set(e.gameId, [e])
   }
 
   const record = (a: number, b: number) => {
@@ -74,16 +78,21 @@ export function buildHeadToHead(history: ScoreHistoryEntry[]): HeadToHead {
     }
   }
 
+  // Bilanz je Spieler in einem Durchlauf über alle Paare (nicht je Spieler alle Paare: bei Hunderten Spielern zu langsam).
+  const totals = new Map<number, { wins: number; losses: number; ties: number }>()
+  for (const [key, r] of pairs) {
+    const id = Number(key.slice(0, key.indexOf(':')))
+    const total = totals.get(id) ?? { wins: 0, losses: 0, ties: 0 }
+    total.wins += r.wins
+    total.losses += r.losses
+    total.ties += r.ties
+    totals.set(id, total)
+  }
+
   const players = [...names.entries()]
     .map(([id, name]) => {
-      const total = { wins: 0, losses: 0, ties: 0 }
-      for (const [key, r] of pairs) {
-        if (!key.startsWith(`${id}:`)) continue
-        total.wins += r.wins
-        total.losses += r.losses
-        total.ties += r.ties
-      }
-      return { id, name, ...total, share: duelShare(total) }
+      const total = totals.get(id) ?? { wins: 0, losses: 0, ties: 0 }
+      return { id, name, ...total, share: duelShare(total), duels: total.wins + total.losses + total.ties }
     })
     .filter((p) => p.wins + p.losses + p.ties > 0)
     .sort((a, b) => b.share - a.share || a.name.localeCompare(b.name, 'de'))

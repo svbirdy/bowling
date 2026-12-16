@@ -70,3 +70,6 @@ export function movingAverage(values: number[], window: number): number[] {
     return Math.round((slice.reduce((a, b) => a + b, 0) / slice.length) * 10) / 10
   })
 }
+
+/** Ab so vielen Punkten (Spiele bzw. Spieltage) zeichnen Verlaufslinien keine Punkte mehr: Sie verschwimmen sonst zu einer Fläche. */
+export const MANY_POINTS = 150

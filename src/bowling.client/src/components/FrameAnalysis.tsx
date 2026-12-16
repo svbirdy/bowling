@@ -6,6 +6,8 @@ import { formatNumber, formatPercent } from '../lib/format.ts'
 import type { PlayerFrameStats } from '../lib/types.ts'
 import type { ChartPalette } from '../lib/colors.ts'
 import { useChartColors } from '../lib/theme.ts'
+import { SEARCH_FROM } from '../lib/playerSearch.ts'
+import { PlayerFilter } from './PlayerFilter.tsx'
 
 const ALL = 0
 
@@ -24,6 +26,11 @@ export function FrameAnalysis({ stats, playerId }: Props) {
   const group = useMemo(() => combineFrameStats(stats), [stats])
   const selected = stats.find((s) => s.playerId === selectedId) ?? group
   const isGroup = selected === group
+  // Auswahl: alle Spieler zuerst. Bei vielen Spielern die aktivsten vorn, denn die gekürzte Liste zeigt nur die ersten.
+  const choices = useMemo(
+    () => [group, ...(stats.length < SEARCH_FROM ? stats : [...stats].sort((a, b) => b.games - a.games))],
+    [group, stats],
+  )
 
   const mine = useMemo(() => summarizeFrames(selected), [selected])
   const all = useMemo(() => summarizeFrames(group), [group])
@@ -43,20 +50,30 @@ export function FrameAnalysis({ stats, playerId }: Props) {
           </div>
         </div>
         {playerId === undefined && (
-          <div className="player-toggles" role="radiogroup" aria-label="Spieler">
-            {[group, ...stats].map((s) => (
-              <button
-                key={s.playerId}
-                type="button"
-                role="radio"
-                className="player-toggle"
-                aria-checked={s.playerId === selected.playerId}
-                onClick={() => setSelectedId(s.playerId)}
-              >
-                {s.playerName}
-              </button>
-            ))}
-          </div>
+          <PlayerFilter
+            items={choices}
+            name={(s) => s.playerName}
+            // „Alle Spieler“ bleibt immer sichtbar.
+            isSelected={(s) => s === group || s.playerId === selected.playerId}
+            onPick={(s) => setSelectedId(s.playerId)}
+          >
+            {(visible) => (
+              <div className="player-toggles" role="radiogroup" aria-label="Spieler">
+                {visible.map((s) => (
+                  <button
+                    key={s.playerId}
+                    type="button"
+                    role="radio"
+                    className="player-toggle"
+                    aria-checked={s.playerId === selected.playerId}
+                    onClick={() => setSelectedId(s.playerId)}
+                  >
+                    {s.playerName}
+                  </button>
+                ))}
+              </div>
+            )}
+          </PlayerFilter>
         )}
         <div className="kpi-grid">
           <Kpi label="Strike-Quote" hint="Strikes je Wurf auf volle Pins, inkl. Bonuswürfe im 10. Frame (max. 12 je Spiel)" value={formatPercent(mine.strikeRate)} compare={compare && formatPercent(compare.strikeRate)} />

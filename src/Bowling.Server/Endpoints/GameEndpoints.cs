@@ -13,6 +13,12 @@ public static class GameEndpoints
 
     public const int MaxPageDays = 100;
 
+    /// <summary>
+    /// Eine Seite der Spieleliste endet vor dem Spieltag, mit dem sie mehr Spiele als diese hätte (bei vielen Bahnen je Abend).
+    /// Der erste Spieltag einer Seite zählt immer ganz, auch wenn er allein mehr Spiele hat.
+    /// </summary>
+    public const int MaxPageGames = 60;
+
     /// <summary>Obergrenze für laufende Spiele (schützt vor riesigen Antworten bei vielen nie beendeten Spielen).</summary>
     public const int MaxRunningGames = 50;
 
@@ -45,15 +51,23 @@ public static class GameEndpoints
 
             // Einen Spieltag mehr als angefordert abfragen, um zu wissen, ob es ältere gibt.
             var dates = await Filter(db.Games.AsNoTracking())
-                .Select(g => g.PlayedOn)
-                .Distinct()
-                .OrderByDescending(d => d)
+                .GroupBy(g => g.PlayedOn)
+                .Select(g => new { Date = g.Key, Games = g.Count() })
+                .OrderByDescending(d => d.Date)
                 .Take(dayCount + 1)
                 .ToListAsync(ct);
             if (dates.Count == 0) return TypedResults.Ok(new GamePageDto([], null));
 
-            var hasMore = dates.Count > dayCount;
-            var oldest = dates[Math.Min(dayCount, dates.Count) - 1];
+            // An Tagen mit vielen Bahnen endet die Seite früher: höchstens so viele Spieltage, bis MaxPageGames erreicht ist
+            // (mindestens einer, immer ganze Tage).
+            var take = 0;
+            for (var total = 0; take < Math.Min(dayCount, dates.Count) && (take == 0 || total + dates[take].Games <= MaxPageGames); take++)
+            {
+                total += dates[take].Games;
+            }
+
+            var hasMore = dates.Count > take;
+            var oldest = dates[take - 1].Date;
             var games = await Filter(Query(db))
                 .Where(g => g.PlayedOn >= oldest)
                 .OrderByDescending(g => g.PlayedOn)

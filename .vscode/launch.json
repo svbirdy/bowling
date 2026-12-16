@@ -49,6 +49,25 @@
       "presentation": { "group": "2-teile", "order": 3 }
     },
     {
+      // Wie "Backend: Demodaten", aber mit rund 200 Spielern, 25 Teams und 10 Jahren Spielabenden.
+      // Neu anlegen: Task "demo: Massendatenbank löschen" ausführen und neu starten.
+      "name": "Backend: Massendaten (dotnet watch)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "dotnet watch run --project src/Bowling.Server/Bowling.Server.csproj --launch-profile Debug",
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "DOTNET_WATCH_RESTART_ON_RUDE_EDIT": "true",
+        "DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER": "1",
+        "Network__Port": "5081",
+        "Database__Path": "App_Data/bowling.large.db",
+        "Database__SeedDemoData": "true",
+        "Database__DemoDataSize": "large"
+      },
+      "presentation": { "group": "2-teile", "order": 4 }
+    },
+    {
       "name": "Frontend: Entwicklung (Vite)",
       "type": "node-terminal",
       "request": "launch",
@@ -94,6 +113,12 @@
       "configurations": ["Backend: Demodaten (dotnet watch)", "Frontend: Entwicklung (Vite)"],
       "stopAll": true,
       "presentation": { "group": "1-bowling", "order": 3 }
+    },
+    {
+      "name": "Bowling: Massendaten (Backend + Frontend)",
+      "configurations": ["Backend: Massendaten (dotnet watch)", "Frontend: Entwicklung (Vite)"],
+      "stopAll": true,
+      "presentation": { "group": "1-bowling", "order": 4 }
     }
   ]
 }

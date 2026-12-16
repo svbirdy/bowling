@@ -1,14 +1,19 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Chart, Line } from 'react-chartjs-2'
 import type { ChartData, ChartOptions, Plugin } from 'chart.js'
 import { formatDate, formatNumber, formatPercent } from '../lib/format.ts'
-import { formatShortDate } from '../lib/charts.ts'
+import { formatShortDate, MANY_POINTS } from '../lib/charts.ts'
 import type { TeamStats } from '../lib/types.ts'
 import { CHART_THEMES } from '../lib/colors.ts'
 import { currentTheme, useChartColors } from '../lib/theme.ts'
+import { PlayerFilter } from './PlayerFilter.tsx'
 import { ScrollTable } from './ScrollTable.tsx'
 
 const ROW_HEIGHT = 60
+
+/** Vorauswahl im Verlauf, wenn es mehr Teams als Farben gibt (die besten) */
+const DEFAULT_TEAMS = 4
+
 
 interface Props {
   teams: TeamStats[]
@@ -133,8 +138,36 @@ function TeamAverageChart({ teams, colors }: { teams: TeamStats[]; colors: Map<n
   )
 }
 
-function TeamTrendChart({ teams, colors }: { teams: TeamStats[]; colors: Map<number, string> }) {
+function TeamTrendChart({ teams: all, colors: teamColors }: { teams: TeamStats[]; colors: Map<number, string> }) {
   const palette = useChartColors()
+  // Mehr Teams als unterscheidbare Farben: Auswahl wie bei den Spielern, vorbelegt mit den besten; die Farbe folgt dann
+  // dem Platz in der Auswahl. Bei wenigen Teams alle mit fester Teamfarbe und Legende.
+  const many = all.length > palette.series.length
+  const [slots, setSlots] = useState<Map<number, number> | null>(null)
+  const selection = useMemo(
+    () => slots ?? new Map(all.slice(0, DEFAULT_TEAMS).map((t, i) => [t.teamId, i])),
+    [slots, all],
+  )
+  const full = selection.size >= palette.series.length
+  const teams = useMemo(() => (many ? all.filter((t) => selection.has(t.teamId)) : all), [many, all, selection])
+  const colors = useMemo(
+    () => (many ? new Map([...selection].map(([id, slot]) => [id, palette.series[slot]])) : teamColors),
+    [many, selection, palette, teamColors],
+  )
+
+  function toggle(teamId: number) {
+    const next = new Map(selection)
+    if (next.has(teamId)) {
+      next.delete(teamId)
+    } else {
+      const used = new Set(next.values())
+      const free = palette.series.findIndex((_, i) => !used.has(i))
+      if (free < 0) return
+      next.set(teamId, free)
+    }
+    setSlots(next)
+  }
+
   const chart = useMemo(() => {
     const dates = [...new Set(teams.flatMap((t) => t.history.map((h) => h.playedOn)))].sort()
 
@@ -149,7 +182,8 @@ function TeamTrendChart({ teams, colors }: { teams: TeamStats[]; colors: Map<num
           borderColor: color,
           backgroundColor: color,
           borderWidth: 2,
-          pointRadius: 4,
+          // Viele Spieltage: Linien ohne Punkte, sonst verschwimmt alles zu einer Fläche.
+          pointRadius: dates.length > MANY_POINTS ? 0 : 4,
           pointHoverRadius: 6,
           pointBorderColor: palette.separator,
           pointBorderWidth: 2,
@@ -167,7 +201,8 @@ function TeamTrendChart({ teams, colors }: { teams: TeamStats[]; colors: Map<num
         y: { grace: '5%', ticks: { precision: 0 } },
       },
       plugins: {
-        legend: { position: 'top', align: 'start' },
+        // Bei vielen Teams dienen die Schalter als Legende.
+        legend: { display: !many, position: 'top', align: 'start' },
         tooltip: {
           itemSort: (a, b) => (b.parsed.y ?? 0) - (a.parsed.y ?? 0),
           filter: (item) => item.raw !== null,
@@ -183,7 +218,7 @@ function TeamTrendChart({ teams, colors }: { teams: TeamStats[]; colors: Map<num
     }
 
     return { data, options }
-  }, [teams, colors, palette])
+  }, [teams, colors, palette, many])
 
   return (
     <div className="card stack">
@@ -193,8 +228,38 @@ function TeamTrendChart({ teams, colors }: { teams: TeamStats[]; colors: Map<num
           <span className="muted small">Teamschnitt je Spieltag</span>
         </div>
       </div>
+      {many && (
+        <PlayerFilter items={all} name={(t) => t.teamName} label="Team suchen" isSelected={(t) => selection.has(t.teamId)} onPick={(t) => !full && toggle(t.teamId)}>
+          {(visible) => (
+            <div className="player-toggles" role="group" aria-label="Teams auswählen">
+              {visible.map((t) => {
+                const slot = selection.get(t.teamId)
+                const active = slot !== undefined
+                return (
+                  <button
+                    key={t.teamId}
+                    type="button"
+                    className="player-toggle"
+                    aria-pressed={active}
+                    disabled={!active && full}
+                    title={!active && full ? `Höchstens ${palette.series.length} Teams gleichzeitig` : undefined}
+                    onClick={() => toggle(t.teamId)}
+                  >
+                    <span className="player-toggle__dot" style={active ? { background: palette.series[slot] } : undefined} />
+                    {t.teamName}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+        </PlayerFilter>
+      )}
       <div className="chart-box chart-box--trend">
-        <Line data={chart.data} options={chart.options} aria-label="Teamschnitt je Spieltag" role="img" />
+        {teams.length > 0 ? (
+          <Line data={chart.data} options={chart.options} aria-label="Teamschnitt je Spieltag" role="img" />
+        ) : (
+          <div className="empty">Wähle oben mindestens ein Team aus.</div>
+        )}
       </div>
     </div>
   )
@@ -274,15 +339,19 @@ const memberLabels: Plugin<'bar' | 'line'> = {
     ctx.font = "600 11px system-ui, 'Segoe UI', Roboto, sans-serif"
     ctx.fillStyle = CHART_THEMES[currentTheme()].labelStrong
     ctx.textAlign = 'center'
-    const seen = new Map<string, number>()
-    meta.data.forEach((element, i) => {
-      const point = points[i]
-      const n = seen.get(point.y) ?? 0
-      seen.set(point.y, n + 1)
-      const above = n % 2 === 0
-      ctx.textBaseline = above ? 'bottom' : 'top'
-      ctx.fillText(point.name, element.x, element.y + (above ? -9 : 9))
-    })
+    // Je Team und Seite (darüber/darunter) die zuletzt beschriftete rechte Kante: Ein Name, der einen schon
+    // geschriebenen überdecken würde, entfällt (bei vielen Mitgliedern dicht beieinander). Der Tooltip nennt ihn trotzdem.
+    const lastRight = new Map<string, number>()
+    const order = meta.data.map((element, i) => ({ element, point: points[i] })).sort((a, b) => a.element.x - b.element.x)
+    for (const { element, point } of order) {
+      const width = ctx.measureText(point.name).width
+      const left = element.x - width / 2
+      const side = [true, false].find((above) => left > (lastRight.get(`${point.y}|${above}`) ?? -Infinity) + 4)
+      if (side === undefined) continue
+      lastRight.set(`${point.y}|${side}`, element.x + width / 2)
+      ctx.textBaseline = side ? 'bottom' : 'top'
+      ctx.fillText(point.name, element.x, element.y + (side ? -9 : 9))
+    }
     ctx.restore()
   },
 }

@@ -3,6 +3,7 @@ import { Radar } from 'react-chartjs-2'
 import type { ChartData, ChartOptions } from 'chart.js'
 import { axisPosition, MIN_GAMES, PROFILE_AXES, type PlayerProfile, type ProfileValues } from '../lib/playerProfile.ts'
 import { useChartColors } from '../lib/theme.ts'
+import { PlayerFilter } from './PlayerFilter.tsx'
 import { ScrollTable } from './ScrollTable.tsx'
 
 /** Überlagerte Flächen sind nur mit wenigen Farben sicher unterscheidbar. */
@@ -110,26 +111,30 @@ export function PlayerRadar({ players, group, playerId }: Props) {
       </div>
 
       {playerId === undefined && (
-      <div className="player-toggles" role="group" aria-label="Spieler auswählen (höchstens drei)">
-        {players.map((p) => {
-          const slot = selection.get(p.playerId)
-          const active = slot !== undefined
-          return (
-            <button
-              key={p.playerId}
-              type="button"
-              className="player-toggle"
-              aria-pressed={active}
-              disabled={!active && full}
-              title={!active && full ? `Höchstens ${MAX_SELECTED} Spieler gleichzeitig` : undefined}
-              onClick={() => toggle(p.playerId)}
-            >
-              <span className="player-toggle__dot" style={active ? { background: colors.series[slot] } : undefined} />
-              {p.playerName}
-            </button>
-          )
-        })}
-      </div>
+      <PlayerFilter items={players} name={(p) => p.playerName} isSelected={(p) => selection.has(p.playerId)} onPick={(p) => !full && toggle(p.playerId)}>
+        {(visible) => (
+          <div className="player-toggles" role="group" aria-label="Spieler auswählen (höchstens drei)">
+            {visible.map((p) => {
+              const slot = selection.get(p.playerId)
+              const active = slot !== undefined
+              return (
+                <button
+                  key={p.playerId}
+                  type="button"
+                  className="player-toggle"
+                  aria-pressed={active}
+                  disabled={!active && full}
+                  title={!active && full ? `Höchstens ${MAX_SELECTED} Spieler gleichzeitig` : undefined}
+                  onClick={() => toggle(p.playerId)}
+                >
+                  <span className="player-toggle__dot" style={active ? { background: colors.series[slot] } : undefined} />
+                  {p.playerName}
+                </button>
+              )
+            })}
+          </div>
+        )}
+      </PlayerFilter>
       )}
 
       <div className="radar-layout">

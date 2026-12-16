@@ -1,12 +1,33 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { STATS_PATHS, type Route } from '../src/lib/router.ts'
+import { baseUrl, type Dataset } from './servers.ts'
 
 /** Regeln aus WCAG 2.0, 2.1 und 2.2 der Stufen A und AA (AA schließt A ein). */
 const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa']
 
-/** Eine zu prüfende Seite: fester Hash oder einer, der erst aus den Demodaten ermittelt wird (z. B. eine ID). */
-type PageUnderTest = { name: string; hash: string | ((request: APIRequestContext) => Promise<string>) }
+/**
+ * Eine zu prüfende Seite: fester Hash oder einer, der erst aus den Demodaten ermittelt wird (z. B. eine ID). Varianten
+ * (aufgeklappte Listen, Suche) bringen die Seite mit prepare in den gewünschten Zustand; only beschränkt sie auf einen
+ * Datenbestand, etwa wenn Suchfelder und gekürzte Listen erst bei vielen Spielern erscheinen.
+ */
+type PageUnderTest = {
+  name: string
+  hash: string | ((request: APIRequestContext) => Promise<string>)
+  prepare?: (page: Page) => Promise<void>
+  only?: Dataset
+}
+
+/**
+ * Klickt die erste passende Schaltfläche (wartet, bis es sie gibt) und dann, bis sie aufgeklappt ist. Danach heißt sie
+ * „Weniger anzeigen“: Darum gilt die Prüfung dem angeklickten Element, nicht einer neuen Suche nach dem Namen.
+ */
+async function expand(page: Page, name: RegExp) {
+  const button = await page.getByRole('button', { name }).first().elementHandle()
+  if (!button) throw new Error(`Keine Schaltfläche ${name}`)
+  await button.click()
+  await expect.poll(() => button.getAttribute('aria-expanded')).toBe('true')
+}
 
 /**
  * Alle Seiten der App, nach Routen geordnet. Der Typ verlangt einen Eintrag je Route aus router.ts: Kommt dort eine
@@ -14,22 +35,82 @@ type PageUnderTest = { name: string; hash: string | ((request: APIRequestContext
  * automatisch hinzu.
  */
 const pages: Record<Route['name'], PageUnderTest[]> = {
-  games: [{ name: 'Spieleliste', hash: '#/games' }],
-  'new-game': [{ name: 'Neues Spiel', hash: '#/games/new' }],
+  games: [
+    { name: 'Spieleliste', hash: '#/games' },
+    { name: 'Spieleliste, alle laufenden Spiele', hash: '#/games', only: 'large', prepare: (page) => expand(page, /^Alle \d+ anzeigen$/) },
+  ],
+  'new-game': [
+    { name: 'Neues Spiel', hash: '#/games/new' },
+    {
+      name: 'Neues Spiel, Spielersuche mit allen Treffern',
+      hash: '#/games/new',
+      only: 'large',
+      prepare: async (page) => {
+        await page.getByRole('searchbox', { name: 'Spieler suchen' }).fill('a')
+        await expand(page, /^Alle \d+ Treffer anzeigen$/)
+      },
+    },
+  ],
   game: [
     {
       name: 'Spielzettel',
       hash: async (request) => `#/games/${(await (await request.get('/api/games')).json()).items[0].id}`,
     },
   ],
-  players: [{ name: 'Spieler', hash: '#/players' }],
+  players: [
+    { name: 'Spieler', hash: '#/players' },
+    {
+      name: 'Spieler, gefiltert',
+      hash: '#/players',
+      only: 'large',
+      prepare: async (page) => {
+        await page.getByRole('searchbox', { name: 'Spieler suchen' }).fill('er')
+        await page.getByRole('combobox', { name: 'Sortieren nach' }).selectOption({ label: 'Sortiert nach Zuletzt gespielt' })
+      },
+    },
+  ],
   player: [
     {
       name: 'Spielerseite',
       hash: async (request) => `#/players/${(await (await request.get('/api/players')).json())[0].id}`,
     },
   ],
-  stats: Object.entries(STATS_PATHS).map(([tab, path]) => ({ name: `Statistik: ${tab}`, hash: `#${path}` })),
+  stats: [
+    ...Object.entries(STATS_PATHS).map(([tab, path]) => ({ name: `Statistik: ${tab}`, hash: `#${path}` })),
+    {
+      name: 'Statistik: overview, alle Spieler aufgeklappt',
+      hash: `#${STATS_PATHS.overview}`,
+      only: 'large',
+      prepare: async (page) => {
+        // Formkurve, Spielervergleich, Verteilung und Tabelle: jede Liste ganz zeigen, sobald alle geladen sind.
+        const all = /^Alle \d+ anzeigen$/
+        await expect(page.getByRole('button', { name: all })).toHaveCount(4)
+        for (let i = 0; i < 4; i++) await expand(page, all)
+      },
+    },
+    {
+      name: 'Statistik: attendance, ältere Abende',
+      hash: `#${STATS_PATHS.attendance}`,
+      only: 'large',
+      prepare: async (page) => {
+        const range = page.getByText(/^.* – .* · Abende \d+–\d+ von \d+$/)
+        const before = await range.textContent()
+        await page.getByRole('button', { name: /Ältere Abende/ }).click()
+        await expect(range).not.toHaveText(before ?? '')
+      },
+    },
+    {
+      name: 'Statistik: duels, Matrix aus der Suche ergänzt',
+      hash: `#${STATS_PATHS.duels}`,
+      only: 'large',
+      prepare: async (page) => {
+        const search = page.getByRole('searchbox', { name: 'Spieler suchen' })
+        await search.fill('Lena')
+        await search.press('Enter')
+        await expect(page.getByRole('button', { name: 'Lena', pressed: true })).toBeVisible()
+      },
+    },
+  ],
 }
 
 /** Wartet, bis die Seite ihre Daten geladen hat („Lade …“ ist weg) und Inhalt zeigt. */
@@ -46,6 +127,10 @@ async function expectWcagAA(page: Page) {
   // Namensspalte, und axe zählt ihre Links als verdeckte, zu kleine Ziele. Wer sie antippen will, scrollt sie frei;
   // geprüft wird darum am Anfang der Tabelle, wo keine Spalte angeschnitten unter den Namen liegt.
   await page.locator('.attendance').evaluateAll((els) => els.forEach((el) => (el.scrollLeft = 0)))
+  // Reflow (WCAG 1.4.10), das axe nicht prüft: Die Seite wird nie breiter als das Fenster. Breite Inhalte scrollen in
+  // ihrer eigenen Hülle (ScrollTable), nicht die ganze Seite.
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+  expect(overflow, 'Seite breiter als das Fenster (Pixel)').toBeLessThanOrEqual(0)
   const result = await new AxeBuilder({ page }).withTags(WCAG_AA).analyze()
   const report = result.violations.map((v) => ({
     regel: v.id,
@@ -61,13 +146,32 @@ const schemes = [
   { colorScheme: 'dark', label: 'dunkel' },
 ] as const
 
-for (const { name, hash } of Object.values(pages).flat()) {
-  for (const { colorScheme, label } of schemes) {
-    test(`${name} (${label}) erfüllt WCAG AA`, async ({ page, request }) => {
-      await page.emulateMedia({ colorScheme })
-      await page.goto(`/${typeof hash === 'string' ? hash : await hash(request)}`)
-      await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
-      await expectWcagAA(page)
-    })
-  }
+/** Jede Seite mit wenigen und mit sehr vielen Daten (eigenes Backend, siehe servers.ts). */
+const datasets: { dataset: Dataset; suffix: string }[] = [
+  { dataset: 'small', suffix: '' },
+  { dataset: 'large', suffix: ' · viele Daten' },
+]
+
+for (const { dataset, suffix } of datasets) {
+  test.describe(dataset, () => {
+    test.use({ baseURL: baseUrl(dataset) })
+    // Aufgeklappte Listen mit Hunderten Spielern: axe braucht für so große Seiten länger.
+    if (dataset === 'large') test.slow()
+
+    for (const { name, hash, prepare, only } of Object.values(pages).flat()) {
+      if (only && only !== dataset) continue
+      for (const { colorScheme, label } of schemes) {
+        test(`${name} (${label}${suffix}) erfüllt WCAG AA`, async ({ page, request }) => {
+          await page.emulateMedia({ colorScheme })
+          await page.goto(`/${typeof hash === 'string' ? hash : await hash(request)}`)
+          await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
+          if (prepare) {
+            await waitUntilLoaded(page)
+            await prepare(page)
+          }
+          await expectWcagAA(page)
+        })
+      }
+    }
+  })
 }

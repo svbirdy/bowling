@@ -50,15 +50,20 @@ export function buildAttendance(history: ScoreHistoryEntry[]): AttendanceCalenda
   const dates = [...new Set(history.map((e) => e.playedOn))].sort()
   const dateIndex = new Map(dates.map((d, i) => [d, i]))
 
-  const evenings: AttendanceEvening[] = dates.map((date) => {
-    const entries = history.filter((e) => e.playedOn === date)
-    return {
-      date,
-      players: new Set(entries.map((e) => e.playerId)).size,
-      games: new Set(entries.map((e) => e.gameId)).size,
-      firstGameId: Math.min(...entries.map((e) => e.gameId)),
-    }
-  })
+  // Ein Durchlauf über die Historie (nicht je Abend die ganze Historie: bei Hunderten Abenden zu langsam).
+  const perDate = dates.map(() => ({ players: new Set<number>(), games: new Set<number>(), firstGameId: Infinity }))
+  for (const e of history) {
+    const d = perDate[dateIndex.get(e.playedOn)!]
+    d.players.add(e.playerId)
+    d.games.add(e.gameId)
+    d.firstGameId = Math.min(d.firstGameId, e.gameId)
+  }
+  const evenings: AttendanceEvening[] = dates.map((date, i) => ({
+    date,
+    players: perDate[i].players.size,
+    games: perDate[i].games.size,
+    firstGameId: perDate[i].firstGameId,
+  }))
 
   const byPlayer = new Map<number, { name: string; entries: ScoreHistoryEntry[] }>()
   for (const e of history) {

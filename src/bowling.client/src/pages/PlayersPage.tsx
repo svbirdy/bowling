@@ -1,5 +1,7 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { api } from '../lib/api.ts'
+import { formatDate } from '../lib/format.ts'
+import { matchesName } from '../lib/playerSearch.ts'
 import { useDataChanges } from '../lib/liveUpdates.ts'
 import { playerHref } from '../lib/router.ts'
 import type { Player, Team } from '../lib/types.ts'
@@ -59,18 +61,15 @@ export function PlayersPage() {
       {(error ?? loadError) && <div className="alert">{error ?? loadError}</div>}
       {players.data?.length === 0 && <div className="empty">Noch keine Spieler angelegt.</div>}
 
-      <ul className="card list">
-        {players.data?.map((p) => (
-          <PlayerRow
-            key={p.id}
-            player={p}
-            teams={teamList}
-            onRename={(newName) => run(() => api.players.update(p.id, newName, p.teamId))}
-            onTeamChange={(newTeamId) => run(() => api.players.update(p.id, p.name, newTeamId))}
-            onDelete={() => confirm(`${p.name} löschen?`) && run(() => api.players.remove(p.id))}
-          />
-        ))}
-      </ul>
+      {!!players.data?.length && (
+        <PlayerList
+          players={players.data}
+          teams={teamList}
+          onRename={(p, newName) => run(() => api.players.update(p.id, newName, p.teamId))}
+          onTeamChange={(p, newTeamId) => run(() => api.players.update(p.id, p.name, newTeamId))}
+          onDelete={(p) => confirm(`${p.name} löschen?`) && run(() => api.players.remove(p.id))}
+        />
+      )}
 
       <div className="page-header">
         <h2>Teams</h2>
@@ -108,6 +107,122 @@ export function PlayersPage() {
         ))}
       </ul>
     </section>
+  )
+}
+
+/** So viele Spieler zeigt die Liste auf einmal; weitere mit „Mehr anzeigen“. */
+const PAGE_SIZE = 50
+
+/** Teamfilter: alle, ohne Team oder eine Team-ID */
+type TeamFilter = 'all' | 'none' | number
+
+type PlayerSort = 'name' | 'recent' | 'games'
+
+const SORTS: Record<PlayerSort, { label: string; compare: (a: Player, b: Player) => number }> = {
+  name: { label: 'Name', compare: (a, b) => a.name.localeCompare(b.name, 'de') },
+  // Wer nie gespielt hat, steht am Ende.
+  recent: { label: 'Zuletzt gespielt', compare: (a, b) => (b.lastPlayedOn ?? '').localeCompare(a.lastPlayedOn ?? '') || a.name.localeCompare(b.name, 'de') },
+  games: { label: 'Meiste Spiele', compare: (a, b) => b.gamesPlayed - a.gamesPlayed || a.name.localeCompare(b.name, 'de') },
+}
+
+interface PlayerListProps {
+  players: Player[]
+  teams: Team[]
+  onRename: (player: Player, name: string) => Promise<boolean>
+  onTeamChange: (player: Player, teamId: number | null) => Promise<boolean>
+  onDelete: (player: Player) => void
+}
+
+/** Spielerliste mit Suche, Teamfilter und Sortierung; lange Listen erscheinen in Stücken. */
+function PlayerList({ players, teams, onRename, onTeamChange, onDelete }: PlayerListProps) {
+  const [query, setQuery] = useState('')
+  const [team, setTeam] = useState<TeamFilter>('all')
+  const [sort, setSort] = useState<PlayerSort>('name')
+  const [limit, setLimit] = useState(PAGE_SIZE)
+
+  const filtered = useMemo(
+    () =>
+      players
+        .filter((p) => (team === 'all' ? true : team === 'none' ? p.teamId === null : p.teamId === team))
+        .filter((p) => matchesName(p.name, query))
+        .sort(SORTS[sort].compare),
+    [players, team, query, sort],
+  )
+  const shown = filtered.slice(0, limit)
+  const filtering = query.trim() !== '' || team !== 'all'
+  // Neue Suche oder neuer Filter: wieder mit der ersten Seite anfangen.
+  const reset = () => setLimit(PAGE_SIZE)
+
+  return (
+    <>
+      {players.length > 1 && (
+        <div className="list-toolbar" role="search" aria-label="Spieler filtern">
+          <input
+            type="search"
+            value={query}
+            aria-label="Spieler suchen"
+            placeholder="Spieler suchen …"
+            onChange={(e) => {
+              setQuery(e.target.value)
+              reset()
+            }}
+          />
+          <select
+            aria-label="Nach Team filtern"
+            value={String(team)}
+            onChange={(e) => {
+              const v = e.target.value
+              setTeam(v === 'all' || v === 'none' ? v : Number(v))
+              reset()
+            }}
+          >
+            <option value="all">Alle Teams</option>
+            <option value="none">Ohne Team</option>
+            {teams.map((t) => (
+              <option key={t.id} value={t.id}>
+                Team {t.name}
+              </option>
+            ))}
+          </select>
+          <select aria-label="Sortieren nach" value={sort} onChange={(e) => setSort(e.target.value as PlayerSort)}>
+            {(Object.keys(SORTS) as PlayerSort[]).map((key) => (
+              <option key={key} value={key}>
+                Sortiert nach {SORTS[key].label}
+              </option>
+            ))}
+          </select>
+          <span className="muted small" aria-live="polite">
+            {filtering ? `${filtered.length} von ${players.length} Spielern` : `${players.length} Spieler`}
+            {shown.length < filtered.length && ` · ${shown.length} angezeigt`}
+          </span>
+        </div>
+      )}
+
+      {filtered.length === 0 ? (
+        <div className="empty">Kein Spieler passt zu Suche und Filter.</div>
+      ) : (
+        <ul className="card list">
+          {shown.map((p) => (
+            <PlayerRow
+              key={p.id}
+              player={p}
+              teams={teams}
+              onRename={(newName) => onRename(p, newName)}
+              onTeamChange={(newTeamId) => onTeamChange(p, newTeamId)}
+              onDelete={() => onDelete(p)}
+            />
+          ))}
+        </ul>
+      )}
+
+      {shown.length < filtered.length && (
+        <div className="row row--center">
+          <button type="button" className="button" onClick={() => setLimit(limit + PAGE_SIZE)}>
+            Weitere {Math.min(PAGE_SIZE, filtered.length - shown.length)} von {filtered.length - shown.length} anzeigen
+          </button>
+        </div>
+      )}
+    </>
   )
 }
 
@@ -174,6 +289,7 @@ function PlayerRow({
             </a>
             <div className="muted small">
               {player.gamesPlayed === 1 ? '1 Spiel' : `${player.gamesPlayed} Spiele`}
+              {player.lastPlayedOn && ` · zuletzt ${formatDate(player.lastPlayedOn)}`}
               {player.teamName && ` · Team ${player.teamName}`}
             </div>
           </div>

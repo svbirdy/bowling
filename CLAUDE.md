@@ -3,8 +3,9 @@
 ## Barrierefreiheit (WCAG 2.2 AA)
 
 - Die Oberfläche muss WCAG 2.2 AA erfüllen. Geprüft wird das mit `npm run test:a11y` in `src/bowling.client`
-  (Playwright + axe-core, Desktop und Handy, jede Seite hell und dunkel, eigenes Backend mit Demodaten auf den Ports
-  5091/5183).
+  (Playwright + axe-core, Desktop und Handy, jede Seite hell und dunkel). Zwei Datensätze mit je eigenem Backend und
+  Vite (`e2e/servers.ts`): kleine Demodaten auf 5091/5183 und Massendaten auf 5092/5184. Varianten mit `only: 'large'`
+  laufen nur gegen die Massendaten. Zusätzlich prüft der Test, dass keine Seite breiter als das Fenster ist (Reflow).
 - Jede Seite steht in `src/bowling.client/e2e/accessibility.e2e.ts` in `pages`. Der Typ verlangt einen Eintrag je
   Route aus `src/lib/router.ts`: Eine neue Route dort zuerst hier eintragen. Neue Statistik-Reiter kommen über
   `STATS_PATHS` von selbst hinzu. Eine neue Variante einer bestehenden Route (anderer Zustand, Dialog) zusätzlich
