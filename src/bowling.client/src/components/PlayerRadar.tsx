@@ -141,7 +141,9 @@ export function PlayerRadar({ players, group, playerId }: Props) {
           <table className="table">
             <thead>
               <tr>
-                <th />
+                <th>
+                  <span className="visually-hidden">Kennzahl</span>
+                </th>
                 {selected.map((p) => (
                   <th key={p.playerId} className="num">
                     <span className="team-name">

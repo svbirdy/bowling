@@ -134,7 +134,9 @@ function RenameForm({ initial, onSave, onCancel }: { initial: string; onSave: (n
         if (await onSave(name.trim())) onCancel()
       }}
     >
-      <input type="text" value={name} maxLength={100} autoFocus onChange={(e) => setName(e.target.value)} />
+      {/* Das Formular erscheint erst auf Klick auf „Umbenennen“: Der Fokus gehört dann ins Feld. */}
+      {/* oxlint-disable-next-line jsx-a11y/no-autofocus */}
+      <input type="text" value={name} maxLength={100} aria-label="Neuer Name" autoFocus onChange={(e) => setName(e.target.value)} />
       <button type="submit" className="button button--primary" disabled={!name.trim()}>
         Speichern
       </button>

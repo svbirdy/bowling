@@ -328,7 +328,9 @@ function RecentGames({ games }: { games: PlayerGame[] }) {
             <th>Datum</th>
             <th className="num">Ergebnis</th>
             <th className="num">Platz</th>
-            <th />
+            <th>
+              <span className="visually-hidden">Spielzettel</span>
+            </th>
           </tr>
         </thead>
         <tbody>

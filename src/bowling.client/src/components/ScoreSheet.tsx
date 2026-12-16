@@ -25,6 +25,7 @@ export function ScoreSheet({ name, state, active = false, onSelect, onRemove, hi
     // Mit der Maus wählt ein Klick irgendwo auf den Zettel den Spieler. Für Tastatur und Screenreader ist der Name die
     // Schaltfläche (der ganze Zettel kann keine sein, weil er die Entfernen-Schaltfläche enthält); ihr Klick
     // erreicht ebenfalls den Handler des Zettels.
+    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
     <div className={`sheet${active ? ' sheet--active' : ''}${interactive ? ' sheet--interactive' : ''}`} onClick={onSelect}>
       <div className="sheet__name">
         {interactive ? (
