@@ -83,14 +83,16 @@ const pages: Record<Route['name'], PageUnderTest[]> = {
       },
     },
     {
-      name: 'Spieler, ehemalige und alle Teams',
+      name: 'Spieler, nur ehemalige',
       url: '/players',
-      only: 'large',
       prepare: async (page) => {
         await page.getByRole('combobox', { name: 'Nach Aktivität filtern' }).selectOption({ label: 'Länger nicht gespielt' })
-        await expand(page, /^Alle \d+ anzeigen$/)
       },
     },
+  ],
+  teams: [
+    { name: 'Teams', url: '/teams' },
+    { name: 'Teams, alle aufgeklappt', url: '/teams', only: 'large', prepare: (page) => expand(page, /^Alle \d+ anzeigen$/) },
   ],
   player: [
     {

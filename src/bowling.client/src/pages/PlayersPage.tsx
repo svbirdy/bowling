@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
-import { PlayerFilter } from '../components/PlayerFilter.tsx'
+import { PeopleTabs } from '../components/PeopleTabs.tsx'
+import { RenameForm } from '../components/RenameForm.tsx'
 import { activeSince, isActive } from '../lib/activePlayers.ts'
 import { api } from '../lib/api.ts'
 import { formatDate } from '../lib/format.ts'
@@ -21,7 +22,6 @@ export function PlayersPage() {
   })
   const [name, setName] = useState('')
   const [teamId, setTeamId] = useState<number | null>(null)
-  const [teamName, setTeamName] = useState('')
   const [error, setError] = useState<string | null>(null)
 
   const run = async (action: () => Promise<unknown>) => {
@@ -43,7 +43,10 @@ export function PlayersPage() {
   return (
     <section className="stack">
       <div className="page-header">
-        <h1>Spieler</h1>
+        <div className="row row--wrap">
+          <h1>Spieler</h1>
+          <PeopleTabs current="players" />
+        </div>
       </div>
 
       <form
@@ -73,48 +76,6 @@ export function PlayersPage() {
         />
       )}
 
-      <div className="page-header">
-        <h2>Teams</h2>
-      </div>
-
-      <form
-        className="card row"
-        onSubmit={async (e) => {
-          e.preventDefault()
-          if (teamName.trim() && (await run(() => api.teams.create(teamName.trim())))) setTeamName('')
-        }}
-      >
-        <input type="text" value={teamName} maxLength={100} aria-label="Name des Teams" placeholder="Name des Teams" onChange={(e) => setTeamName(e.target.value)} />
-        <button type="submit" className="button button--primary" disabled={!teamName.trim()}>
-          Team anlegen
-        </button>
-      </form>
-
-      {teams.data?.length === 0 && <div className="empty">Noch keine Teams angelegt.</div>}
-
-      {/* Viele Teams: Suche und zunächst nur ein Teil der Liste, wie bei den Spielerauswahlen */}
-      <PlayerFilter items={teamList} name={(t) => t.name} label="Team suchen">
-        {(visible) =>
-          visible.length > 0 && (
-            <ul className="card list">
-              {visible.map((t) => (
-                <TeamRow
-                  key={t.id}
-                  team={t}
-                  onRename={(newName) => run(() => api.teams.update(t.id, newName))}
-                  onDelete={() => {
-                    if (teamId === t.id) setTeamId(null)
-                    return (
-                      confirm(t.players.length > 0 ? `Team ${t.name} löschen? Die Spieler bleiben erhalten, sind dann aber keinem Team mehr zugeordnet.` : `Team ${t.name} löschen?`) &&
-                      run(() => api.teams.remove(t.id))
-                    )
-                  }}
-                />
-              ))}
-            </ul>
-          )
-        }
-      </PlayerFilter>
     </section>
   )
 }
@@ -270,29 +231,6 @@ function TeamSelect({ teams, value, onChange }: { teams: Team[]; value: number |
   )
 }
 
-function RenameForm({ initial, onSave, onCancel }: { initial: string; onSave: (name: string) => Promise<boolean>; onCancel: () => void }) {
-  const [name, setName] = useState(initial)
-  return (
-    <form
-      className="row grow"
-      onSubmit={async (e) => {
-        e.preventDefault()
-        if (await onSave(name.trim())) onCancel()
-      }}
-    >
-      {/* Das Formular erscheint erst auf Klick auf „Umbenennen“: Der Fokus gehört dann ins Feld. */}
-      {/* oxlint-disable-next-line jsx-a11y/no-autofocus */}
-      <input type="text" value={name} maxLength={100} aria-label="Neuer Name" autoFocus onChange={(e) => setName(e.target.value)} />
-      <button type="submit" className="button button--primary" disabled={!name.trim()}>
-        Speichern
-      </button>
-      <button type="button" className="button button--ghost" onClick={onCancel}>
-        Abbrechen
-      </button>
-    </form>
-  )
-}
-
 function PlayerRow({
   player,
   teams,
@@ -338,35 +276,6 @@ function PlayerRow({
             disabled={player.gamesPlayed > 0}
             title={player.gamesPlayed > 0 ? 'Spieler mit Spielen können nicht gelöscht werden' : undefined}
           >
-            Löschen
-          </button>
-        </>
-      )}
-    </li>
-  )
-}
-
-function TeamRow({ team, onRename, onDelete }: { team: Team; onRename: (name: string) => Promise<boolean>; onDelete: () => void }) {
-  const [editing, setEditing] = useState(false)
-
-  return (
-    <li className="list__item">
-      {editing ? (
-        <RenameForm initial={team.name} onSave={onRename} onCancel={() => setEditing(false)} />
-      ) : (
-        <>
-          <div className="grow">
-            <strong>{team.name}</strong>
-            <div className="muted small">
-              {team.players.length === 0
-                ? 'Keine Spieler'
-                : `${team.players.length} Spieler: ${team.players.map((p) => p.name).join(', ')}`}
-            </div>
-          </div>
-          <button type="button" className="button button--ghost" onClick={() => setEditing(true)}>
-            Umbenennen
-          </button>
-          <button type="button" className="button button--danger" onClick={onDelete}>
             Löschen
           </button>
         </>

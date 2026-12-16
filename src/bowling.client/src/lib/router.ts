@@ -22,6 +22,7 @@ export type Route =
   | { name: 'new-game' }
   | { name: 'game'; id: number }
   | { name: 'players' }
+  | { name: 'teams' }
   | { name: 'player'; id: number; range: RangeKey }
   | { name: 'stats'; tab: StatsTab; range: RangeKey }
 
@@ -36,6 +37,7 @@ export function parseRoute(url: string): Route {
   if (game) return { name: 'game', id: Number(game[1]) }
   if (path === '/games/new') return { name: 'new-game' }
   if (path === '/players') return { name: 'players' }
+  if (path === '/teams') return { name: 'teams' }
   const params = new URLSearchParams(query)
   const rawRange = params.get('zeitraum')
   const range = isRangeKey(rawRange) ? rawRange : DEFAULT_RANGE

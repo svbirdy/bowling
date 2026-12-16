@@ -89,6 +89,7 @@ const bilder: Record<Route['name'], [Bild, ...Bild[]]> = {
     { datei: 'spielzettel-abgeschlossen', seiten: ['Spiel-erfassen'], url: (r) => spiel(r, true) },
   ],
   players: [{ datei: 'spielerliste', seiten: ['Spieler-und-Teams'], url: '/players' }],
+  teams: [{ datei: 'teamliste', seiten: ['Spieler-und-Teams'], url: '/teams' }],
   player: [
     {
       datei: 'spielerseite',

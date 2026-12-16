@@ -1,7 +1,7 @@
 # Spieler und Teams
 
-Unter **Spieler** verwaltet ihr Spieler und Teams. Ein Klick auf einen Namen öffnet die
-[Seite des Spielers](#seite-eines-spielers) mit seinen persönlichen Auswertungen.
+Unter **Spieler** verwaltet ihr Spieler und Teams, jeweils auf einem eigenen Reiter: **Spieler** und **Teams**. Ein
+Klick auf einen Namen öffnet die [Seite des Spielers](#seite-eines-spielers) mit seinen persönlichen Auswertungen.
 
 ![Die Spielerliste](bilder/spielerliste.png)
 
@@ -23,11 +23,15 @@ nicht gespielt, kommt ein Filter dazu: **Aktive und ehemalige**, **Aktiv (letzte
 
 ## Teams
 
-- **Anlegen:** Name eintragen, **Team anlegen**. Spieler ordnet ihr in der Spielerliste zu.
+![Die Teamliste](bilder/teamliste.png)
+
+Der Reiter **Teams** oben auf der Seite **Spieler** führt zur Teamliste.
+
+- **Anlegen:** Name eintragen, **Team anlegen**. Spieler ordnet ihr im Reiter **Spieler** zu.
 - **Umbenennen** und **Löschen** wie bei Spielern. Beim Löschen eines Teams bleiben seine Spieler erhalten, sind dann
   aber keinem Team mehr zugeordnet.
 
-Unter jedem Team stehen die Zahl seiner Spieler und ihre Namen. Ab 16 Teams gibt es eine Suche; die Liste zeigt dann
+Unter jedem Team stehen die Zahl seiner Spieler und ihre Namen; ein Klick auf einen Namen öffnet die Seite des Spielers. Ab 16 Teams gibt es eine Suche; die Liste zeigt dann
 zunächst nur einen Teil, **Alle … anzeigen** den Rest.
 
 Teams werden im Reiter [Teams der Statistik](Statistik.md#teams) verglichen und lassen sich beim

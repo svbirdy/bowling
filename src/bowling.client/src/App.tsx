@@ -11,11 +11,12 @@ import { GamesPage } from './pages/GamesPage.tsx'
 import { PlayerPage } from './pages/PlayerPage.tsx'
 import { PlayersPage } from './pages/PlayersPage.tsx'
 import { StatsPage } from './pages/StatsPage.tsx'
+import { TeamsPage } from './pages/TeamsPage.tsx'
 
 const navItems: { href: string; label: string; active: (r: Route) => boolean }[] = [
   { href: '/games', label: 'Spiele', active: (r) => r.name === 'games' || r.name === 'game' },
   { href: '/games/new', label: 'Neues Spiel', active: (r) => r.name === 'new-game' },
-  { href: '/players', label: 'Spieler', active: (r) => r.name === 'players' || r.name === 'player' },
+  { href: '/players', label: 'Spieler', active: (r) => r.name === 'players' || r.name === 'player' || r.name === 'teams' },
   { href: '/stats', label: 'Statistik', active: (r) => r.name === 'stats' },
 ]
 
@@ -27,6 +28,8 @@ function Page({ route }: { route: Route }) {
       return <GameEditorPage key={route.id} gameId={route.id} />
     case 'players':
       return <PlayersPage />
+    case 'teams':
+      return <TeamsPage />
     case 'player':
       return (
         <LiveRefresh key={route.id}>
