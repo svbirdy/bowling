@@ -140,14 +140,18 @@ VS Code: Task **Bowling: Belastungsprobe starten** (F5: **Bowling: Belastungspro
 `App_Data/bowling.huge.db`, neu anlegen mit **demo: Belastungsdatenbank löschen**. Kommandozeile wie bei den
 Massendaten mit `--Database:DemoDataSize=huge` und eigener `Database:Path`.
 Stand der Messung (Dezember 2026, Zeitraum „Alles“, Handy-Simulation: CPU vierfach gedrosselt, 20 Mbit/s): Die Historie
-ist komprimiert 1,5 MB groß (unkomprimiert 16,7 MB).
+ist komprimiert 0,7 MB groß (unkomprimiert 3 MB): Der Server schickt Datum je Spiel und Namen je Spieler nur einmal je
+Seite, der Client (`expandHistoryPage` in `api.ts`) macht daraus wieder einzelne Ergebnisse.
 
 | | langsamste Seite | längste Blockade | Spieler, Teams, Spiele |
 |---|---|---|---|
-| Produktivbetrieb (`dotnet publish`) | rund 2,2 s (Spielerseite), Statistik-Reiter rund 2 s | 0,5 s (Spielerseite) | unter 2 s |
+| Produktivbetrieb (`dotnet publish`) | rund 2,2 s (Spielerseite), Statistik-Reiter 1,1–2 s (am langsamsten **Übersicht**) | 0,5 s (Spielerseite) | unter 2 s |
 
 Ohne Drosselung ist jede Seite nach höchstens 1,4 s fertig (der erste Aufruf nach dem Serverstart nach bis zu 2,5 s).
-Über mehrere Jahre lädt der Client die Historie Jahr für Jahr, vier Jahre gleichzeitig (`historyCache.ts`). Das
+Über mehrere Jahre lädt der Client die Historie in Teilen aus aufeinanderfolgenden Monaten mit zusammen höchstens einer
+Seite Spielen (laut Monatsübersicht), vier Teile gleichzeitig (`historyCache.ts`); so wartet kein Teil auf eine
+Folgeseite. Die Statistik der Spieler (Reiter **Übersicht**) und Teams (Reiter **Teams**) hält der Server je Zeitraum
+vor (`Data/PlayerStatsCache.cs`, `Data/TeamStatsCache.cs`): über 20 Jahre rund 0,25 s, wiederholt unter 0,04 s. Das
 Rekordbuch hält der Server vor, bis sich Spiele oder Spieler ändern (`Data/RecordBookCache.cs`): Den vom Zeitraum
 unabhängigen Teil (Meilensteine, Übersicht je Spieler) rechnet er beim Start im Hintergrund und nach einer Änderung
 einmal neu (rund 1 s), jeder Zeitraum daraus nur noch seine Bestenlisten (unter 0,15 s, wiederholt unter 0,05 s).

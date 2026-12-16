@@ -14,7 +14,7 @@ vi.mock('./api.ts', () => ({
   onDataChanged: (listener: () => void) => changeListeners.push(listener),
 }))
 
-const { fetchHistory, HISTORY_MAX_AGE_MS, HISTORY_MAX_ENTRIES, HISTORY_PAGE_GAMES, HISTORY_PARALLEL, invalidateHistory, isFresh, peekHistory, yearChunks } = await import(
+const { fetchHistory, HISTORY_MAX_AGE_MS, HISTORY_MAX_ENTRIES, HISTORY_PAGE_GAMES, HISTORY_PARALLEL, historyChunks, invalidateHistory, isFresh, peekHistory } = await import(
   './historyCache.ts'
 )
 
@@ -100,16 +100,17 @@ describe('historyCache', () => {
     expect(peekHistory({ to: `2026-01-${String(HISTORY_MAX_ENTRIES + 1).padStart(2, '0')}` })).toBeDefined()
   })
 
-  it('lädt über mehrere Jahre je Jahr, höchstens HISTORY_PARALLEL gleichzeitig, und setzt chronologisch zusammen', async () => {
+  it('lädt in Teilen zu einer Seite, höchstens HISTORY_PARALLEL gleichzeitig, und setzt chronologisch zusammen', async () => {
     const years = [2019, 2020, 2021, 2022, 2023, 2024]
-    months.mockResolvedValue(years.flatMap((y) => [{ month: `${y}-03`, days: 1, games: 1 }, { month: `${y}-11`, days: 1, games: 1 }]))
-    // Je Jahr eine Seite; frühere Jahre antworten später, damit die Reihenfolge nicht vom Eintreffen abhängt.
+    // Je Jahr eine volle Seite Spiele im November: ein Teil je Jahr.
+    months.mockResolvedValue(years.map((y) => ({ month: `${y}-11`, days: 4, games: HISTORY_PAGE_GAMES })))
+    // Je Teil eine Seite; frühere Jahre antworten später, damit die Reihenfolge nicht vom Eintreffen abhängt.
     let running = 0
     let most = 0
     scoreHistoryPage.mockImplementation(async (range) => {
       running++
       most = Math.max(most, running)
-      const year = Number(range.from!.slice(0, 4))
+      const year = Number((range.from ?? range.to)!.slice(0, 4))
       await new Promise((resolve) => setTimeout(resolve, (2030 - year) * 2))
       running--
       return { items: [{ ...entry(year), playedOn: range.from! }], next: null }
@@ -121,8 +122,9 @@ describe('historyCache', () => {
     expect(data.map((e) => e.gameId)).toEqual(years)
     expect(scoreHistoryPage.mock.calls.map(([range]) => range)).toEqual(
       expect.arrayContaining([
-        { from: '2019-06-01', to: '2019-12-31' },
-        { from: '2024-01-01', to: '2024-12-31' },
+        { from: '2019-06-01', to: '2020-10-31' },
+        { from: '2020-11-01', to: '2021-10-31' },
+        { from: '2024-11-01' },
       ]),
     )
     expect(scoreHistoryPage).toHaveBeenCalledTimes(years.length)
@@ -145,23 +147,31 @@ describe('historyCache', () => {
   })
 })
 
-describe('yearChunks', () => {
-  const m = (...list: string[]) => list.map((month) => ({ month }))
+describe('historyChunks', () => {
+  const m = (...list: [string, number][]) => list.map(([month, games]) => ({ month, games }))
 
-  it('teilt in Kalenderjahre mit Spielen und schneidet auf den Zeitraum zu', () => {
-    expect(yearChunks({ from: '2021-05-10', to: '2023-02-01' }, m('2020-12', '2021-06', '2022-01', '2023-01', '2024-03'))).toEqual([
+  it('fasst Monate zu Teilen mit höchstens einer Seite Spielen zusammen, lückenlos über den Zeitraum', () => {
+    expect(
+      historyChunks({ from: '2021-05-10', to: '2023-02-01' }, m(['2020-12', 9], ['2021-06', 6], ['2022-01', 5], ['2022-03', 7], ['2023-01', 3], ['2024-03', 9]), 10),
+    ).toEqual([
       { from: '2021-05-10', to: '2021-12-31' },
-      { from: '2022-01-01', to: '2022-12-31' },
-      { from: '2023-01-01', to: '2023-02-01' },
+      { from: '2022-01-01', to: '2022-02-28' },
+      { from: '2022-03-01', to: '2023-02-01' },
     ])
   })
 
-  it('lässt Jahre ohne Spiele aus und bleibt bei einem Jahr beim ganzen Zeitraum', () => {
-    expect(yearChunks({}, m('2019-01', '2021-04'))).toEqual([
-      { from: '2019-01-01', to: '2019-12-31' },
-      { from: '2021-01-01', to: '2021-12-31' },
+  it('lässt die Ränder offen und gibt einem zu großen Monat einen eigenen Teil', () => {
+    // Monate kommen vom Server neueste zuerst
+    expect(historyChunks({}, m(['2024-02', 3], ['2023-12', 25], ['2023-11', 2]), 10)).toEqual([
+      { to: '2023-11-30' },
+      { from: '2023-12-01', to: '2024-01-31' },
+      { from: '2024-02-01' },
     ])
-    expect(yearChunks({ from: '2025-01-01' }, m('2025-03', '2025-04'))).toEqual([{ from: '2025-01-01' }])
-    expect(yearChunks({}, [])).toEqual([{}])
+  })
+
+  it('bleibt beim ganzen Zeitraum, wenn alles in einen Teil passt', () => {
+    expect(historyChunks({ from: '2025-01-01' }, m(['2025-03', 4], ['2025-04', 6]), 10)).toEqual([{ from: '2025-01-01' }])
+    expect(historyChunks({}, m(['2019-01', 1], ['2021-04', 1]))).toEqual([{}])
+    expect(historyChunks({}, [])).toEqual([{}])
   })
 })

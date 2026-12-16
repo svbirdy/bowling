@@ -155,15 +155,81 @@ public sealed class RecordCacheTests : IAsyncLifetime
         Assert.Equal(new ScoreTotalsDto(300, 300 * 300, 1, 1), stats["Carl"]);
     }
 
+    [Fact]
+    public async Task Player_and_team_stats_are_computed_once_per_range_until_data_changes()
+    {
+        var players = _factory.Services.GetRequiredService<PlayerStatsCache>();
+        var teams = _factory.Services.GetRequiredService<TeamStatsCache>();
+        var red = await CreateTeamAsync("Rot");
+        var anna = await CreatePlayerAsync("Anna", red.Id);
+        var game = await CreateGameAsync(new DateOnly(2026, 5, 1), (anna.Id, AllOnes));
+        var (playersBefore, teamsBefore) = (players.Builds, teams.Builds);
+
+        Assert.Equal(20, (await StatsAsync()).Single().Best);
+        await StatsAsync();
+        await StatsAsync("?from=2026-01-01");
+        Assert.Equal(20, (await TeamStatsAsync()).Single().Best);
+        await TeamStatsAsync();
+        Assert.Equal(playersBefore + 2, players.Builds);
+        Assert.Equal(teamsBefore + 1, teams.Builds);
+
+        var update = new SaveGameRequest(game.PlayedOn, null, null, [new SaveGameEntryRequest(anna.Id, Perfect)]);
+        Assert.Equal(HttpStatusCode.OK, (await _client.PutAsJsonAsync($"/api/games/{game.Id}", update)).StatusCode);
+        Assert.Equal(300, (await StatsAsync()).Single().Best);
+        Assert.Equal(300, (await TeamStatsAsync()).Single().Best);
+    }
+
+    [Fact]
+    public async Task Team_stats_follow_teams_changed_directly_in_the_database()
+    {
+        var red = await CreateTeamAsync("Rot");
+        var blue = await CreateTeamAsync("Blau");
+        var anna = await CreatePlayerAsync("Anna", red.Id);
+        await CreateGameAsync(new DateOnly(2026, 5, 1), (anna.Id, AllOnes));
+        Assert.Equal(1, (await TeamStatsAsync()).Single(t => t.TeamId == red.Id).GamesCompleted);
+
+        // Ohne API: weder Spiele noch Spielernamen ändern sich, nur Teamname und Zugehörigkeit.
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<BowlingDbContext>();
+            await db.Teams.Where(t => t.Id == red.Id).ExecuteUpdateAsync(s => s.SetProperty(t => t.Name, "Rubin"));
+        }
+
+        Assert.Equal("Rubin", (await TeamStatsAsync()).Single(t => t.TeamId == red.Id).TeamName);
+
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<BowlingDbContext>();
+            await db.Players.Where(p => p.Id == anna.Id).ExecuteUpdateAsync(s => s.SetProperty(p => p.TeamId, blue.Id));
+        }
+
+        var stats = await TeamStatsAsync();
+        Assert.Equal(0, stats.Single(t => t.TeamId == red.Id).GamesCompleted);
+        Assert.Equal(1, stats.Single(t => t.TeamId == blue.Id).GamesCompleted);
+    }
+
+    private async Task<List<PlayerStatsDto>> StatsAsync(string query = "") =>
+        (await _client.GetFromJsonAsync<List<PlayerStatsDto>>("/api/stats" + query))!;
+
+    private async Task<List<TeamStatsDto>> TeamStatsAsync(string query = "") =>
+        (await _client.GetFromJsonAsync<List<TeamStatsDto>>("/api/stats/teams" + query))!;
+
+    private async Task<TeamDto> CreateTeamAsync(string name)
+    {
+        var response = await _client.PostAsJsonAsync("/api/teams", new SaveTeamRequest(name));
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<TeamDto>())!;
+    }
+
     private async Task<List<PlayerFrameStatsDto>> FramesAsync(string query = "") =>
         (await _client.GetFromJsonAsync<List<PlayerFrameStatsDto>>("/api/stats/frames" + query))!;
 
     private async Task<RecordBookResult> RecordsAsync(string query = "") =>
         (await _client.GetFromJsonAsync<RecordBookResult>("/api/stats/records" + query))!;
 
-    private async Task<PlayerDto> CreatePlayerAsync(string name)
+    private async Task<PlayerDto> CreatePlayerAsync(string name, int? teamId = null)
     {
-        var response = await _client.PostAsJsonAsync("/api/players", new SavePlayerRequest(name, null));
+        var response = await _client.PostAsJsonAsync("/api/players", new SavePlayerRequest(name, teamId));
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
         return (await response.Content.ReadFromJsonAsync<PlayerDto>())!;
     }

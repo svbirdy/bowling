@@ -126,6 +126,18 @@ export interface ScoreHistoryEntry {
   score: number
 }
 
+/**
+ * Eine Seite der Ergebnis-Historie, wie der Server sie überträgt: Datum je Spiel und Name je Spieler nur einmal
+ * (über viele Jahre halb so viel nach der Kompression).
+ */
+export interface ScoreHistoryWirePage {
+  /** Spielername nach Spieler-ID */
+  players: Record<string, string>
+  /** chronologisch; `scores` abwechselnd Spieler-ID und Ergebnis, nach Spielername */
+  games: { gameId: number; playedOn: string; scores: number[] }[]
+  next: string | null
+}
+
 /** Eine Seite der Ergebnis-Historie: alle Ergebnisse ganzer Spiele, chronologisch. */
 export interface ScoreHistoryPage {
   items: ScoreHistoryEntry[]

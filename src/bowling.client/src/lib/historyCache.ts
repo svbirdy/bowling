@@ -18,24 +18,49 @@ export const HISTORY_MAX_ENTRIES = 8
 export const HISTORY_PAGE_GAMES = 2000
 
 /**
- * So viele Jahre werden gleichzeitig geladen. Browser öffnen je Server höchstens sechs Verbindungen, eine davon belegt
- * der Ereignisstrom (Live-Updates); der Rest bleibt für andere Anfragen der Seite.
+ * So viele Teilzeiträume werden gleichzeitig geladen. Browser öffnen je Server höchstens sechs Verbindungen, eine davon
+ * belegt der Ereignisstrom (Live-Updates); der Rest bleibt für andere Anfragen der Seite.
  */
 export const HISTORY_PARALLEL = 4
 
+/** Letzter Tag des Vormonats von `YYYY-MM` als ISO-Datum. */
+function dayBefore(month: string): string {
+  const date = new Date(Date.UTC(Number(month.slice(0, 4)), Number(month.slice(5, 7)) - 1, 0))
+  return date.toISOString().slice(0, 10)
+}
+
 /**
- * Teilzeiträume zum gleichzeitigen Laden: je Kalenderjahr mit Spielen eines, auf den Zeitraum zugeschnitten. Bei
- * höchstens einem Jahr bleibt es beim ganzen Zeitraum.
+ * Teilzeiträume zum gleichzeitigen Laden: aufeinanderfolgende Monate mit zusammen höchstens `maxGames` Spielen (laut
+ * Monatsübersicht), damit jeder Teil mit einer Anfrage auskommt und keiner auf eine Folgeseite warten muss. Die Teile
+ * schließen lückenlos aneinander an und decken den ganzen Zeitraum ab (der erste beginnt bei `range.from`, der letzte
+ * endet bei `range.to`): Spiele, die erst nach der Monatsübersicht dazukommen, fehlen so nicht. Passt alles in
+ * einen Teil, bleibt es beim ganzen Zeitraum.
  */
-export function yearChunks(range: DateRange, months: { month: string }[]): DateRange[] {
-  const years = [...new Set(months.map((m) => Number(m.month.slice(0, 4))))]
-    .filter((y) => (!range.from || `${y}-12-31` >= range.from) && (!range.to || `${y}-01-01` <= range.to))
-    .sort((a, b) => a - b)
-  if (years.length <= 1) return [range]
-  return years.map((y) => ({
-    from: range.from && range.from > `${y}-01-01` ? range.from : `${y}-01-01`,
-    to: range.to && range.to < `${y}-12-31` ? range.to : `${y}-12-31`,
-  }))
+export function historyChunks(range: DateRange, months: { month: string; games: number }[], maxGames = HISTORY_PAGE_GAMES): DateRange[] {
+  const inRange = months
+    .filter((m) => (!range.from || `${m.month}-31` >= range.from) && (!range.to || `${m.month}-01` <= range.to))
+    .sort((a, b) => a.month.localeCompare(b.month))
+
+  // Erster Monat jedes Teils
+  const starts: string[] = []
+  let games = 0
+  for (const m of inRange) {
+    if (starts.length === 0 || games + m.games > maxGames) {
+      starts.push(m.month)
+      games = 0
+    }
+    games += m.games
+  }
+  if (starts.length <= 1) return [range]
+
+  return starts.map((month, i) => {
+    const chunk: DateRange = {}
+    const from = i === 0 ? range.from : `${month}-01`
+    const to = i === starts.length - 1 ? range.to : dayBefore(starts[i + 1])
+    if (from) chunk.from = from
+    if (to) chunk.to = to
+    return chunk
+  })
 }
 
 /** Lädt einen Zeitraum Seite für Seite; onPage erhält die Zahl der Ergebnisse jeder Seite. */
@@ -89,7 +114,7 @@ export function peekHistory(range: DateRange = {}): CachedHistory | undefined {
 export const isFresh = (entry: CachedHistory, now = Date.now()) => now - entry.fetchedAt < HISTORY_MAX_AGE_MS
 
 /**
- * Lädt die vollständige Historie des Zeitraums: über mehrere Jahre Jahr für Jahr gleichzeitig (je Jahr Seite für Seite),
+ * Lädt die vollständige Historie des Zeitraums: in Teilen zu höchstens einer Seite gleichzeitig (siehe historyChunks),
  * chronologisch zusammengesetzt. Läuft für denselben Zeitraum schon eine Anfrage, wird sie mitbenutzt. `onProgress`
  * meldet die bisher geladenen Ergebnisse; mit `unsubscribe` abmelden.
  */
@@ -103,9 +128,9 @@ export function fetchHistory(
     const current: Pending = { promise: Promise.resolve([]), loaded: 0, listeners: new Set() }
     current.promise = (async () => {
       try {
-        // Jahre mit Spielen; ohne diese Angabe (Fehler) wie früher alles am Stück.
+        // Spiele je Monat; ohne diese Angabe (Fehler) alles am Stück.
         const months = await api.games.months().catch(() => [])
-        const chunks = yearChunks(range, months)
+        const chunks = historyChunks(range, months)
         const onPage = (count: number) => {
           current.loaded += count
           for (const listener of current.listeners) listener(current.loaded)

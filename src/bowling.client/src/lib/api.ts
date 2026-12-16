@@ -1,5 +1,5 @@
 import { rangeQuery, type DateRange } from './dateRange.ts'
-import type { Game, GameMonth, GamePage,GameSuggestions, ScoreHistoryPage, Info, Player, PlayerFrameStatsWithScores, PlayerStats, RecordBook, RunningGame, SaveGameRequest, ServerChange, Team, TeamStats } from './types.ts'
+import type { Game, GameMonth, GamePage,GameSuggestions, ScoreHistoryEntry, ScoreHistoryPage, ScoreHistoryWirePage, Info, Player, PlayerFrameStatsWithScores, PlayerStats, RecordBook, RunningGame, SaveGameRequest, ServerChange, Team, TeamStats } from './types.ts'
 
 export class ApiError extends Error {
   readonly status: number
@@ -52,6 +52,36 @@ async function request<T>(method: string, url: string, body?: unknown): Promise<
   return data as T
 }
 
+/** Die kompakte Seite der Historie als einzelne Ergebnisse (in derselben Reihenfolge). */
+export function expandHistoryPage(page: ScoreHistoryWirePage): ScoreHistoryPage {
+  const items: ScoreHistoryEntry[] = []
+  for (const { gameId, playedOn, scores } of page.games) {
+    for (let i = 0; i < scores.length; i += 2) {
+      items.push({ gameId, playedOn, playerId: scores[i], playerName: page.players[scores[i]] ?? '', score: scores[i + 1] })
+    }
+  }
+  return { items, next: page.next }
+}
+
+/**
+ * So lange reicht eine Monatsübersicht (aller Spieler) für weitere Aufrufe: Beim Öffnen einer Statistikseite fragen
+ * Zeitraumwahl und Historie (zum Aufteilen) beide danach, sonst nacheinander. Jede Änderung verwirft sie.
+ */
+export const MONTHS_REUSE_MS = 5000
+
+let recentMonths: { promise: Promise<GameMonth[]>; at: number } | null = null
+
+function sharedMonths(): Promise<GameMonth[]> {
+  const now = Date.now()
+  if (recentMonths && now - recentMonths.at < MONTHS_REUSE_MS) return recentMonths.promise
+  const current = { promise: request<GameMonth[]>('GET', '/api/games/months'), at: now }
+  recentMonths = current
+  current.promise.catch(() => {
+    if (recentMonths === current) recentMonths = null
+  })
+  return current.promise
+}
+
 export interface RecordEventFilter {
   gameId?: number
   playerId?: number
@@ -83,7 +113,7 @@ export const api = {
   stats: (range: DateRange = {}) => request<PlayerStats[]>('GET', `/api/stats${rangeQuery(range)}`),
   // Ergebnis-Historie seitenweise nach ganzen Spielen; `after` ist das next der vorigen Seite.
   scoreHistoryPage: (range: DateRange = {}, after?: string | null, games?: number) =>
-    request<ScoreHistoryPage>('GET', `/api/stats/history${query({ ...range, after, games })}`),
+    request<ScoreHistoryWirePage>('GET', `/api/stats/history${query({ ...range, after, games })}`).then(expandHistoryPage),
   frameStats: (range: DateRange = {}) => request<PlayerFrameStatsWithScores[]>('GET', `/api/stats/frames${rangeQuery(range)}`),
   teamStats: (range: DateRange = {}) => request<TeamStats[]>('GET', `/api/stats/teams${rangeQuery(range)}`),
   // Rekorde; die Meilenstein-Ereignisse lassen sich auf ein Spiel/einen Spieler und die neuesten N beschränken.
@@ -108,7 +138,7 @@ export const api = {
     page: (options: { playerId?: number; before?: string | null; days?: number } = {}) =>
       request<GamePage>('GET', `/api/games${query(options)}`),
     // Monate mit Spielen, der neueste zuerst
-    months: (playerId?: number) => request<GameMonth[]>('GET', `/api/games/months${query({ playerId })}`),
+    months: (playerId?: number) => (playerId === undefined ? sharedMonths() : request<GameMonth[]>('GET', `/api/games/months${query({ playerId })}`)),
     running: (playerId?: number) => request<RunningGame[]>('GET', `/api/games/running${query({ playerId })}`),
     suggestions: (excludeGameId?: number) => request<GameSuggestions>('GET', `/api/games/suggestions${query({ excludeGameId })}`),
     get: (id: number) => request<Game>('GET', `/api/games/${id}`),
@@ -138,6 +168,7 @@ export function onDataChanged(listener: (change: DataChange) => void): () => voi
 }
 
 export function emitDataChanged(change: DataChange) {
+  recentMonths = null
   for (const listener of dataChangedListeners) listener(change)
 }
 

@@ -44,6 +44,27 @@ public sealed class StatsApiTests : IAsyncLifetime
     }
 
     [Fact]
+    public async Task History_sends_date_per_game_and_name_per_player_only_once()
+    {
+        var anna = await CreatePlayerAsync("Anna");
+        var bernd = await CreatePlayerAsync("Bernd");
+        int[] allOnes = [.. Enumerable.Repeat(1, 20)];
+        var first = await CreateGameAsync(new DateOnly(2026, 3, 1), (bernd.Id, allOnes), (anna.Id, allOnes));
+        await CreateGameAsync(new DateOnly(2026, 3, 8), (anna.Id, allOnes));
+
+        var json = System.Text.Json.Nodes.JsonNode.Parse(await _client.GetStringAsync("/api/stats/history"))!;
+
+        Assert.Null(json["items"]);
+        Assert.Equal("Anna", (string?)json["players"]![anna.Id.ToString()]);
+        Assert.Equal(2, json["players"]!.AsObject().Count);
+        var game = json["games"]![0]!;
+        Assert.Equal(first.Id, (int)game["gameId"]!);
+        Assert.Equal("2026-03-01", (string?)game["playedOn"]);
+        // Nach Name: Anna vor Bernd
+        Assert.Equal([anna.Id, 20, bernd.Id, 20], game["scores"]!.AsArray().Select(n => (int)n!));
+    }
+
+    [Fact]
     public async Task Frame_stats_are_grouped_per_player_and_skip_unfinished_games()
     {
         var anna = await CreatePlayerAsync("Anna");

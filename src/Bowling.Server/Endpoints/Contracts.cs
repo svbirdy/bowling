@@ -79,9 +79,46 @@ public sealed record SaveGameRequest(
 /// <summary>Ein abgeschlossenes Ergebnis eines Spielers in einem Spiel (für Verlaufsdiagramme).</summary>
 public sealed record ScoreHistoryEntryDto(int GameId, DateOnly PlayedOn, int PlayerId, string PlayerName, int Score);
 
-/// <summary>Eine Seite der Ergebnis-Historie: alle Ergebnisse ganzer Spiele, chronologisch.</summary>
+/// <summary>Ein Spiel der Ergebnis-Historie.</summary>
+/// <param name="Scores">Abwechselnd Spieler-ID und Ergebnis, nach Spielername sortiert.</param>
+public sealed record ScoreHistoryGameDto(int GameId, DateOnly PlayedOn, IReadOnlyList<int> Scores);
+
+/// <summary>
+/// Eine Seite der Ergebnis-Historie: alle Ergebnisse ganzer Spiele, chronologisch. Kompakt, weil über viele Jahre
+/// Hunderttausende Ergebnisse übertragen werden: Datum je Spiel und Name je Spieler nur einmal (halb so viel nach der
+/// Kompression wie mit beidem an jedem Ergebnis).
+/// </summary>
+/// <param name="Players">Namen der vorkommenden Spieler nach ID.</param>
 /// <param name="Next">Für die nächste Seite als <c>after</c> übergeben; <c>null</c>, wenn es keine weiteren Spiele gibt.</param>
-public sealed record ScoreHistoryPageDto(IReadOnlyList<ScoreHistoryEntryDto> Items, string? Next);
+public sealed record ScoreHistoryPageDto(IReadOnlyDictionary<int, string> Players, IReadOnlyList<ScoreHistoryGameDto> Games, string? Next)
+{
+    /// <summary>Die Ergebnisse einzeln, in der Reihenfolge der Seite (nicht übertragen).</summary>
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IReadOnlyList<ScoreHistoryEntryDto> Items =>
+        [.. Games.SelectMany(g => Enumerable.Range(0, g.Scores.Count / 2)
+            .Select(i => new ScoreHistoryEntryDto(g.GameId, g.PlayedOn, g.Scores[2 * i], Players[g.Scores[2 * i]], g.Scores[2 * i + 1])))];
+
+    public static ScoreHistoryPageDto From(IEnumerable<ScoreHistoryEntryDto> entries, string? next)
+    {
+        var players = new Dictionary<int, string>();
+        var games = new List<ScoreHistoryGameDto>();
+        List<int>? scores = null;
+        foreach (var e in entries.OrderBy(e => e.PlayedOn).ThenBy(e => e.GameId).ThenBy(e => e.PlayerName))
+        {
+            players[e.PlayerId] = e.PlayerName;
+            if (games.Count == 0 || games[^1].GameId != e.GameId)
+            {
+                scores = [];
+                games.Add(new ScoreHistoryGameDto(e.GameId, e.PlayedOn, scores));
+            }
+
+            scores!.Add(e.PlayerId);
+            scores.Add(e.Score);
+        }
+
+        return new ScoreHistoryPageDto(players, games, next);
+    }
+}
 
 /// <summary>Auswertung auf Frame-Ebene für einen Spieler (Rohsummen; Quoten berechnet der Client).</summary>
 public sealed record PlayerFrameStatsDto(

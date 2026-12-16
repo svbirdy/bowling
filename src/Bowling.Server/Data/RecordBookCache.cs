@@ -12,7 +12,7 @@ namespace Bowling.Server.Data;
 /// <param name="Games">Zahl der Spiele: Anlegen und Löschen.</param>
 /// <param name="Entries">Zahl der Spielzettel.</param>
 /// <param name="LastUpdate">Jüngster Änderungszeitpunkt eines Spiels: jede Änderung an Würfen, Spielern oder Datum.</param>
-/// <param name="Players">Kennung und Name aller Spieler (Prüfsumme).</param>
+/// <param name="Players">Kennung, Name und Team aller Spieler, Kennung und Name aller Teams (Prüfsumme).</param>
 /// <remarks>
 /// Der Fingerabdruck aus der Datenbank erfasst auch Änderungen, die nicht über die API laufen (Demodaten, Tests);
 /// der Zähler auch solche, die er übersehen könnte. Unbemerkt bliebe nur, wer an der API vorbei Würfe eines
@@ -28,10 +28,18 @@ public sealed record DataVersion(long Changes, int Games, int Entries, DateTime?
         var lastUpdate = await db.Games.MaxAsync(g => (DateTime?)g.UpdatedAtUtc, ct);
         var entries = await db.GameEntries.CountAsync(ct);
         var players = new HashCode();
-        foreach (var p in await db.Players.AsNoTracking().OrderBy(p => p.Id).Select(p => new { p.Id, p.Name }).ToListAsync(ct))
+        foreach (var p in await db.Players.AsNoTracking().OrderBy(p => p.Id).Select(p => new { p.Id, p.Name, p.TeamId }).ToListAsync(ct))
         {
             players.Add(p.Id);
             players.Add(p.Name);
+            players.Add(p.TeamId);
+        }
+
+        // Teams für den Teamvergleich: Namen und, über die Spieler oben, die Zugehörigkeit.
+        foreach (var t in await db.Teams.AsNoTracking().OrderBy(t => t.Id).Select(t => new { t.Id, t.Name }).ToListAsync(ct))
+        {
+            players.Add(t.Id);
+            players.Add(t.Name);
         }
 
         return new DataVersion(changes, games, entries, lastUpdate, players.ToHashCode());
@@ -46,7 +54,7 @@ public sealed record DataVersion(long Changes, int Games, int Entries, DateTime?
 /// </summary>
 public sealed class RecordBookCache(IServiceScopeFactory scopes)
 {
-    /// <summary>Konfiguration: <c>false</c> schaltet das Vorrechnen beim Start ab (Tests), auch für <see cref="FrameStatsCache"/>.</summary>
+    /// <summary>Konfiguration: <c>false</c> schaltet das Vorrechnen beim Start ab (Tests), auch für die übrigen <see cref="RangeCache{T}"/>.</summary>
     public const string WarmUpKey = "Records:WarmUp";
 
     /// <summary>Höchstens so viele Zeiträume bleiben gespeichert; der am längsten nicht berechnete fällt heraus.</summary>
