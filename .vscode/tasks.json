@@ -117,6 +117,34 @@
       "presentation": { "reveal": "always" },
       "problemMatcher": []
     },
+    {
+      "label": "Bowling: Belastungsprobe starten",
+      "detail": "Wie \"Massendaten starten\", aber mit 20 Jahren Spielabenden, gut 400 Spielern und 50 Teams (App_Data/bowling.huge.db) – der erste Start legt die Daten an und dauert etwas",
+      "dependsOn": ["backend: watch (Belastungsprobe)", "frontend: dev (Vite)", "frontend: typecheck (watch)"],
+      "dependsOrder": "parallel",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-Command",
+        "$port = if ($env:BOWLING_DEV_PORT) { $env:BOWLING_DEV_PORT } else { 5173 }; Start-Process \"http://$($env:COMPUTERNAME.ToLower()):$port/\""
+      ],
+      "presentation": { "reveal": "never" },
+      "problemMatcher": []
+    },
+    {
+      "label": "demo: Belastungsdatenbank löschen",
+      "detail": "Löscht App_Data/bowling.huge.db – beim nächsten Start der Belastungsprobe werden neue Daten angelegt",
+      "type": "process",
+      "command": "powershell.exe",
+      "args": [
+        "-NoProfile",
+        "-Command",
+        "Remove-Item -Path '${workspaceFolder}/src/Bowling.Server/App_Data/bowling.huge.db*' -ErrorAction SilentlyContinue; Write-Host 'Belastungsdatenbank gelöscht.'"
+      ],
+      "presentation": { "reveal": "always" },
+      "problemMatcher": []
+    },
 
     // ---------- Debug-Bausteine ----------
     {
@@ -170,6 +198,29 @@
           "Database__Path": "App_Data/bowling.large.db",
           "Database__SeedDemoData": "true",
           "Database__DemoDataSize": "large"
+        }
+      },
+      "isBackground": true,
+      "presentation": { "group": "bowling-debug", "panel": "dedicated", "reveal": "always" },
+      "problemMatcher": {
+        "base": "$msCompile",
+        "background": { "beginsPattern": "dotnet watch", "endsPattern": "Im Netzwerk erreichbar|Build failed|Fehler beim Buildvorgang" }
+      }
+    },
+    {
+      "label": "backend: watch (Belastungsprobe)",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["watch", "run", "--project", "${workspaceFolder}/src/Bowling.Server/Bowling.Server.csproj", "--launch-profile", "Debug"],
+      "options": {
+        "env": {
+          "DOTNET_WATCH_RESTART_ON_RUDE_EDIT": "true",
+          "DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER": "1",
+          "Network__Port": "5081",
+          // Relativ zum Server-Projekt: src/Bowling.Server/App_Data/bowling.huge.db
+          "Database__Path": "App_Data/bowling.huge.db",
+          "Database__SeedDemoData": "true",
+          "Database__DemoDataSize": "huge"
         }
       },
       "isBackground": true,

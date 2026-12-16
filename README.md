@@ -136,7 +136,9 @@ wöchentlicher Spielabende auf bis zu fünf Bahnen parallel (knapp 9.000 Spiele)
 
 **Belastungsprobe** (`Database:DemoDataSize=huge`): 20 Jahre, gut 400 Spieler in 50 Teams (rund 30.000 Spiele,
 175.000 Ergebnisse). Zeigt, wo die Oberfläche bei Zeitraum „Alles“ an Grenzen stößt; nicht Teil der Browsertests.
-Start wie bei den Massendaten mit `--Database:DemoDataSize=huge` und eigener `Database:Path`.
+VS Code: Task **Bowling: Belastungsprobe starten** (F5: **Bowling: Belastungsprobe (Backend + Frontend)**) – Datenbank
+`App_Data/bowling.huge.db`, neu anlegen mit **demo: Belastungsdatenbank löschen**. Kommandozeile wie bei den
+Massendaten mit `--Database:DemoDataSize=huge` und eigener `Database:Path`.
 Stand der Messung (Handy-Simulation: CPU vierfach gedrosselt, 20 Mbit/s, Vite-Dev-Server): Die Historie für
 „Alles“ ist komprimiert 1,5 MB groß (unkomprimiert 16,7 MB). Jede Seite ist nach höchstens 9,5 s fertig, wovon etwa
 5 s auf den Dev-Server entfallen. Der Browser blockiert dabei nie länger als 1,6 s am Stück.

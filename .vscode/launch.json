@@ -68,6 +68,25 @@
       "presentation": { "group": "2-teile", "order": 4 }
     },
     {
+      // Belastungsprobe: 20 Jahre Spielabende, gut 400 Spieler, 50 Teams (erster Start legt die Daten an).
+      // Neu anlegen: Task "demo: Belastungsdatenbank löschen" ausführen und neu starten.
+      "name": "Backend: Belastungsprobe (dotnet watch)",
+      "type": "node-terminal",
+      "request": "launch",
+      "command": "dotnet watch run --project src/Bowling.Server/Bowling.Server.csproj --launch-profile Debug",
+      "cwd": "${workspaceFolder}",
+      "env": {
+        "ASPNETCORE_ENVIRONMENT": "Development",
+        "DOTNET_WATCH_RESTART_ON_RUDE_EDIT": "true",
+        "DOTNET_WATCH_SUPPRESS_LAUNCH_BROWSER": "1",
+        "Network__Port": "5081",
+        "Database__Path": "App_Data/bowling.huge.db",
+        "Database__SeedDemoData": "true",
+        "Database__DemoDataSize": "huge"
+      },
+      "presentation": { "group": "2-teile", "order": 5 }
+    },
+    {
       "name": "Frontend: Entwicklung (Vite)",
       "type": "node-terminal",
       "request": "launch",
@@ -119,6 +138,12 @@
       "configurations": ["Backend: Massendaten (dotnet watch)", "Frontend: Entwicklung (Vite)"],
       "stopAll": true,
       "presentation": { "group": "1-bowling", "order": 4 }
+    },
+    {
+      "name": "Bowling: Belastungsprobe (Backend + Frontend)",
+      "configurations": ["Backend: Belastungsprobe (dotnet watch)", "Frontend: Entwicklung (Vite)"],
+      "stopAll": true,
+      "presentation": { "group": "1-bowling", "order": 5 }
     }
   ]
 }
