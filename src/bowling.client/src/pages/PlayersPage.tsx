@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { PeopleTabs } from '../components/PeopleTabs.tsx'
 import { RenameForm } from '../components/RenameForm.tsx'
+import { SearchInput } from '../components/SearchInput.tsx'
 import { activeSince, isActive } from '../lib/activePlayers.ts'
 import { api } from '../lib/api.ts'
 import { formatDate } from '../lib/format.ts'
@@ -141,13 +142,11 @@ function PlayerList({ players, teams, onRename, onTeamChange, onDelete }: Player
     <>
       {players.length > 1 && (
         <div className="list-toolbar" role="search" aria-label="Spieler filtern">
-          <input
-            type="search"
+          <SearchInput
             value={query}
-            aria-label="Spieler suchen"
-            placeholder="Spieler suchen …"
-            onChange={(e) => {
-              setQuery(e.target.value)
+            label="Spieler suchen"
+            onChange={(value) => {
+              setQuery(value)
               reset()
             }}
           />

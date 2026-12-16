@@ -46,7 +46,11 @@ Safari (Chrome, Firefox, Edge …) die Erlaubnis unter *Einstellungen → Datens
 
 Bei vielen Spielern, Abenden oder Spielen zeigt die App zunächst einen Ausschnitt:
 
-- **Spieler suchen** filtert Listen, Diagramme und Auswahlen nach Namen (ab 16 Spielern).
+- **Spieler suchen** filtert Listen, Diagramme und Auswahlen nach Namen (ab 16 Spielern). Sobald etwas im Suchfeld
+  steht, erscheint rechts darin ein **×** (**Suche löschen**): Ein Klick oder Tippen leert das Feld, und ihr könnt
+  gleich neu tippen. Mit der Tastatur geht das auch mit **Esc**. Auf dem Handy schließt **Suchen** bzw. die
+  Eingabetaste die Bildschirmtastatur, damit ihr die Treffer seht (in Auswahlen wie beim Erfassen eines Spiels übernimmt
+  sie stattdessen den ersten Treffer); Namen werden dabei nicht autokorrigiert.
 - **Alle … anzeigen** bzw. **Weniger anzeigen** klappt Listen auf und zu.
 - Ältere Spiele und Abende werden beim Scrollen bzw. mit **Ältere …** nachgeladen.
 

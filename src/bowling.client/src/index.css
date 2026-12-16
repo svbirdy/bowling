@@ -1982,6 +1982,69 @@ a.attendance__mark:hover {
   width: 16rem;
 }
 
+/* Suchfeld mit eigenem Löschen-Knopf (SearchInput); das Kreuz des Browsers bleibt ausgeblendet */
+.search-field {
+  position: relative;
+  display: flex;
+  min-width: 0;
+}
+
+.search-field input {
+  flex: 1 1 auto;
+  width: 100%;
+  padding-right: 2.5rem;
+  /* ab 16 px vergrößert iOS die Seite beim Antippen nicht */
+  font-size: max(1rem, 16px);
+}
+
+.search-field input::-webkit-search-cancel-button,
+.search-field input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+  display: none;
+}
+
+.search-field__clear {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 2.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: none;
+  border-radius: 0 8px 8px 0;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.search-field__clear:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--border) 60%, transparent);
+}
+
+.search-field__clear:focus-visible {
+  outline: 2px solid var(--amber);
+  outline-offset: -2px;
+}
+
+/* Finger statt Maus: höheres Feld und breiterer Knopf (mind. 44 px) */
+@media (pointer: coarse) {
+  .search-field input {
+    padding-top: 0.6rem;
+    padding-bottom: 0.6rem;
+    padding-right: 2.9rem;
+  }
+
+  .search-field__clear {
+    width: 2.9rem;
+  }
+}
+
 /* Filterleiste über langen Listen (Spielerseite) */
 .list-toolbar {
   display: flex;
@@ -1990,7 +2053,7 @@ a.attendance__mark:hover {
   gap: 0.5rem 0.75rem;
 }
 
-.list-toolbar input[type='search'] {
+.list-toolbar .search-field {
   flex: 1 1 14rem;
   max-width: 22rem;
 }

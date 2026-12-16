@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from 'react'
 import { SEARCH_FROM, SHOWN, visibleItems } from '../lib/playerSearch.ts'
 import { useSessionState } from '../lib/useSessionState.ts'
+import { SearchInput } from './SearchInput.tsx'
 
 interface Props<T> {
   /** alle Einträge, die wichtigsten zuerst (die gekürzte Liste zeigt die ersten) */
@@ -52,15 +53,13 @@ export function PlayerFilter<T>({ items, name, isSelected = none, label = 'Spiel
 
   const bar = (
     <div className="player-filter__bar">
-      <input
-        type="search"
+      <SearchInput
         className="player-filter__search"
         value={query}
-        aria-label={label}
+        label={label}
         aria-describedby={statusId}
-        placeholder={`${label} …`}
         enterKeyHint={onPick ? 'done' : 'search'}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={setQuery}
         onKeyDown={(e) => {
           if (e.key === 'Enter' && onPick) {
             e.preventDefault()
