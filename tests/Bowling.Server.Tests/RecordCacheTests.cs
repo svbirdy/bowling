@@ -1,0 +1,118 @@
+using System.Net;
+using System.Net.Http.Json;
+using Bowling.Server.Data;
+using Bowling.Server.Domain;
+using Bowling.Server.Endpoints;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+
+namespace Bowling.Server.Tests;
+
+/// <summary>Das Rekordbuch wird zwischengespeichert, aber nach jeder Änderung neu berechnet.</summary>
+public sealed class RecordCacheTests : IAsyncLifetime
+{
+    private readonly BowlingAppFactory _factory = new();
+    private HttpClient _client = null!;
+
+    private static readonly int[] Perfect = [.. Enumerable.Repeat(10, 12)];
+    private static readonly int[] AllOnes = [.. Enumerable.Repeat(1, 20)];
+
+    public Task InitializeAsync()
+    {
+        _client = _factory.CreateClient();
+        return Task.CompletedTask;
+    }
+
+    public async Task DisposeAsync() => await _factory.DisposeAsync();
+
+    private RecordBookCache Cache => _factory.Services.GetRequiredService<RecordBookCache>();
+
+    [Fact]
+    public async Task Unchanged_data_is_computed_once_per_range()
+    {
+        var anna = await CreatePlayerAsync("Anna");
+        await CreateGameAsync(new DateOnly(2026, 5, 1), (anna.Id, AllOnes));
+        var before = Cache.Builds;
+
+        var first = await RecordsAsync();
+        var second = await RecordsAsync("?playerId=" + anna.Id);
+        await RecordsAsync("?from=2026-01-01");
+        await RecordsAsync("?from=2026-01-01&events=1");
+
+        Assert.Equal(before + 2, Cache.Builds);
+        Assert.Equal(20, first.Categories[0].Top.Single().Value);
+        Assert.Equal(first.Players.Single().Milestones, second.Players.Single().Milestones);
+    }
+
+    [Fact]
+    public async Task Changes_through_the_api_are_reflected()
+    {
+        var anna = await CreatePlayerAsync("Anna");
+        var game = await CreateGameAsync(new DateOnly(2026, 5, 1), (anna.Id, AllOnes));
+        Assert.Equal(20, (await RecordsAsync()).Categories[0].Top.Single().Value);
+
+        // Würfe geändert
+        var update = new SaveGameRequest(game.PlayedOn, null, null, [new SaveGameEntryRequest(anna.Id, Perfect)]);
+        Assert.Equal(HttpStatusCode.OK, (await _client.PutAsJsonAsync($"/api/games/{game.Id}", update)).StatusCode);
+        Assert.Equal(300, (await RecordsAsync()).Categories[0].Top.Single().Value);
+
+        // Spieler umbenannt
+        Assert.Equal(HttpStatusCode.OK, (await _client.PutAsJsonAsync($"/api/players/{anna.Id}", new SavePlayerRequest("Annika", null))).StatusCode);
+        Assert.Equal("Annika", (await RecordsAsync()).Categories[0].Top.Single().PlayerName);
+
+        // Spiel gelöscht
+        Assert.Equal(HttpStatusCode.NoContent, (await _client.DeleteAsync($"/api/games/{game.Id}")).StatusCode);
+        Assert.Empty((await RecordsAsync()).Categories[0].Top);
+    }
+
+    [Fact]
+    public async Task Changes_directly_in_the_database_are_reflected()
+    {
+        var anna = await CreatePlayerAsync("Anna");
+        await CreateGameAsync(new DateOnly(2026, 5, 1), (anna.Id, AllOnes));
+        Assert.Equal("Anna", (await RecordsAsync()).Categories[0].Top.Single().PlayerName);
+
+        // Ohne API (wie Demodaten oder Werkzeuge): kein gemeldeter Änderungszähler, aber ein anderer Fingerabdruck.
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<BowlingDbContext>();
+            await db.Players.Where(p => p.Id == anna.Id).ExecuteUpdateAsync(s => s.SetProperty(p => p.Name, "Anja"));
+        }
+
+        Assert.Equal("Anja", (await RecordsAsync()).Categories[0].Top.Single().PlayerName);
+    }
+
+    [Fact]
+    public async Task Keeps_a_limited_number_of_ranges()
+    {
+        var anna = await CreatePlayerAsync("Anna");
+        await CreateGameAsync(new DateOnly(2026, 5, 1), (anna.Id, AllOnes));
+
+        for (var day = 1; day <= RecordBookCache.MaxRanges + 1; day++) await RecordsAsync($"?from=2026-01-{day:00}");
+        var before = Cache.Builds;
+
+        // Der zuletzt berechnete ist noch da, der zuerst berechnete herausgefallen.
+        await RecordsAsync($"?from=2026-01-{RecordBookCache.MaxRanges + 1:00}");
+        Assert.Equal(before, Cache.Builds);
+        await RecordsAsync("?from=2026-01-01");
+        Assert.Equal(before + 1, Cache.Builds);
+    }
+
+    private async Task<RecordBookResult> RecordsAsync(string query = "") =>
+        (await _client.GetFromJsonAsync<RecordBookResult>("/api/stats/records" + query))!;
+
+    private async Task<PlayerDto> CreatePlayerAsync(string name)
+    {
+        var response = await _client.PostAsJsonAsync("/api/players", new SavePlayerRequest(name, null));
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<PlayerDto>())!;
+    }
+
+    private async Task<GameDto> CreateGameAsync(DateOnly playedOn, params (int PlayerId, int[] Rolls)[] entries)
+    {
+        var request = new SaveGameRequest(playedOn, null, null, [.. entries.Select(e => new SaveGameEntryRequest(e.PlayerId, e.Rolls))]);
+        var response = await _client.PostAsJsonAsync("/api/games", request);
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<GameDto>())!;
+    }
+}

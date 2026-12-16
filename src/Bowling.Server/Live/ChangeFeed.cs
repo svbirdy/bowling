@@ -26,6 +26,10 @@ public sealed class ChangeFeed
 
     private readonly Lock _gate = new();
     private readonly HashSet<Channel<DataChangeDto>> _subscribers = [];
+    private long _version;
+
+    /// <summary>Zahl der bisher gemeldeten Änderungen: Zwischenspeicher erkennen daran, dass sich Daten geändert haben.</summary>
+    public long Version => Interlocked.Read(ref _version);
 
     public int SubscriberCount
     {
@@ -48,6 +52,7 @@ public sealed class ChangeFeed
 
     public void Publish(DataChangeDto change)
     {
+        Interlocked.Increment(ref _version);
         Channel<DataChangeDto>[] subscribers;
         lock (_gate) subscribers = [.. _subscribers];
 

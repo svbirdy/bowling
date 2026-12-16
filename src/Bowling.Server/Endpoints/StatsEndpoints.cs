@@ -1,6 +1,7 @@
 using Bowling.Server.Data;
 using Bowling.Server.Domain;
 using Bowling.Server.Hosting;
+using Bowling.Server.Live;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.EntityFrameworkCore;
 
@@ -148,16 +149,13 @@ public static class StatsEndpoints
                 keys.Count > pageSize ? page[^1].ToString() : null));
         }).WithTags("Statistik");
 
-        // Rekorde (Bestenlisten) und Meilensteine über alle abgeschlossenen Spiele.
-        // Die Ereignisliste wächst mit der Geschichte: gameId/playerId filtern sie, events begrenzt sie auf die neuesten.
+        // Rekorde (Bestenlisten) und Meilensteine über alle abgeschlossenen Spiele, zwischengespeichert bis zur nächsten
+        // Änderung. Die Ereignisliste wächst mit der Geschichte: gameId/playerId filtern sie, events begrenzt sie auf die neuesten.
         api.MapGet("/stats/records", async (
-            BowlingDbContext db, DateOnly? from, DateOnly? to, int? gameId, int? playerId, int? events, CancellationToken ct) =>
+            BowlingDbContext db, ChangeFeed feed, RecordBookCache cache, DateOnly? from, DateOnly? to, int? gameId, int? playerId, int? events, CancellationToken ct) =>
         {
-            var entries = await db.GameEntries.AsNoTracking()
-                .Where(e => e.IsComplete)
-                .Select(e => new RecordInput(e.GameId, e.Game.PlayedOn, e.PlayerId, e.Player.Name, e.Rolls, e.Score, e.Strikes, e.Spares))
-                .ToListAsync(ct);
-            var result = RecordBook.Build(entries, from, to);
+            var version = await DataVersion.ReadAsync(db, feed, ct);
+            var result = await cache.GetAsync(version, from, to).WaitAsync(ct);
 
             IEnumerable<MilestoneEvent> selected = result.Events;
             if (gameId is { } gid) selected = selected.Where(e => e.GameId == gid);

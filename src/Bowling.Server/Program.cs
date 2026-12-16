@@ -18,6 +18,7 @@ builder.WebHost.ConfigureKestrel(kestrel => kestrel.ListenAnyIP(network.Port));
 builder.Services.AddDbContext<BowlingDbContext>(options =>
     options.UseSqlite(BowlingDbContext.BuildConnectionString(builder.Configuration, builder.Environment)));
 builder.Services.AddSingleton<ChangeFeed>();
+builder.Services.AddSingleton<RecordBookCache>();
 builder.Services.AddProblemDetails();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase);
 // Antworten komprimieren (Brotli/gzip): Die Ergebnis-Historie über viele Jahre schrumpft auf etwa ein Zehntel, was im
