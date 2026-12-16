@@ -6,33 +6,12 @@ import type { ScoreHistoryEntry } from '../lib/types.ts'
 import { useChartColors } from '../lib/theme.ts'
 import { SEARCH_FROM } from '../lib/playerSearch.ts'
 import { PlayerFilter } from './PlayerFilter.tsx'
+import { BIN_WIDTH, summarize, type Summary } from '../lib/scoreDistribution.ts'
 
-const BIN_WIDTH = 10
 const ALL = 0
 
 interface Props {
   history: ScoreHistoryEntry[]
-}
-
-interface Summary {
-  games: number
-  average: number
-  median: number
-  /** Anzahl Spiele je Klasse */
-  counts: number[]
-}
-
-function summarize(scores: number[], firstBin: number, bins: number): Summary {
-  const counts = new Array<number>(bins).fill(0)
-  for (const s of scores) counts[Math.min(bins - 1, Math.floor((s - firstBin) / BIN_WIDTH))]++
-  const sorted = [...scores].sort((a, b) => a - b)
-  const mid = Math.floor(sorted.length / 2)
-  return {
-    games: scores.length,
-    average: scores.reduce((a, b) => a + b, 0) / Math.max(1, scores.length),
-    median: sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2,
-    counts,
-  }
 }
 
 /** Histogramm der Ergebnisse in 10-Punkte-Klassen; für einen Spieler mit der Verteilung aller Spieler als Vergleich. */
