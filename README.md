@@ -139,9 +139,16 @@ wöchentlicher Spielabende auf bis zu fünf Bahnen parallel (knapp 9.000 Spiele)
 VS Code: Task **Bowling: Belastungsprobe starten** (F5: **Bowling: Belastungsprobe (Backend + Frontend)**) – Datenbank
 `App_Data/bowling.huge.db`, neu anlegen mit **demo: Belastungsdatenbank löschen**. Kommandozeile wie bei den
 Massendaten mit `--Database:DemoDataSize=huge` und eigener `Database:Path`.
-Stand der Messung (Handy-Simulation: CPU vierfach gedrosselt, 20 Mbit/s, Vite-Dev-Server): Die Historie für
-„Alles“ ist komprimiert 1,5 MB groß (unkomprimiert 16,7 MB). Jede Seite ist nach höchstens 9,5 s fertig, wovon etwa
-5 s auf den Dev-Server entfallen. Der Browser blockiert dabei nie länger als 1,6 s am Stück.
+Stand der Messung (Dezember 2026, Zeitraum „Alles“, Handy-Simulation: CPU vierfach gedrosselt, 20 Mbit/s): Die Historie
+ist komprimiert 1,5 MB groß (unkomprimiert 16,7 MB).
+
+| | langsamste Seite | längste Blockade | Spieler, Teams, Spiele |
+|---|---|---|---|
+| Produktivbetrieb (`dotnet publish`) | 5,4 s (Abende) | 1,1 s (Abende) | unter 2 s |
+| Vite-Dev-Server | rund 10 s (Übersicht) | 1,4 s | rund 5,5 s |
+
+Im Dev-Server kostet allein der Entwicklungsmodus von React gut die Hälfte der Rechenzeit. Ohne Drosselung ist im
+Produktivbetrieb jede Seite nach höchstens 1,9 s fertig.
 
 ## API (Auszug)
 
