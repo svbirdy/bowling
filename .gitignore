@@ -491,3 +491,6 @@ src/Bowling.Server/App_Data/
 artifacts/
 /data/
 node_modules/
+
+# Bildschirmfotos des Handbuchs: erzeugt npm run handbuch:bilder (src/bowling.client), die CI fürs Wiki
+docs/handbuch/bilder/

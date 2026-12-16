@@ -10,7 +10,8 @@
     "lint": "oxlint --deny-warnings",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:a11y": "playwright test"
+    "test:a11y": "playwright test --project=desktop --project=handy --project=schmal",
+    "handbuch:bilder": "playwright test --project=handbuch"
   },
   "dependencies": {
     "chart.js": "^4.6.3",

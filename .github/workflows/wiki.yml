@@ -1,0 +1,65 @@
+# Veröffentlicht das Anwenderhandbuch im GitHub-Wiki, sobald der Workflow „Handbuch“ auf main erfolgreich war: genau
+# die dort geprüften Seiten und frisch erzeugten Bildschirmfotos. Das Wiki ist nur eine Kopie von docs/handbuch.
+# Erneut veröffentlichen: den Lauf von „Handbuch“ auf main wiederholen.
+name: Wiki
+
+on:
+  workflow_run:
+    workflows: [Handbuch]
+    types: [completed]
+    branches: [main]
+
+concurrency:
+  group: wiki
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  publish:
+    name: Wiki veröffentlichen
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Handbuch aus dem geprüften Lauf holen
+        uses: actions/download-artifact@v8
+        with:
+          name: handbuch
+          path: ${{ runner.temp }}/handbuch
+          run-id: ${{ github.event.workflow_run.id }}
+          github-token: ${{ github.token }}
+
+      - name: Wiki klonen
+        run: |
+          if ! git clone --depth 1 "https://x-access-token:${GITHUB_TOKEN}@github.com/${GITHUB_REPOSITORY}.wiki.git" "$RUNNER_TEMP/wiki"; then
+            echo "::error title=Wiki::Das Wiki gibt es noch nicht. Einmalig im Browser unter https://github.com/${GITHUB_REPOSITORY}/wiki die erste Seite anlegen (Inhalt egal), dann den Lauf wiederholen."
+            exit 1
+          fi
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: Seiten und Bilder übertragen
+        run: node scripts/wiki-veroeffentlichen.mjs "$RUNNER_TEMP/handbuch" "$RUNNER_TEMP/wiki" "$SHA"
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Wiki aktualisieren
+        working-directory: ${{ runner.temp }}/wiki
+        run: |
+          git add --all
+          if git diff --cached --quiet; then
+            echo "Wiki ist schon aktuell."
+            exit 0
+          fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Handbuch aus ${SHA::7}"
+          git push origin HEAD
+        env:
+          SHA: ${{ github.event.workflow_run.head_sha }}

@@ -16,6 +16,9 @@ if (!process.env.TEST_WORKER_INDEX) {
   }
 }
 
+/** Erzeugt die Bilder des Handbuchs (docs/handbuch) und prüft dessen Verweise; läuft nicht mit test:a11y. */
+const HANDBUCH = '**/handbuch.e2e.ts'
+
 type WebServer = Extract<PlaywrightTestConfig['webServer'], unknown[]>[number]
 
 export default defineConfig({
@@ -35,11 +38,18 @@ export default defineConfig({
     reducedMotion: 'reduce',
   },
   projects: [
-    { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
-    { name: 'handy', use: { ...devices['Pixel 7'] } },
+    { name: 'desktop', testIgnore: HANDBUCH, use: { ...devices['Desktop Chrome'] } },
+    { name: 'handy', testIgnore: HANDBUCH, use: { ...devices['Pixel 7'] } },
     // 320 CSS-Pixel: die Breite aus WCAG 1.4.10 (Reflow). Hier scrollen breite Tabellen auf jedem System, auch wenn
     // die Schriften (etwa unter Linux in der CI) etwas schmaler oder breiter ausfallen als lokal.
-    { name: 'schmal', use: { ...devices['Pixel 7'], viewport: { width: 320, height: 640 } } },
+    { name: 'schmal', testIgnore: HANDBUCH, use: { ...devices['Pixel 7'], viewport: { width: 320, height: 640 } } },
+    // Bildschirmfotos fürs Anwenderhandbuch (npm run handbuch:bilder), aus den kleinen Demodaten, kein a11y-Test.
+    // --lang: Datumsfelder richten sich nach der Sprache des Browsers, nicht nach locale.
+    {
+      name: 'handbuch',
+      testMatch: HANDBUCH,
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1280, height: 860 }, launchOptions: { args: ['--lang=de-DE'] } },
+    },
   ],
   // Playwright startet die Server nacheinander: Das erste Backend baut, die weiteren starten ohne Build (sonst stören
   // sich zwei Builds desselben Projekts).
