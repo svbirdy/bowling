@@ -93,7 +93,15 @@ public sealed record PlayerFrameStatsDto(
     int Strikes,
     int StrikeChances,
     int Spares,
-    int SpareChances);
+    int SpareChances,
+    ScoreTotalsDto Scores);
+
+/// <summary>Summen der Ergebnisse, aus denen das Spielerprofil Schnitt, Schwankung und Siegquote rechnet.</summary>
+/// <param name="Sum">Summe der Punkte aller Spiele.</param>
+/// <param name="SumOfSquares">Summe der quadrierten Punkte (für die Standardabweichung).</param>
+/// <param name="GamesWithOpponents">Spiele mit mindestens einem weiteren abgeschlossenen Spielzettel.</param>
+/// <param name="Wins">Davon gewonnen; bei Gleichstand zählt das Spiel für alle Besten.</param>
+public sealed record ScoreTotalsDto(long Sum, long SumOfSquares, int GamesWithOpponents, int Wins);
 
 public sealed record TeamMemberStatsDto(int PlayerId, string PlayerName, int GamesCompleted, double? Average);
 

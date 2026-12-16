@@ -1,5 +1,5 @@
 import { rangeQuery, type DateRange } from './dateRange.ts'
-import type { Game, GameMonth, GamePage,GameSuggestions, ScoreHistoryPage, Info, Player, PlayerFrameStats, PlayerStats, RecordBook, RunningGame, SaveGameRequest, ServerChange, Team, TeamStats } from './types.ts'
+import type { Game, GameMonth, GamePage,GameSuggestions, ScoreHistoryPage, Info, Player, PlayerFrameStatsWithScores, PlayerStats, RecordBook, RunningGame, SaveGameRequest, ServerChange, Team, TeamStats } from './types.ts'
 
 export class ApiError extends Error {
   readonly status: number
@@ -84,7 +84,7 @@ export const api = {
   // Ergebnis-Historie seitenweise nach ganzen Spielen; `after` ist das next der vorigen Seite.
   scoreHistoryPage: (range: DateRange = {}, after?: string | null, games?: number) =>
     request<ScoreHistoryPage>('GET', `/api/stats/history${query({ ...range, after, games })}`),
-  frameStats: (range: DateRange = {}) => request<PlayerFrameStats[]>('GET', `/api/stats/frames${rangeQuery(range)}`),
+  frameStats: (range: DateRange = {}) => request<PlayerFrameStatsWithScores[]>('GET', `/api/stats/frames${rangeQuery(range)}`),
   teamStats: (range: DateRange = {}) => request<TeamStats[]>('GET', `/api/stats/teams${rangeQuery(range)}`),
   // Rekorde; die Meilenstein-Ereignisse lassen sich auf ein Spiel/einen Spieler und die neuesten N beschränken.
   records: (range: DateRange = {}, events: RecordEventFilter = {}) =>

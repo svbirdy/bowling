@@ -1,6 +1,5 @@
 import { combineFrameStats, summarizeFrames } from './frameStats.ts'
-import type { PlayerFrameStats, ScoreHistoryEntry } from './types.ts'
-import { pushTo } from './group.ts'
+import type { PlayerFrameStatsWithScores, ScoreTotals } from './types.ts'
 
 /** Mindestzahl abgeschlossener Spiele, damit ein Profil aussagekräftig ist. */
 export const MIN_GAMES = 3
@@ -58,56 +57,37 @@ export function axisPosition(axis: ProfileAxis, value: number): number {
   return Math.round(Math.min(1, Math.max(0, axis.invert ? 1 - t : t)) * 100)
 }
 
-function standardDeviation(values: number[]): number {
-  if (values.length < 2) return 0
-  const mean = values.reduce((a, b) => a + b, 0) / values.length
-  return Math.sqrt(values.reduce((sum, v) => sum + (v - mean) ** 2, 0) / (values.length - 1))
+/** Stichproben-Standardabweichung aus Anzahl, Summe und Quadratsumme (ganze Zahlen, also ohne Rundungsprobleme). */
+function standardDeviation(count: number, sum: number, sumOfSquares: number): number {
+  if (count < 2) return 0
+  return Math.sqrt(Math.max(0, (sumOfSquares - (sum * sum) / count) / (count - 1)))
 }
 
-/** Siege und Spiele mit Gegnern je Spieler (Gleichstand zählt für alle Besten). */
-function winCounts(history: ScoreHistoryEntry[]) {
-  const byGame = new Map<number, ScoreHistoryEntry[]>()
-  for (const e of history) pushTo(byGame, e.gameId, e)
-
-  const counts = new Map<number, { played: number; won: number }>()
-  for (const entries of byGame.values()) {
-    if (entries.length < 2) continue
-    const best = Math.max(...entries.map((e) => e.score))
-    for (const e of entries) {
-      const c = counts.get(e.playerId) ?? { played: 0, won: 0 }
-      c.played++
-      if (e.score === best) c.won++
-      counts.set(e.playerId, c)
-    }
-  }
-  return counts
-}
-
-function profileValues(frames: PlayerFrameStats, scores: number[], wins: { played: number; won: number } | undefined): ProfileValues {
+function profileValues(frames: PlayerFrameStatsWithScores): ProfileValues {
   const summary = summarizeFrames(frames)
+  const { sum, sumOfSquares, gamesWithOpponents, wins }: ScoreTotals = frames.scores
   return {
-    average: scores.reduce((a, b) => a + b, 0) / Math.max(1, scores.length),
+    average: sum / Math.max(1, frames.games),
     strikeRate: summary.strikeRate,
     spareConversion: summary.spareConversion,
     firstBall: summary.firstBallAverage,
-    spread: standardDeviation(scores),
-    winRate: wins && wins.played > 0 ? wins.won / wins.played : 0,
+    spread: standardDeviation(frames.games, sum, sumOfSquares),
+    winRate: gamesWithOpponents > 0 ? wins / gamesWithOpponents : 0,
   }
 }
 
-/** Profile aller Spieler mit mindestens {@link MIN_GAMES} Spielen, nach Schnitt absteigend, plus Gruppenschnitt. */
-export function buildProfiles(frames: PlayerFrameStats[], history: ScoreHistoryEntry[]): { players: PlayerProfile[]; group: ProfileValues | null } {
-  const wins = winCounts(history)
-  const scoresByPlayer = new Map<number, number[]>()
-  for (const e of history) pushTo(scoresByPlayer, e.playerId, e.score)
-
+/**
+ * Profile aller Spieler mit mindestens {@link MIN_GAMES} Spielen, nach Schnitt absteigend, plus Gruppenschnitt. Die
+ * Ergebnissummen liefert der Server mit der Frame-Statistik: Die Spielhistorie ist dafür nicht nötig.
+ */
+export function buildProfiles(frames: PlayerFrameStatsWithScores[]): { players: PlayerProfile[]; group: ProfileValues | null } {
   const players = frames
     .filter((f) => f.games >= MIN_GAMES)
     .map((f) => ({
       playerId: f.playerId,
       playerName: f.playerName,
       games: f.games,
-      values: profileValues(f, scoresByPlayer.get(f.playerId) ?? [], wins.get(f.playerId)),
+      values: profileValues(f),
     }))
     .sort((a, b) => b.values.average - a.values.average)
 

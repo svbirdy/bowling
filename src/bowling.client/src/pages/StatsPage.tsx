@@ -116,17 +116,11 @@ function RecordsTab({ range, isFiltered }: TabProps) {
 
 function ProfileTab({ range, isFiltered }: TabProps) {
   const frames = useAsync(() => api.frameStats(range), [range.from, range.to])
-  const history = useScoreHistory(range)
-  const error = frames.error ?? history.error
-  const profiles = useMemo(
-    () => (frames.data && history.data ? buildProfiles(frames.data, history.data) : null),
-    [frames.data, history.data],
-  )
+  const profiles = useMemo(() => (frames.data ? buildProfiles(frames.data) : null), [frames.data])
 
   return (
     <>
-      <HistoryProgress history={history} />
-      {error && <div className="alert">{error.message}</div>}
+      {frames.error && <div className="alert">{frames.error.message}</div>}
       {profiles && !profiles.group && (
         <div className="empty">
           Noch kein Spieler mit mindestens {MIN_GAMES} abgeschlossenen Spielen{isFiltered ? ' im gewählten Zeitraum' : ''}.

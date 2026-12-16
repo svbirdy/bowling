@@ -160,6 +160,21 @@ export interface PlayerFrameStats {
   spareChances: number
 }
 
+/** Summen der Ergebnisse eines Spielers, aus denen das Profil Schnitt, Schwankung und Siegquote rechnet */
+export interface ScoreTotals {
+  sum: number
+  sumOfSquares: number
+  /** Spiele mit mindestens einem weiteren abgeschlossenen Spielzettel */
+  gamesWithOpponents: number
+  /** davon gewonnen; bei Gleichstand zählt das Spiel für alle Besten */
+  wins: number
+}
+
+/** Antwort von /api/stats/frames: Frame-Statistik und Ergebnissummen je Spieler */
+export interface PlayerFrameStatsWithScores extends PlayerFrameStats {
+  scores: ScoreTotals
+}
+
 export interface TeamMemberStats {
   playerId: number
   playerName: string

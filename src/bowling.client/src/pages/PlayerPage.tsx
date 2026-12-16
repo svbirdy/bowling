@@ -58,10 +58,7 @@ export function PlayerPage({ playerId, range }: Props) {
     }
   }, [history.data, playerId])
 
-  const profiles = useMemo(
-    () => (frames.data && history.data ? buildProfiles(frames.data, history.data) : null),
-    [frames.data, history.data],
-  )
+  const profiles = useMemo(() => (frames.data ? buildProfiles(frames.data) : null), [frames.data])
   const profile = profiles?.players.find((p) => p.playerId === playerId)
   const hasFrames = frames.data?.some((f) => f.playerId === playerId) ?? false
 

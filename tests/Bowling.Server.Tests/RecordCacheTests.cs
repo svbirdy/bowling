@@ -138,6 +138,23 @@ public sealed class RecordCacheTests : IAsyncLifetime
         Assert.Equal(12, (await FramesAsync()).Single().Strikes);
     }
 
+    [Fact]
+    public async Task Frame_stats_carry_score_totals_and_wins_for_the_profile()
+    {
+        var anna = await CreatePlayerAsync("Anna");
+        var bert = await CreatePlayerAsync("Bert");
+        var carl = await CreatePlayerAsync("Carl");
+        await CreateGameAsync(new DateOnly(2026, 5, 1), (anna.Id, AllOnes), (bert.Id, Perfect), (carl.Id, Perfect));
+        await CreateGameAsync(new DateOnly(2026, 5, 8), (anna.Id, Perfect));
+
+        var stats = (await FramesAsync()).ToDictionary(s => s.PlayerName, s => s.Scores);
+
+        // Das Spiel allein zählt nicht für Siege; Gleichstand zählt für beide Besten.
+        Assert.Equal(new ScoreTotalsDto(320, 20 * 20 + 300 * 300, 1, 0), stats["Anna"]);
+        Assert.Equal(new ScoreTotalsDto(300, 300 * 300, 1, 1), stats["Bert"]);
+        Assert.Equal(new ScoreTotalsDto(300, 300 * 300, 1, 1), stats["Carl"]);
+    }
+
     private async Task<List<PlayerFrameStatsDto>> FramesAsync(string query = "") =>
         (await _client.GetFromJsonAsync<List<PlayerFrameStatsDto>>("/api/stats/frames" + query))!;
 
