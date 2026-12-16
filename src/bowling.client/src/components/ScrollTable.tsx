@@ -1,4 +1,5 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
+import { useScrollable } from '../lib/useScrollable.ts'
 
 interface Props {
   /** Name des Bereichs für Screenreader, solange er scrollt (z. B. „Letzte Spiele“) */
@@ -14,27 +15,7 @@ interface Props {
  * (WCAG 2.1.1). Passt alles, bleibt sie ein schlichtes div ohne zusätzlichen Tabstopp.
  */
 export function ScrollTable({ label, className, children }: Props) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [scrolls, setScrolls] = useState(false)
-
-  // Bei neuem Inhalt noch vor dem Zeichnen prüfen: Nachgeladene Daten machen die Hülle sonst erst einen Frame später
-  // (über den ResizeObserver) fokussierbar, und so lange wäre sie per Tastatur nicht erreichbar.
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (el) setScrolls(el.scrollWidth > el.clientWidth)
-  }, [children])
-
-  useEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const check = () => setScrolls(el.scrollWidth > el.clientWidth)
-    check()
-    // Die Hülle ändert ihre Breite mit dem Fenster, die Tabelle ihre mit den Daten.
-    const observer = new ResizeObserver(check)
-    observer.observe(el)
-    for (const child of el.children) observer.observe(child)
-    return () => observer.disconnect()
-  }, [])
+  const [ref, scrolls] = useScrollable<HTMLDivElement>(children)
 
   return (
     <div

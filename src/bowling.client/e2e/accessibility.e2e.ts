@@ -29,6 +29,14 @@ async function expand(page: Page, name: RegExp) {
   await expect.poll(() => button.getAttribute('aria-expanded')).toBe('true')
 }
 
+/** Ein Spiel, in dem alle Spieler fertig sind: Es öffnet schreibgeschützt. */
+async function finishedGame(request: APIRequestContext) {
+  const { items } = (await (await request.get('/api/games')).json()) as { items: { id: number; entries: { isComplete: boolean }[] }[] }
+  const game = items.find((g) => g.entries.length > 0 && g.entries.every((e) => e.isComplete))
+  if (!game) throw new Error('Kein abgeschlossenes Spiel in den Demodaten')
+  return `#/games/${game.id}`
+}
+
 /**
  * Alle Seiten der App, nach Routen geordnet. Der Typ verlangt einen Eintrag je Route aus router.ts: Kommt dort eine
  * neue Route hinzu, schlägt die Typprüfung fehl, bis sie hier steht. Neue Statistik-Reiter kommen über STATS_PATHS
@@ -55,6 +63,12 @@ const pages: Record<Route['name'], PageUnderTest[]> = {
     {
       name: 'Spielzettel',
       hash: async (request) => `#/games/${(await (await request.get('/api/games')).json()).items[0].id}`,
+    },
+    { name: 'Spielzettel, abgeschlossen', hash: finishedGame },
+    {
+      name: 'Spielzettel, abgeschlossen, zum Bearbeiten freigegeben',
+      hash: finishedGame,
+      prepare: (page) => page.getByRole('button', { name: 'Bearbeiten', exact: true }).click(),
     },
   ],
   players: [

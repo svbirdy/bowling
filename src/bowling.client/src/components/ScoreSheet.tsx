@@ -1,6 +1,7 @@
 import { MILESTONE_ICONS } from '../lib/milestones.ts'
 import type { ScoreState } from '../lib/scoring.ts'
 import type { MilestoneDefinition, MilestoneEvent } from '../lib/types.ts'
+import { useScrollable } from '../lib/useScrollable.ts'
 
 interface Props {
   name: string
@@ -17,6 +18,9 @@ interface Props {
 /** Klassischer Bowling-Spielzettel mit 10 Frames. */
 export function ScoreSheet({ name, state, active = false, onSelect, onRemove, highlights = [], definitions = [] }: Props) {
   const interactive = !!onSelect
+  // Auf schmalen Bildschirmen scrollt der Zettel seitlich. Ohne Schaltflächen darin (schreibgeschützt) wird er dann
+  // selbst fokussierbar, damit er sich per Tastatur scrollen lässt.
+  const [ref, scrolls] = useScrollable<HTMLDivElement>(state)
   const describe = (h: MilestoneEvent) => {
     const condition = definitions.find((d) => d.key === h.key)?.description
     return condition ? `${condition} – ${h.detail}` : h.detail
@@ -26,7 +30,12 @@ export function ScoreSheet({ name, state, active = false, onSelect, onRemove, hi
     // Schaltfläche (der ganze Zettel kann keine sein, weil er die Entfernen-Schaltfläche enthält); ihr Klick
     // erreicht ebenfalls den Handler des Zettels.
     // oxlint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions
-    <div className={`sheet${active ? ' sheet--active' : ''}${interactive ? ' sheet--interactive' : ''}`} onClick={onSelect}>
+    <div
+      ref={ref}
+      className={`sheet${active ? ' sheet--active' : ''}${interactive ? ' sheet--interactive' : ''}`}
+      onClick={onSelect}
+      {...(!interactive && scrolls && { tabIndex: 0, role: 'region', 'aria-label': `Spielzettel von ${name}` })}
+    >
       <div className="sheet__name">
         {interactive ? (
           <button type="button" className="sheet__player sheet__select" aria-pressed={active}>

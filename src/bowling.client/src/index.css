@@ -1044,6 +1044,7 @@ label > textarea {
 .page-header > .row {
   min-width: 0;
   max-width: 100%;
+  flex-wrap: wrap;
 }
 
 .segmented button {

@@ -43,6 +43,9 @@ function toDraft(game: Game): Draft {
 /** So lange nach der letzten Änderung wird gewartet, bevor ein bestehendes Spiel automatisch gespeichert wird. */
 export const AUTOSAVE_DELAY_MS = 700
 
+/** Alle Spieler fertig: Das Spiel ist abgeschlossen und öffnet schreibgeschützt. */
+const isFinished = (game: Game) => game.entries.length > 0 && game.entries.every((e) => e.isComplete)
+
 const isGame = (value: unknown): value is Game =>
   typeof value === 'object' && value !== null && 'id' in value && 'updatedAtUtc' in value && Array.isArray((value as Game).entries)
 
@@ -55,6 +58,10 @@ export function GameEditorPage({ gameId }: Props) {
   const [loading, setLoading] = useState(gameId !== undefined)
   const [activeId, setActiveId] = useState<number | null>(null)
   const [autoAdvance, setAutoAdvance] = useState(true)
+  // Abgeschlossene Spiele öffnen schreibgeschützt (sie werden oft aus den Statistiken heraus angesehen, ein
+  // versehentlicher Tastendruck würde sonst sofort gespeichert). „Bearbeiten“ gibt sie für Korrekturen frei.
+  // Wird ein Spiel erst während der Eingabe fertig, bleibt es bearbeitbar (z. B. für Rückgängig).
+  const [locked, setLocked] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
@@ -149,7 +156,11 @@ export function GameEditorPage({ gameId }: Props) {
     let cancelled = false
     api.games
       .get(gameId)
-      .then((game) => !cancelled && adopt(game))
+      .then((game) => {
+        if (cancelled) return
+        adopt(game)
+        setLocked(isFinished(game))
+      })
       .catch((e: unknown) => !cancelled && setError(e instanceof Error ? e.message : String(e)))
       .finally(() => !cancelled && setLoading(false))
     return () => {
@@ -331,7 +342,7 @@ export function GameEditorPage({ gameId }: Props) {
       }
       const target = e.target as HTMLElement | null
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
-      if (e.ctrlKey || e.metaKey || e.altKey || !activeState) return
+      if (e.ctrlKey || e.metaKey || e.altKey || locked || !activeState) return
       if (e.key === 'Backspace') {
         e.preventDefault()
         undo()
@@ -383,8 +394,9 @@ export function GameEditorPage({ gameId }: Props) {
   return (
     <section className="stack">
       <div className="page-header">
-        <h1>{gameId === undefined ? 'Neues Spiel' : 'Spiel bearbeiten'}</h1>
+        <h1>{gameId === undefined ? 'Neues Spiel' : locked ? 'Spielzettel' : 'Spiel bearbeiten'}</h1>
         <div className="row">
+          {locked && <span className="chip chip--done">Abgeschlossen</span>}
           {dirty && canAutoSave && <span className="chip chip--live">Wird gespeichert …</span>}
           {dirty && !canAutoSave && <span className="chip chip--warn">Ungespeichert</span>}
           {notice && !dirty && <span className="chip chip--done">{notice}</span>}
@@ -393,15 +405,21 @@ export function GameEditorPage({ gameId }: Props) {
               Löschen
             </button>
           )}
-          <button
-            type="button"
-            className="button button--primary"
-            onClick={() => void save()}
-            disabled={!canSave}
-            title={gameId === undefined ? 'Spiel anlegen (Strg+S) – danach wird automatisch gespeichert' : 'Jetzt speichern (Strg+S)'}
-          >
-            {saving ? 'Speichere …' : 'Speichern'}
-          </button>
+          {locked ? (
+            <button type="button" className="button button--primary" onClick={() => setLocked(false)} disabled={gone} title="Würfe, Spieler und Angaben korrigieren">
+              Bearbeiten
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="button button--primary"
+              onClick={() => void save()}
+              disabled={!canSave}
+              title={gameId === undefined ? 'Spiel anlegen (Strg+S) – danach wird automatisch gespeichert' : 'Jetzt speichern (Strg+S)'}
+            >
+              {saving ? 'Speichere …' : 'Speichern'}
+            </button>
+          )}
         </div>
       </div>
 
@@ -435,7 +453,7 @@ export function GameEditorPage({ gameId }: Props) {
       <div className="card form-grid">
         <label>
           Datum
-          <input type="date" value={draft.playedOn} required onChange={(e) => setDraft({ ...draft, playedOn: e.target.value })} />
+          <input type="date" value={draft.playedOn} required readOnly={locked} onChange={(e) => setDraft({ ...draft, playedOn: e.target.value })} />
         </label>
         <label>
           Ort / Bahn
@@ -445,6 +463,7 @@ export function GameEditorPage({ gameId }: Props) {
             maxLength={200}
             placeholder="z. B. Bowlingcenter, Bahn 7"
             list="known-locations"
+            readOnly={locked}
             onChange={(e) => setDraft({ ...draft, location: e.target.value })}
           />
         </label>
@@ -455,16 +474,18 @@ export function GameEditorPage({ gameId }: Props) {
         </datalist>
         <label className="form-grid__wide">
           Notizen
-          <textarea value={draft.notes} rows={2} maxLength={2000} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
+          <textarea value={draft.notes} rows={2} maxLength={2000} readOnly={locked} onChange={(e) => setDraft({ ...draft, notes: e.target.value })} />
         </label>
       </div>
 
-      <AddParticipant
-        available={available}
-        lastLineup={draft.participants.length === 0 ? lastLineup : []}
-        onAdd={addPlayers}
-        onCreated={() => players.reload()}
-      />
+      {!locked && (
+        <AddParticipant
+          available={available}
+          lastLineup={draft.participants.length === 0 ? lastLineup : []}
+          onAdd={addPlayers}
+          onCreated={() => players.reload()}
+        />
+      )}
 
       {draft.participants.length === 0 ? (
         <div className="empty">Füge mindestens einen Spieler hinzu, um Würfe einzutragen.</div>
@@ -476,16 +497,16 @@ export function GameEditorPage({ gameId }: Props) {
                 key={p.playerId}
                 name={p.name}
                 state={states.get(p.playerId)!}
-                active={p.playerId === activeId}
-                onSelect={() => select(p.playerId)}
-                onRemove={() => removePlayer(p.playerId)}
+                active={!locked && p.playerId === activeId}
+                onSelect={locked ? undefined : () => select(p.playerId)}
+                onRemove={locked ? undefined : () => removePlayer(p.playerId)}
                 highlights={highlights.data?.events.filter((h) => h.playerId === p.playerId)}
                 definitions={highlights.data?.definitions}
               />
             ))}
             {gameId !== undefined && highlights.data && <MilestoneLegend definitions={highlights.data.definitions} />}
           </div>
-          {active && activeState && (
+          {!locked && active && activeState && (
             <aside className="editor__side">
               <PinPad
                 state={activeState}
