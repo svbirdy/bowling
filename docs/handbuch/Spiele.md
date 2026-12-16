@@ -22,7 +22,9 @@ Vereinsabend auf vielen Bahnen), zeigt **Alle … anzeigen** die übrigen.
 
 ## Filtern und springen
 
-- **Alle Spieler** / Spielername: zeigt nur die Spiele, an denen dieser Spieler teilgenommen hat.
+- **Alle Spieler** / Spielername: zeigt nur die Spiele, an denen dieser Spieler teilgenommen hat. Haben manche Spieler
+  länger als ein Jahr nicht gespielt, stehen die übrigen vorne unter **Aktiv (letzte 12 Monate)**, die anderen darunter
+  unter **Länger nicht gespielt**.
 - **Neueste Spiele** / Jahr: springt zu einem Jahr. In Klammern steht, wie viele Spielabende es darin gab.
 - **Monat:** grenzt nach der Wahl eines Jahres auf einen Monat ein.
 

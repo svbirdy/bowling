@@ -1731,6 +1731,11 @@ label > textarea {
   color: var(--text);
 }
 
+/* Das Jahr ist kurz und soll nicht gekürzt werden; schrumpfen darf die Abendauswahl. */
+.evening-picker .evening-picker__year {
+  flex-shrink: 0;
+}
+
 .evening-picker .button {
   padding: 0.25rem 0.7rem;
   font-size: 1.1rem;

@@ -8,7 +8,8 @@ export const RANGE_PRESETS = [
   { key: 'vorjahr', label: 'Letztes Jahr' },
 ] as const
 
-export type RangeKey = (typeof RANGE_PRESETS)[number]['key']
+/** Ein vordefinierter Zeitraum oder ein bestimmtes Kalenderjahr („2019“) */
+export type RangeKey = (typeof RANGE_PRESETS)[number]['key'] | `${number}`
 
 export const DEFAULT_RANGE: RangeKey = 'alles'
 
@@ -18,14 +19,18 @@ export interface DateRange {
   to?: string
 }
 
+/** Ein bestimmtes Kalenderjahr als Zeitraum? */
+export const isYearRange = (value: string): value is `${number}` => /^\d{4}$/.test(value)
+
 export function isRangeKey(value: string | null | undefined): value is RangeKey {
-  return RANGE_PRESETS.some((p) => p.key === value)
+  return !!value && (RANGE_PRESETS.some((p) => p.key === value) || isYearRange(value))
 }
 
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 
 /** Rechnet einen vordefinierten Zeitraum relativ zu <paramref name="today"/> in konkrete Daten um. */
 export function resolveRange(key: RangeKey, today = new Date()): DateRange {
+  if (isYearRange(key)) return { from: `${key}-01-01`, to: `${key}-12-31` }
   const year = today.getFullYear()
   const monthsBack = (n: number) => {
     const d = new Date(year, today.getMonth() - n, today.getDate() + 1)

@@ -7,7 +7,8 @@ weitergeben lässt.
 ## Zeitraum
 
 Über **Zeitraum** schränkt ihr alle Auswertungen ein: **Alles**, **Letzte 3 Monate**, **Letzte 6 Monate**,
-**Letzte 12 Monate**, **Dieses Jahr** oder **Letztes Jahr**. Daneben stehen die genauen Daten. Der Zeitraum bleibt
+**Letzte 12 Monate**, **Dieses Jahr** oder **Letztes Jahr**. Unter **Einzelne Jahre** steht außerdem jedes Jahr, in
+dem gespielt wurde, z. B. **2019**. Daneben stehen die genauen Daten. Der Zeitraum bleibt
 beim Wechsel zwischen den Reitern und beim Sprung auf die Seite eines Spielers erhalten.
 
 Kommen neue Ergebnisse von einem anderen Gerät, erscheint der Hinweis „Neue Ergebnisse von einem anderen Gerät“ mit
@@ -34,7 +35,8 @@ zeigt den Rest, über das Suchfeld **Spieler suchen** findet ihr einzelne.
 
 ![Statistik: Abende](bilder/statistik-abende.png)
 
-- **Abendverlauf:** ein Spielabend im Detail. Mit den Pfeilen oder der Auswahl wechselt ihr den Abend. Die Tabelle
+- **Abendverlauf:** ein Spielabend im Detail. Mit den Pfeilen oder der Auswahl wechselt ihr den Abend. Gibt es Abende
+  aus mehreren Jahren, wählt ihr zuerst das Jahr; die Auswahl daneben zeigt dann nur dessen Abende. Die Tabelle
   zeigt je Spieler die Ergebnisse jedes Spiels, die Summe, den Schnitt und den Platz nach Schnitt; das beste Ergebnis
   je Spiel ist hervorgehoben, „–“ heißt nicht mitgespielt. Ein Klick auf ein Spiel öffnet den Spielzettel.
 - **Im Laufe des Abends:** Spielt ihr im ersten, zweiten oder dritten Spiel eines Abends besser? Die Auswertung zeigt

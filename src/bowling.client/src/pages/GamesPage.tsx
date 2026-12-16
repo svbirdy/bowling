@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { splitByActivity } from '../lib/activePlayers.ts'
 import { api, ApiError } from '../lib/api.ts'
 import { useDataChanges } from '../lib/liveUpdates.ts'
 import { formatDate, formatNumber } from '../lib/format.ts'
@@ -15,7 +16,7 @@ import {
   type Period,
 } from '../lib/gameMonths.ts'
 import { gamesHref, navigate } from '../lib/router.ts'
-import type { Game } from '../lib/types.ts'
+import type { Game, Player } from '../lib/types.ts'
 import { useAsync } from '../lib/useAsync.ts'
 import { usePagedGames } from '../lib/usePagedGames.ts'
 
@@ -116,11 +117,7 @@ export function GamesPage({ playerId, period }: Props) {
             aria-label="Nach Spieler filtern"
           >
             <option value="">Alle Spieler</option>
-            {players.data?.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.name}
-              </option>
-            ))}
+            <PlayerOptions players={players.data ?? []} />
           </select>
           <PeriodJump period={period} years={years} onChange={(p) => navigate(gamesHref(playerId, p))} />
           <a className="button button--primary" href="#/games/new">
@@ -201,6 +198,27 @@ export function GamesPage({ playerId, period }: Props) {
       )}
       {games.hasMore && !games.error && <LoadMore loading={games.loading} onLoad={games.loadMore} />}
     </section>
+  )
+}
+
+/**
+ * Spieler als Optionen. Haben manche länger als 12 Monate nicht gespielt (über die Jahre ausgeschieden), stehen die
+ * aktiven in einer eigenen Gruppe vorne; sonst eine einfache Liste wie bisher.
+ */
+function PlayerOptions({ players }: { players: Player[] }) {
+  const { active, inactive } = useMemo(() => splitByActivity(players), [players])
+  const options = (list: Player[]) =>
+    list.map((p) => (
+      <option key={p.id} value={p.id}>
+        {p.name}
+      </option>
+    ))
+  if (active.length === 0 || inactive.length === 0) return options(players)
+  return (
+    <>
+      <optgroup label="Aktiv (letzte 12 Monate)">{options(active)}</optgroup>
+      <optgroup label="Länger nicht gespielt">{options(inactive)}</optgroup>
+    </>
   )
 }
 

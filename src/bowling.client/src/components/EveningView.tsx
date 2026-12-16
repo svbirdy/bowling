@@ -26,6 +26,10 @@ export function EveningView({ history, range }: Props) {
   const [date, setDate] = useState(evenings[0]?.date)
   const index = Math.max(0, evenings.findIndex((e) => e.date === date))
   const evening = evenings[index]
+  // Über viele Jahre erst das Jahr, dann der Abend darin: Eine Liste aller Abende wäre über tausend Einträge lang.
+  const years = useMemo(() => [...new Set(evenings.map((e) => e.date.slice(0, 4)))], [evenings])
+  const year = evening.date.slice(0, 4)
+  const inYear = useMemo(() => evenings.filter((e) => e.date.startsWith(year)), [evenings, year])
 
   return (
     <div className="stack">
@@ -50,8 +54,23 @@ export function EveningView({ history, range }: Props) {
             >
               ‹
             </button>
+            {years.length > 1 && (
+              <select
+                className="evening-picker__year"
+                aria-label="Jahr"
+                value={year}
+                // Neuester Abend des gewählten Jahres (die Abende sind absteigend sortiert)
+                onChange={(e) => setDate(evenings.find((x) => x.date.startsWith(e.target.value))?.date ?? date)}
+              >
+                {years.map((y) => (
+                  <option key={y} value={y}>
+                    {y}
+                  </option>
+                ))}
+              </select>
+            )}
             <select aria-label="Abend" value={evening.date} onChange={(e) => setDate(e.target.value)}>
-              {evenings.map((e) => (
+              {inYear.map((e) => (
                 <option key={e.date} value={e.date}>
                   {formatDate(e.date)} · {e.gameIds.length} {e.gameIds.length === 1 ? 'Spiel' : 'Spiele'}
                 </option>
