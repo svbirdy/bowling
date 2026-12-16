@@ -104,51 +104,92 @@ export interface HandicapRow {
 }
 
 const inRange = (date: string, r: DateRange) => (!r.from || date >= r.from) && (!r.to || date <= r.to)
-const mean = (values: number[]) => values.reduce((a, b) => a + b, 0) / values.length
 const round1 = (v: number) => Math.round(v * 10) / 10
 
-/** Handicap-Wertung im Zeitraum, nach Schnitt mit Handicap sortiert (Spieler ohne gewertete Spiele zuletzt). */
+/** Summen eines Spielers im Zeitraum */
+interface Tally {
+  name: string
+  games: number
+  scratch: number
+  rated: number
+  ratedScratch: number
+  handicap: number
+  withHandicap: number
+  wins: number
+}
+
+/**
+ * Handicap-Wertung im Zeitraum, nach Schnitt mit Handicap sortiert (Spieler ohne gewertete Spiele zuletzt).
+ * Ein Durchlauf Abend für Abend wie applyHandicap, ohne ein Objekt je Ergebnis: Über 20 Jahre sind das
+ * hunderttausende, und die Wertung wird bei jeder Änderung der Einstellungen neu berechnet.
+ */
 export function handicapStandings(history: ScoreHistoryEntry[], range: DateRange, s: HandicapSettings): HandicapRow[] {
-  const games = applyHandicap(history, s)
-  const inPeriod = games.filter((g) => inRange(g.playedOn, range))
-
-  // Siege nach Handicap je Spiel.
-  const wins = new Map<number, number>()
-  const byGame = new Map<number, HandicapGame[]>()
-  for (const g of inPeriod) if (g.handicap !== null) pushTo(byGame, g.gameId, g)
-  for (const entries of byGame.values()) {
-    if (entries.length < 2) continue
-    const best = Math.max(...entries.map((g) => g.score + g.handicap!))
-    for (const g of entries) if (g.score + g.handicap! === best) wins.set(g.playerId, (wins.get(g.playerId) ?? 0) + 1)
-  }
-
-  // Einmal nach Spielern gruppieren statt je Spieler die ganze Historie zu durchsuchen: Über viele Jahre und hunderte
-  // Spieler wäre das sonst Spieler × Ergebnisse.
-  const ownGames = new Map<number, HandicapGame[]>()
-  for (const g of inPeriod) pushTo(ownGames, g.playerId, g)
+  // Stand aller Spiele vor dem jeweiligen Abend; am Ende über die ganze Geschichte (für das nächste Handicap).
   const totals = new Map<number, { sum: number; games: number }>()
-  for (const e of history) {
-    const t = totals.get(e.playerId)
-    if (t) {
-      t.sum += e.score
-      t.games++
-    } else totals.set(e.playerId, { sum: e.score, games: 1 })
+  const tallies = new Map<number, Tally>()
+
+  let i = 0
+  while (i < history.length) {
+    const date = history[i].playedOn
+    let j = i
+    while (j < history.length && history[j].playedOn === date) j++
+
+    if (inRange(date, range)) {
+      // Gewertete Ergebnisse je Spiel des Abends, für die Siege nach Handicap.
+      const ratedByGame = new Map<number, { playerId: number; total: number }[]>()
+      for (let k = i; k < j; k++) {
+        const e = history[k]
+        const before = totals.get(e.playerId)
+        const handicap = before && before.games >= s.minGames ? handicapFor(before.sum / before.games, s) : null
+
+        let tally = tallies.get(e.playerId)
+        if (!tally) {
+          tally = { name: e.playerName, games: 0, scratch: 0, rated: 0, ratedScratch: 0, handicap: 0, withHandicap: 0, wins: 0 }
+          tallies.set(e.playerId, tally)
+        }
+        tally.name = e.playerName
+        tally.games++
+        tally.scratch += e.score
+        if (handicap !== null) {
+          tally.rated++
+          tally.ratedScratch += e.score
+          tally.handicap += handicap
+          tally.withHandicap += e.score + handicap
+          pushTo(ratedByGame, e.gameId, { playerId: e.playerId, total: e.score + handicap })
+        }
+      }
+      for (const entries of ratedByGame.values()) {
+        if (entries.length < 2) continue
+        const best = Math.max(...entries.map((g) => g.total))
+        for (const g of entries) if (g.total === best) tallies.get(g.playerId)!.wins++
+      }
+    }
+
+    // Erst nach dem Abend in den Schnitt aufnehmen.
+    for (let k = i; k < j; k++) {
+      const e = history[k]
+      const t = totals.get(e.playerId)
+      if (t) {
+        t.sum += e.score
+        t.games++
+      } else totals.set(e.playerId, { sum: e.score, games: 1 })
+    }
+    i = j
   }
 
-  const rows = [...ownGames].map(([playerId, own]): HandicapRow => {
-    const rated = own.filter((g) => g.handicap !== null)
+  const rows = [...tallies].map(([playerId, t]): HandicapRow => {
     const total = totals.get(playerId)!
     const overallAverage = total.sum / total.games
     return {
       playerId,
-      playerName: own[own.length - 1].playerName,
-      games: own.length,
-      rated: rated.length,
-      scratchAverage: round1(mean(own.map((g) => g.score))),
-      ratedScratchAverage: rated.length ? round1(mean(rated.map((g) => g.score))) : null,
-      averageHandicap: rated.length ? round1(mean(rated.map((g) => g.handicap!))) : null,
-      handicapAverage: rated.length ? round1(mean(rated.map((g) => g.score + g.handicap!))) : null,
-      wins: wins.get(playerId) ?? 0,
+      playerName: t.name,
+      games: t.games,
+      rated: t.rated,
+      scratchAverage: round1(t.scratch / t.games),
+      ratedScratchAverage: t.rated ? round1(t.ratedScratch / t.rated) : null,
+      averageHandicap: t.rated ? round1(t.handicap / t.rated) : null,
+      handicapAverage: t.rated ? round1(t.withHandicap / t.rated) : null,
+      wins: t.wins,
       nextHandicap: total.games >= s.minGames ? handicapFor(overallAverage, s) : null,
       overallAverage: round1(overallAverage),
       overallGames: total.games,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { applyHandicap, DEFAULT_HANDICAP, handicapAverage, handicapFor, handicapStandings } from './handicap.ts'
+import { applyHandicap, DEFAULT_HANDICAP, handicapAverage, handicapFor, handicapStandings, type HandicapGame, type HandicapRow, type HandicapSettings } from './handicap.ts'
+import type { DateRange } from './dateRange.ts'
 import type { ScoreHistoryEntry } from './types.ts'
 
 const entry = (gameId: number, playedOn: string, playerId: number, score: number): ScoreHistoryEntry => ({
@@ -60,5 +61,77 @@ describe('applyHandicap', () => {
     const [row] = handicapStandings(history, {}, DEFAULT_HANDICAP)
     // Schnitt 150,67 → 150; (200 − 150) × 80 % = 40
     expect(row.nextHandicap).toBe(40)
+  })
+})
+
+/** Bisherige Wertung als Referenz: über applyHandicap (ein Objekt je Ergebnis), dann gruppiert */
+function referenceStandings(history: ScoreHistoryEntry[], range: DateRange, s: HandicapSettings): HandicapRow[] {
+  const mean = (v: number[]) => v.reduce((a, b) => a + b, 0) / v.length
+  const round1 = (v: number) => Math.round(v * 10) / 10
+  const inPeriod = applyHandicap(history, s).filter((g) => (!range.from || g.playedOn >= range.from) && (!range.to || g.playedOn <= range.to))
+  const wins = new Map<number, number>()
+  const byGame = new Map<number, HandicapGame[]>()
+  for (const g of inPeriod) if (g.handicap !== null) byGame.set(g.gameId, [...(byGame.get(g.gameId) ?? []), g])
+  for (const entries of byGame.values()) {
+    if (entries.length < 2) continue
+    const best = Math.max(...entries.map((g) => g.score + g.handicap!))
+    for (const g of entries) if (g.score + g.handicap! === best) wins.set(g.playerId, (wins.get(g.playerId) ?? 0) + 1)
+  }
+  const players = [...new Set(inPeriod.map((g) => g.playerId))]
+  return players
+    .map((playerId): HandicapRow => {
+      const own = inPeriod.filter((g) => g.playerId === playerId)
+      const rated = own.filter((g) => g.handicap !== null)
+      const all = history.filter((e) => e.playerId === playerId)
+      const overall = mean(all.map((e) => e.score))
+      return {
+        playerId,
+        playerName: own[own.length - 1].playerName,
+        games: own.length,
+        rated: rated.length,
+        scratchAverage: round1(mean(own.map((g) => g.score))),
+        ratedScratchAverage: rated.length ? round1(mean(rated.map((g) => g.score))) : null,
+        averageHandicap: rated.length ? round1(mean(rated.map((g) => g.handicap!))) : null,
+        handicapAverage: rated.length ? round1(mean(rated.map((g) => g.score + g.handicap!))) : null,
+        wins: wins.get(playerId) ?? 0,
+        nextHandicap: all.length >= s.minGames ? handicapFor(overall, s) : null,
+        overallAverage: round1(overall),
+        overallGames: all.length,
+      }
+    })
+    .sort(
+      (a, b) =>
+        (b.handicapAverage ?? -Infinity) - (a.handicapAverage ?? -Infinity) ||
+        b.scratchAverage - a.scratchAverage ||
+        a.playerName.localeCompare(b.playerName, 'de'),
+    )
+}
+
+describe('handicapStandings', () => {
+  // 30 Abende mit zwei parallelen Spielen, wechselnde Besetzung, grobe Punkte (Gleichstände nach Handicap kommen vor).
+  let seed = 5
+  const next = () => (seed = (seed * 48271) % 2147483647) / 2147483647
+  const history: ScoreHistoryEntry[] = []
+  let gameId = 1
+  for (let day = 0; day < 30; day++) {
+    const playedOn = new Date(Date.UTC(2025, 0, 1 + day * 7)).toISOString().slice(0, 10)
+    for (let g = 0; g < 2; g++, gameId++) {
+      for (let playerId = 1; playerId <= 9; playerId++) {
+        if (playerId === 9 && day < 20) continue
+        if (next() < 0.35) continue
+        history.push(entry(gameId, playedOn, playerId, 80 + Math.floor(next() * 14) * 10))
+      }
+    }
+  }
+
+  it('stimmt mit der Wertung über applyHandicap überein, für Zeiträume und Einstellungen', () => {
+    const ranges: DateRange[] = [{}, { from: '2025-03-01' }, { to: '2025-04-15' }, { from: '2025-02-01', to: '2025-05-31' }]
+    const settings: HandicapSettings[] = [DEFAULT_HANDICAP, { base: 220, percent: 90, minGames: 5 }, { base: 150, percent: 100, minGames: 1 }]
+    for (const range of ranges) {
+      for (const s of settings) expect(handicapStandings(history, range, s)).toEqual(referenceStandings(history, range, s))
+    }
+    const standings = handicapStandings(history, {}, DEFAULT_HANDICAP)
+    expect(standings.some((r) => r.wins > 0)).toBe(true)
+    expect(standings.reduce((sum, r) => sum + r.wins, 0)).toBeGreaterThan(30)
   })
 })
