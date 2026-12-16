@@ -39,21 +39,29 @@ public sealed record DataVersion(long Changes, int Games, int Entries, DateTime?
 }
 
 /// <summary>
-/// Zwischenspeicher für das Rekordbuch je Zeitraum. Es wird aus allen Würfen der ganzen Geschichte berechnet (über
-/// 20 Jahre fast eine Sekunde), ändert sich aber nur, wenn jemand Spiele oder Spieler ändert. Gleichzeitige Anfragen
+/// Zwischenspeicher für das Rekordbuch. Der vom Zeitraum unabhängige Teil (<see cref="RecordHistory"/>: alle Würfe der
+/// ganzen Geschichte, über 20 Jahre gut eine Sekunde) wird einmal je Datenstand berechnet, jeder Zeitraum daraus nur
+/// noch seine Bestenlisten. Beides ändert sich nur, wenn jemand Spiele oder Spieler ändert. Gleichzeitige Anfragen
 /// teilen sich eine Berechnung.
 /// </summary>
 public sealed class RecordBookCache(IServiceScopeFactory scopes)
 {
+    /// <summary>Konfiguration: <c>false</c> schaltet das Vorrechnen beim Start ab (Tests).</summary>
+    public const string WarmUpKey = "Records:WarmUp";
+
     /// <summary>Höchstens so viele Zeiträume bleiben gespeichert; der am längsten nicht berechnete fällt heraus.</summary>
     public const int MaxRanges = 8;
 
     private readonly Lock _gate = new();
     private readonly Dictionary<(DateOnly? From, DateOnly? To), Entry> _entries = [];
+    private (DataVersion Version, Task<RecordHistory> History)? _history;
     private long _sequence;
 
-    /// <summary>Anzahl der bisherigen Berechnungen (für Tests).</summary>
+    /// <summary>Anzahl der Berechnungen des vom Zeitraum unabhängigen Teils (für Tests).</summary>
     public int Builds { get; private set; }
+
+    /// <summary>Anzahl der Berechnungen je Zeitraum (für Tests).</summary>
+    public int RangeBuilds { get; private set; }
 
     private sealed record Entry(DataVersion Version, Task<RecordBookResult> Result, long Sequence);
 
@@ -62,14 +70,24 @@ public sealed class RecordBookCache(IServiceScopeFactory scopes)
         lock (_gate)
         {
             var key = (from, to);
-            if (_entries.TryGetValue(key, out var cached) && cached.Version == version && !cached.Result.IsFaulted && !cached.Result.IsCanceled)
+            if (_entries.TryGetValue(key, out var cached) && cached.Version == version && Usable(cached.Result))
             {
                 return cached.Result;
             }
 
-            Builds++;
-            // Eigener Scope: Die Berechnung kann die Anfrage überdauern, die sie ausgelöst hat.
-            var result = Task.Run(() => BuildAsync(from, to));
+            if (_history is not { } history || history.Version != version || !Usable(history.History))
+            {
+                Builds++;
+                // Eigener Scope: Die Berechnung kann die Anfrage überdauern, die sie ausgelöst hat.
+                history = (version, Task.Run(LoadHistoryAsync));
+                _history = history;
+                // Ergebnisse eines älteren Stands braucht niemand mehr.
+                _entries.Clear();
+            }
+
+            RangeBuilds++;
+            var source = history.History;
+            var result = Task.Run(async () => RecordBook.ForRange(await source, from, to));
             _entries[key] = new Entry(version, result, ++_sequence);
             while (_entries.Count > MaxRanges)
             {
@@ -80,7 +98,21 @@ public sealed class RecordBookCache(IServiceScopeFactory scopes)
         }
     }
 
-    private async Task<RecordBookResult> BuildAsync(DateOnly? from, DateOnly? to)
+    /// <summary>
+    /// Rechnet das Rekordbuch für den ganzen Zeitraum vor, damit der erste Aufruf nach dem Start nicht darauf wartet.
+    /// </summary>
+    public async Task WarmUpAsync(CancellationToken ct = default)
+    {
+        await using var scope = scopes.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<BowlingDbContext>();
+        var feed = scope.ServiceProvider.GetRequiredService<ChangeFeed>();
+        var version = await DataVersion.ReadAsync(db, feed, ct);
+        await GetAsync(version, null, null).WaitAsync(ct);
+    }
+
+    private static bool Usable(Task task) => !task.IsFaulted && !task.IsCanceled;
+
+    private async Task<RecordHistory> LoadHistoryAsync()
     {
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<BowlingDbContext>();
@@ -88,6 +120,6 @@ public sealed class RecordBookCache(IServiceScopeFactory scopes)
             .Where(e => e.IsComplete)
             .Select(e => new RecordInput(e.GameId, e.Game.PlayedOn, e.PlayerId, e.Player.Name, e.Rolls, e.Score, e.Strikes, e.Spares))
             .ToListAsync();
-        return RecordBook.Build(entries, from, to);
+        return RecordBook.Prepare(entries);
     }
 }

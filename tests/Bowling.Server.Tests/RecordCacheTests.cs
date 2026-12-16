@@ -28,20 +28,38 @@ public sealed class RecordCacheTests : IAsyncLifetime
     private RecordBookCache Cache => _factory.Services.GetRequiredService<RecordBookCache>();
 
     [Fact]
-    public async Task Unchanged_data_is_computed_once_per_range()
+    public async Task Unchanged_data_is_computed_once_and_each_range_once()
     {
         var anna = await CreatePlayerAsync("Anna");
         await CreateGameAsync(new DateOnly(2026, 5, 1), (anna.Id, AllOnes));
         var before = Cache.Builds;
+        var rangesBefore = Cache.RangeBuilds;
 
         var first = await RecordsAsync();
         var second = await RecordsAsync("?playerId=" + anna.Id);
         await RecordsAsync("?from=2026-01-01");
         await RecordsAsync("?from=2026-01-01&events=1");
 
-        Assert.Equal(before + 2, Cache.Builds);
+        // Die ganze Geschichte einmal, daraus zwei Zeiträume.
+        Assert.Equal(before + 1, Cache.Builds);
+        Assert.Equal(rangesBefore + 2, Cache.RangeBuilds);
         Assert.Equal(20, first.Categories[0].Top.Single().Value);
         Assert.Equal(first.Players.Single().Milestones, second.Players.Single().Milestones);
+    }
+
+    [Fact]
+    public async Task Warm_up_computes_the_whole_range_in_advance()
+    {
+        var anna = await CreatePlayerAsync("Anna");
+        await CreateGameAsync(new DateOnly(2026, 5, 1), (anna.Id, AllOnes));
+
+        await Cache.WarmUpAsync();
+        var builds = Cache.Builds;
+        var ranges = Cache.RangeBuilds;
+
+        Assert.Equal(20, (await RecordsAsync("?events=12")).Categories[0].Top.Single().Value);
+        Assert.Equal(builds, Cache.Builds);
+        Assert.Equal(ranges, Cache.RangeBuilds);
     }
 
     [Fact]
@@ -89,13 +107,16 @@ public sealed class RecordCacheTests : IAsyncLifetime
         await CreateGameAsync(new DateOnly(2026, 5, 1), (anna.Id, AllOnes));
 
         for (var day = 1; day <= RecordBookCache.MaxRanges + 1; day++) await RecordsAsync($"?from=2026-01-{day:00}");
-        var before = Cache.Builds;
+        var before = Cache.RangeBuilds;
+        var builds = Cache.Builds;
 
         // Der zuletzt berechnete ist noch da, der zuerst berechnete herausgefallen.
         await RecordsAsync($"?from=2026-01-{RecordBookCache.MaxRanges + 1:00}");
-        Assert.Equal(before, Cache.Builds);
+        Assert.Equal(before, Cache.RangeBuilds);
         await RecordsAsync("?from=2026-01-01");
-        Assert.Equal(before + 1, Cache.Builds);
+        Assert.Equal(before + 1, Cache.RangeBuilds);
+        // Der Zeitraum wird neu berechnet, die Geschichte nicht.
+        Assert.Equal(builds, Cache.Builds);
     }
 
     private async Task<RecordBookResult> RecordsAsync(string query = "") =>

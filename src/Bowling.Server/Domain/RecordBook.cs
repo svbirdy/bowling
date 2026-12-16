@@ -53,6 +53,36 @@ public sealed record PlayerMilestone(string Key, DateOnly FirstOn, int FirstGame
 
 public sealed record PlayerMilestones(int PlayerId, string PlayerName, int Games, IReadOnlyList<PlayerMilestone> Milestones);
 
+/// <summary>
+/// Der vom Zeitraum unabhängige Teil des Rekordbuchs: alle Spiele mit ihren Besonderheiten, Serien, Meilensteine und
+/// die Übersicht je Spieler. Einmal je Datenstand berechnet; jeder Zeitraum braucht danach nur noch die Bestenlisten.
+/// </summary>
+public sealed class RecordHistory
+{
+    internal RecordHistory(
+        IReadOnlyList<(RecordInput Input, GameHighlights Highlights)> games,
+        IReadOnlyList<RecordBook.SeriesResult> series,
+        IReadOnlyList<PlayerMilestones> players,
+        IReadOnlyList<MilestoneEvent> events)
+    {
+        Games = games;
+        Series = series;
+        Players = players;
+        Events = events;
+    }
+
+    /// <summary>Alle Spiele nach Datum, Spiel und Spieler.</summary>
+    internal IReadOnlyList<(RecordInput Input, GameHighlights Highlights)> Games { get; }
+
+    /// <summary>Alle Serien nach Datum und Spiel.</summary>
+    internal IReadOnlyList<RecordBook.SeriesResult> Series { get; }
+
+    public IReadOnlyList<PlayerMilestones> Players { get; }
+
+    /// <summary>Alle Meilenstein-Ereignisse in der Reihenfolge der Ausgabe.</summary>
+    internal IReadOnlyList<MilestoneEvent> Events { get; }
+}
+
 public sealed record RecordBookResult(
     IReadOnlyList<RecordCategory> Categories,
     IReadOnlyList<MilestoneDefinition> Definitions,
@@ -93,23 +123,21 @@ public static class RecordBook
 
     private static readonly Dictionary<string, string> Titles = Definitions.ToDictionary(d => d.Key, d => d.Title);
 
-    /// <param name="input">Alle abgeschlossenen Spiele (die ganze Geschichte, damit „erstmals erreicht“ stimmt).</param>
+    private static readonly Dictionary<string, int> DefinitionOrder = Definitions.Select((d, i) => (d.Key, i)).ToDictionary(x => x.Key, x => x.i);
+
+    /// <param name="input">Alle abgeschlossenen Spiele (die ganze Geschichte).</param>
     /// <param name="from">Beginn des Zeitraums für Bestenlisten und Meilenstein-Ereignisse (optional).</param>
     /// <param name="to">Ende des Zeitraums (optional). Die Übersicht je Spieler gilt immer für die ganze Geschichte.</param>
-    public static RecordBookResult Build(IEnumerable<RecordInput> input, DateOnly? from = null, DateOnly? to = null)
+    public static RecordBookResult Build(IEnumerable<RecordInput> input, DateOnly? from = null, DateOnly? to = null) =>
+        ForRange(Prepare(input), from, to);
+
+    /// <summary>Bestenlisten und Ereignisse eines Zeitraums aus dem vorbereiteten Teil; die Übersicht je Spieler bleibt.</summary>
+    public static RecordBookResult ForRange(RecordHistory history, DateOnly? from = null, DateOnly? to = null)
     {
         bool InRange(DateOnly d) => (from is null || d >= from) && (to is null || d <= to);
 
-        var games = input
-            .OrderBy(e => e.PlayedOn).ThenBy(e => e.GameId).ThenBy(e => e.PlayerId)
-            .Select(e => (Input: e, Highlights: GameHighlights.Analyze(e.Rolls)))
-            .ToList();
-
-        var inRange = games.Where(g => InRange(g.Input.PlayedOn)).ToList();
-
-        // Serien (erste drei Spiele eines Spielers an einem Abend), gemerkt am Spiel, das die Serie abschließt.
-        var series = Series(games.Select(g => g.Input));
-        var seriesByGame = series.ToDictionary(s => (s.Last.GameId, s.Last.PlayerId), s => s.Total);
+        var inRange = history.Games.Where(g => InRange(g.Input.PlayedOn)).ToList();
+        var series = history.Series;
 
         var categories = new List<RecordCategory>
         {
@@ -137,6 +165,21 @@ public static class RecordBook
                         return Entry(best, Math.Round(day.Average(g => g.Input.Score), 1));
                     })),
         };
+
+        return new RecordBookResult(categories, Definitions, history.Players, [.. history.Events.Where(ev => InRange(ev.PlayedOn))]);
+    }
+
+    /// <param name="input">Alle abgeschlossenen Spiele (die ganze Geschichte, damit „erstmals erreicht“ stimmt).</param>
+    public static RecordHistory Prepare(IEnumerable<RecordInput> input)
+    {
+        var games = input
+            .OrderBy(e => e.PlayedOn).ThenBy(e => e.GameId).ThenBy(e => e.PlayerId)
+            .Select(e => (Input: e, Highlights: GameHighlights.Analyze(e.Rolls)))
+            .ToList();
+
+        // Serien (erste drei Spiele eines Spielers an einem Abend), gemerkt am Spiel, das die Serie abschließt.
+        var series = Series(games.Select(g => g.Input));
+        var seriesByGame = series.ToDictionary(s => (s.Last.GameId, s.Last.PlayerId), s => s.Total);
 
         // Meilensteine in zeitlicher Reihenfolge je Spieler.
         var events = new List<MilestoneEvent>();
@@ -251,13 +294,14 @@ public static class RecordBook
             })
             .ToList();
 
-        var ordered = events
-            .Where(ev => InRange(ev.PlayedOn))
-            .OrderBy(ev => ev.PlayedOn).ThenBy(ev => ev.GameId).ThenBy(ev => ev.PlayerName)
-            .ThenBy(ev => Definitions.ToList().FindIndex(d => d.Key == ev.Key))
-            .ToList();
+        List<MilestoneEvent> ordered =
+        [
+            .. events
+                .OrderBy(ev => ev.PlayedOn).ThenBy(ev => ev.GameId).ThenBy(ev => ev.PlayerName)
+                .ThenBy(ev => DefinitionOrder[ev.Key]),
+        ];
 
-        return new RecordBookResult(categories, Definitions, players, ordered);
+        return new RecordHistory(games, series, players, ordered);
     }
 
     private static string ScoreDetail(int score) => $"{score} Punkte";

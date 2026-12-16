@@ -18,7 +18,7 @@ public sealed class BowlingAppFactory : WebApplicationFactory<Program>
     public string DatabasePath { get; } = Path.Combine(Path.GetTempPath(), $"bowling-test-{Guid.NewGuid():N}.db");
 
     protected override void ConfigureWebHost(Microsoft.AspNetCore.Hosting.IWebHostBuilder builder) =>
-        builder.ConfigureTestServices(services =>
+        builder.UseSetting(RecordBookCache.WarmUpKey, "false").ConfigureTestServices(services =>
         {
             services.RemoveAll<IDbContextOptionsConfiguration<BowlingDbContext>>();
             services.RemoveAll<DbContextOptions<BowlingDbContext>>();

@@ -148,8 +148,9 @@ ist komprimiert 1,5 MB groß (unkomprimiert 16,7 MB).
 
 Ohne Drosselung ist jede Seite nach höchstens 1,4 s fertig (der erste Aufruf nach dem Serverstart nach bis zu 2,5 s).
 Über mehrere Jahre lädt der Client die Historie Jahr für Jahr, vier Jahre gleichzeitig (`historyCache.ts`). Das
-Rekordbuch hält der Server je Zeitraum vor, bis sich Spiele oder Spieler ändern (`Data/RecordBookCache.cs`): rund
-0,9 s für die erste Berechnung, danach unter 0,05 s.
+Rekordbuch hält der Server vor, bis sich Spiele oder Spieler ändern (`Data/RecordBookCache.cs`): Den vom Zeitraum
+unabhängigen Teil (Meilensteine, Übersicht je Spieler) rechnet er beim Start im Hintergrund und nach einer Änderung
+einmal neu (rund 1 s), jeder Zeitraum daraus nur noch seine Bestenlisten (unter 0,15 s, wiederholt unter 0,05 s).
 Im Vite-Dev-Server ist alles deutlich langsamer: Allein der Entwicklungsmodus von React kostet gut die Hälfte der
 Rechenzeit.
 

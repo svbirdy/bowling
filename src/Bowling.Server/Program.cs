@@ -106,6 +106,22 @@ app.MapFallback((HttpContext context, IWebHostEnvironment env) =>
 app.Lifetime.ApplicationStarted.Register(() =>
 {
     var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Bowling");
+    if (app.Configuration.GetValue(RecordBookCache.WarmUpKey, true))
+    {
+        // Rekorde im Hintergrund vorrechnen: Über viele Jahre dauert das sonst beim ersten Aufruf Sekunden.
+        _ = Task.Run(async () =>
+        {
+            try
+            {
+                await app.Services.GetRequiredService<RecordBookCache>().WarmUpAsync(app.Lifetime.ApplicationStopping);
+            }
+            catch (Exception e) when (e is not OperationCanceledException)
+            {
+                logger.LogWarning(e, "Rekorde konnten nicht vorgerechnet werden");
+            }
+        });
+    }
+
     logger.LogInformation("Umgebung: {Environment}", app.Environment.EnvironmentName);
     logger.LogInformation("Rechnername: {HostName}{Fqdn}", network.HostName,
         network.FullyQualifiedHostName is { } fqdn ? $" ({fqdn})" : string.Empty);
