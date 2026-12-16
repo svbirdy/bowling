@@ -50,7 +50,8 @@ Spiele.
 **Bereiche darunter**
 
 - **Formkurve:** jedes Spiel als Punkt, dazu der Schnitt der jeweils letzten 5 Spiele und der Schnitt aller Spieler.
-  Ein Klick auf einen Punkt öffnet den Spielzettel.
+  Bei mehr als 150 Spielen im Zeitraum (etwa über mehrere Jahre) werden die Punkte kleiner und der Schnitt läuft über
+  die letzten 20 Spiele. Ein Klick auf einen Punkt öffnet den Spielzettel.
 - **Spielerprofil:** Stärken und Schwächen im Vergleich zur Gruppe (wie im Reiter [Profil](Statistik.md#profil)).
 - **Frame-Auswertung:** wie im Reiter [Frames](Statistik.md#frames), nur für diesen Spieler.
 - **Gegner:** Bilanz gegen jeden, mit dem er gemeinsam gespielt hat. Ein Duell gewinnt, wer im selben Spiel mehr

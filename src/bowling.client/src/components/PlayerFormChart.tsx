@@ -1,13 +1,15 @@
 import { useMemo } from 'react'
 import { Line } from 'react-chartjs-2'
 import type { ChartData, ChartOptions } from 'chart.js'
-import { formatShortDate, movingAverage } from '../lib/charts.ts'
+import { formatShortDate, MANY_POINTS, movingAverage } from '../lib/charts.ts'
 import { formatDate, formatNumber } from '../lib/format.ts'
 import type { PlayerGame } from '../lib/playerDetail.ts'
 import { navigate } from '../lib/router.ts'
 import { useChartColors } from '../lib/theme.ts'
 
 const AVERAGE_WINDOW = 5
+/** Bei vielen Spielen (über Jahre) schwankt ein Schnitt über 5 Spiele so stark wie die Spiele selbst. */
+const LONG_AVERAGE_WINDOW = 20
 
 interface Props {
   games: PlayerGame[]
@@ -20,6 +22,8 @@ export function PlayerFormChart({ games, groupAverage }: Props) {
   const colors = useChartColors()
   const chart = useMemo(() => {
     const scores = games.map((g) => g.score)
+    const many = games.length > MANY_POINTS
+    const averageWindow = many ? LONG_AVERAGE_WINDOW : AVERAGE_WINDOW
     const data: ChartData<'line', (number | null)[], string> = {
       labels: games.map((g) => formatShortDate(g.playedOn)),
       datasets: [
@@ -29,14 +33,14 @@ export function PlayerFormChart({ games, groupAverage }: Props) {
           showLine: false,
           borderColor: colors.separator,
           backgroundColor: colors.series[0],
-          pointRadius: 4,
+          pointRadius: many ? 2 : 4,
           pointHoverRadius: 7,
-          pointBorderWidth: 1.5,
+          pointBorderWidth: many ? 0.5 : 1.5,
           order: 1,
         },
         {
-          label: `Schnitt der letzten ${AVERAGE_WINDOW} Spiele`,
-          data: movingAverage(scores, AVERAGE_WINDOW),
+          label: `Schnitt der letzten ${averageWindow} Spiele`,
+          data: movingAverage(scores, averageWindow),
           borderColor: colors.series[0],
           backgroundColor: colors.series[0],
           borderWidth: 2.5,

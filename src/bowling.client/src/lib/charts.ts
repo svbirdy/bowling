@@ -73,3 +73,65 @@ export function movingAverage(values: number[], window: number): number[] {
 
 /** Ab so vielen Punkten (Spiele bzw. Spieltage) zeichnen Verlaufslinien keine Punkte mehr: Sie verschwimmen sonst zu einer Fläche. */
 export const MANY_POINTS = 150
+
+/** Ab so vielen Monaten im Verlauf beginnt die Formkurve mit dem Schnitt je Monat bzw. Quartal: Über Jahre sagt ein Schnitt über wenige Spiele nichts mehr. */
+export const MANY_MONTHS = 24
+
+/** Ab so vielen Monaten fasst die Formkurve Quartale statt Monate zusammen, damit die Linie lesbar bleibt (10 Jahre: 40 statt 120 Punkte). */
+export const QUARTERS_FROM_MONTHS = 36
+
+/** Zeitabschnitt, über den gemittelt wird */
+export type Granularity = 'month' | 'quarter'
+
+/** Abschnitt eines ISO-Datums: „2025-03" (Monat) bzw. „2025-Q1" (Quartal) */
+export function periodOf(isoDate: string, granularity: Granularity): string {
+  if (granularity === 'month') return isoDate.slice(0, 7)
+  return `${isoDate.slice(0, 4)}-Q${Math.ceil(Number(isoDate.slice(5, 7)) / 3)}`
+}
+
+/** Alle Monate von dem des ersten bis zu dem des letzten Datums (je YYYY-MM, einschließlich), auch solche ohne Spiele. */
+export function monthsBetween(firstIso: string, lastIso: string): string[] {
+  const months: string[] = []
+  let [y, m] = firstIso.split('-').map(Number)
+  const [ly, lm] = lastIso.split('-').map(Number)
+  while (y < ly || (y === ly && m <= lm)) {
+    months.push(`${y}-${String(m).padStart(2, '0')}`)
+    if (++m > 12) {
+      m = 1
+      y++
+    }
+  }
+  return months
+}
+
+/** Alle Abschnitte vom ersten bis zum letzten Datum, auch solche ohne Spiele. */
+export function periodsBetween(firstIso: string, lastIso: string, granularity: Granularity): string[] {
+  return [...new Set(monthsBetween(firstIso, lastIso).map((m) => periodOf(m, granularity)))]
+}
+
+/** Schnitt je Abschnitt (auf eine Nachkommastelle) und Zahl der Spiele; Abschnitte ohne Spiele fehlen. */
+export function periodAverages(
+  entries: { playedOn: string; score: number }[],
+  granularity: Granularity,
+): Map<string, { average: number; games: number }> {
+  const sums = new Map<string, { total: number; games: number }>()
+  for (const e of entries) {
+    const period = periodOf(e.playedOn, granularity)
+    const sum = sums.get(period) ?? { total: 0, games: 0 }
+    sum.total += e.score
+    sum.games++
+    sums.set(period, sum)
+  }
+  return new Map([...sums].map(([period, sum]) => [period, { average: Math.round((sum.total / sum.games) * 10) / 10, games: sum.games }]))
+}
+
+/** Achsenbeschriftung: „2025-03" → „03.25", „2025-Q1" → „Q1/25" */
+export function formatShortPeriod(period: string): string {
+  const quarter = /^(\d{4})-Q(\d)$/.exec(period)
+  return quarter ? `Q${quarter[2]}/${quarter[1].slice(2)}` : `${period.slice(5, 7)}.${period.slice(2, 4)}`
+}
+
+/** „2025-Q1" → „1. Quartal 2025" (Monate über formatPeriod aus gameMonths.ts) */
+export function formatQuarter(period: string): string {
+  return `${period.slice(6)}. Quartal ${period.slice(0, 4)}`
+}

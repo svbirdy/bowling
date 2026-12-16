@@ -20,8 +20,11 @@ zeigt den Rest, über das Suchfeld **Spieler suchen** findet ihr einzelne.
 
 ![Statistik: Übersicht](bilder/statistik-uebersicht.png)
 
-- **Formkurve:** Verlauf der Ergebnisse ausgewählter Spieler, wahlweise jedes Spiel einzeln oder als Schnitt der
-  jeweils letzten 5 Spiele.
+- **Formkurve:** Verlauf der Ergebnisse ausgewählter Spieler, wahlweise **Einzelspiele**, **Gleitender Schnitt**
+  (Schnitt der jeweils letzten 5 Spiele) oder der Schnitt je Monat (**Monatsschnitt**). Reicht der Zeitraum über mehr
+  als drei Jahre, heißt der dritte Knopf **Quartalsschnitt** und fasst je ein Quartal zusammen. So bleibt die Entwicklung über
+  viele Jahre lesbar. Über mehr als zwei Jahre beginnt die Kurve mit diesem Schnitt, sonst bei vielen Spielen mit dem
+  gleitenden Schnitt. Fahrt ihr mit der Maus über einen Punkt, seht ihr den Schnitt und wie viele Spiele dahinterstehen.
 - **Spielervergleich:** Schnitt jedes Spielers, dazu die Spanne vom schwächsten bis zum besten Spiel.
 - **Verteilung der Ergebnisse:** wie oft welche Punktzahlen vorkommen, für alle oder einen Spieler.
 - **Spielertabelle:** je Spieler Spiele, Schnitt, Form, bestes und schwächstes Spiel, Strikes und Spares je Spiel,

@@ -142,7 +142,7 @@ export function ScoreDistributionChart({ history }: Props) {
         <div>
           <h2>Verteilung der Ergebnisse</h2>
           <span className="muted small">
-            {mine.games} {mine.games === 1 ? 'Spiel' : 'Spiele'} · Schnitt {formatNumber(Math.round(mine.average * 10) / 10)} · Median{' '}
+            {formatNumber(mine.games)} {mine.games === 1 ? 'Spiel' : 'Spiele'} · Schnitt {formatNumber(Math.round(mine.average * 10) / 10)} · Median{' '}
             {formatNumber(mine.median)} · am häufigsten {peakText}
             {compare && ' · grau: alle Spieler'}
           </span>

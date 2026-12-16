@@ -44,8 +44,8 @@ export function FrameAnalysis({ stats, playerId }: Props) {
             <h2>Frame-Auswertung</h2>
             <span className="muted small">
               {isGroup
-                ? `${selected.games} Spielzettel von ${stats.length} ${stats.length === 1 ? 'Spieler' : 'Spielern'}`
-                : `${selected.games} ${selected.games === 1 ? 'Spiel' : 'Spiele'} · grau: Durchschnitt aller Spieler`}
+                ? `${formatNumber(selected.games)} Spielzettel von ${stats.length} ${stats.length === 1 ? 'Spieler' : 'Spielern'}`
+                : `${formatNumber(selected.games)} ${selected.games === 1 ? 'Spiel' : 'Spiele'} · grau: Durchschnitt aller Spieler`}
             </span>
           </div>
         </div>
