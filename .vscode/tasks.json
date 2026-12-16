@@ -56,7 +56,7 @@
       "problemMatcher": {
         "owner": "bowling-prod",
         "pattern": { "regexp": "^__never_matches__$" },
-        "background": { "activeBegin": true, "beginsPattern": "^.*$", "endsPattern": "Im Netzwerk erreichbar" }
+        "background": { "beginsPattern": "^.*$", "endsPattern": "Im Netzwerk erreichbar" }
       }
     },
 
@@ -103,7 +103,7 @@
       "presentation": { "group": "bowling-debug", "panel": "dedicated", "reveal": "always" },
       "problemMatcher": {
         "base": "$msCompile",
-        "background": { "activeBegin": true, "beginsPattern": "dotnet watch", "endsPattern": "Im Netzwerk erreichbar|Build failed|Fehler beim Buildvorgang" }
+        "background": { "beginsPattern": "dotnet watch", "endsPattern": "Im Netzwerk erreichbar|Build failed|Fehler beim Buildvorgang" }
       }
     },
     {
@@ -125,7 +125,7 @@
       "presentation": { "group": "bowling-debug", "panel": "dedicated", "reveal": "always" },
       "problemMatcher": {
         "base": "$msCompile",
-        "background": { "activeBegin": true, "beginsPattern": "dotnet watch", "endsPattern": "Im Netzwerk erreichbar|Build failed|Fehler beim Buildvorgang" }
+        "background": { "beginsPattern": "dotnet watch", "endsPattern": "Im Netzwerk erreichbar|Build failed|Fehler beim Buildvorgang" }
       }
     },
     {
@@ -140,7 +140,7 @@
       "problemMatcher": {
         "owner": "vite",
         "pattern": { "regexp": "^__never_matches__$" },
-        "background": { "activeBegin": true, "beginsPattern": "VITE v|vite", "endsPattern": "Hostname:|ready in" }
+        "background": { "beginsPattern": "VITE v|vite", "endsPattern": "Hostname:|ready in" }
       }
     },
     {
