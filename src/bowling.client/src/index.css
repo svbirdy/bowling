@@ -449,6 +449,13 @@ label > textarea {
   white-space: nowrap;
 }
 
+/* In umbrechenden Zeilen darf eine lange Beschriftung (z. B. „Aufstellung vom letzten Spiel“) auf dem Handy umbrechen. */
+.row--wrap > .button {
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+}
+
 .button:hover:not(:disabled) {
   border-color: var(--accent);
 }
@@ -1704,6 +1711,14 @@ label > textarea {
   display: flex;
   align-items: center;
   gap: 0.35rem;
+  max-width: 100%;
+  min-width: 0;
+}
+
+/* Die Auswahl ist so breit wie ihre längste Option: auf schmalen Bildschirmen schrumpfen lassen statt die Seite zu verbreitern. */
+.evening-picker select {
+  flex: 0 1 auto;
+  min-width: 0;
 }
 
 .evening-picker select {
