@@ -21,6 +21,9 @@ die Sortierung nach **Name**, **Zuletzt gespielt** oder **Meiste Spiele**. Haben
 nicht gespielt, kommt ein Filter dazu: **Aktive und ehemalige**, **Aktiv (letzte 12 Monate)** oder
 **Länger nicht gespielt**. Lange Listen zeigen zunächst 50 Spieler, **Weitere … anzeigen** die nächsten.
 
+Suche, Filter und Sortierung bleiben erhalten, wenn ihr zu den **Teams** und zurück wechselt oder eine andere Seite
+öffnet. Erst beim Schließen des Browser-Tabs setzen sie sich zurück. Für die Suche auf dem Reiter **Teams** gilt dasselbe.
+
 ## Teams
 
 ![Die Teamliste](bilder/teamliste.png)

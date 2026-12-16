@@ -1,5 +1,6 @@
 import { useId, useState, type ReactNode } from 'react'
 import { SEARCH_FROM, SHOWN, visibleItems } from '../lib/playerSearch.ts'
+import { useSessionState } from '../lib/useSessionState.ts'
 
 interface Props<T> {
   /** alle Einträge, die wichtigsten zuerst (die gekürzte Liste zeigt die ersten) */
@@ -18,6 +19,8 @@ interface Props<T> {
    */
   children: (visible: T[], bar: ReactNode) => ReactNode
   barInside?: boolean
+  /** Suche und „Alle anzeigen“ für die Dauer des Tabs unter diesem Namen merken (Seite verlassen und zurückkehren) */
+  storageKey?: string
 }
 
 const none = () => false
@@ -26,9 +29,13 @@ const none = () => false
  * Spielerauswahl, die auch mit Hunderten Spielern übersichtlich bleibt: Bei wenigen Einträgen erscheinen alle; ab
  * SEARCH_FROM ein Suchfeld und nur die ausgewählten sowie die ersten übrigen Einträge, der Rest über „Alle anzeigen“.
  */
-export function PlayerFilter<T>({ items, name, isSelected = none, label = 'Spieler suchen', onPick, limit = SHOWN, children, barInside = false }: Props<T>) {
-  const [query, setQuery] = useState('')
-  const [showAll, setShowAll] = useState(false)
+export function PlayerFilter<T>({ items, name, isSelected = none, label = 'Spieler suchen', onPick, limit = SHOWN, children, barInside = false, storageKey }: Props<T>) {
+  const local = useState('')
+  const localShowAll = useState(false)
+  const stored = useSessionState(`${storageKey}.suche`, '')
+  const storedShowAll = useSessionState(`${storageKey}.alle`, false)
+  const [query, setQuery] = storageKey ? stored : local
+  const [showAll, setShowAll] = storageKey ? storedShowAll : localShowAll
   const statusId = useId()
 
   if (items.length < SEARCH_FROM) return <>{children([...items], null)}</>

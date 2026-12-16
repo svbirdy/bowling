@@ -8,6 +8,7 @@ import { matchesName } from '../lib/playerSearch.ts'
 import { useDataChanges } from '../lib/liveUpdates.ts'
 import { playerHref } from '../lib/router.ts'
 import type { Player, Team } from '../lib/types.ts'
+import { useSessionState } from '../lib/useSessionState.ts'
 import { useAsync } from '../lib/useAsync.ts'
 
 export function PlayersPage() {
@@ -108,13 +109,18 @@ interface PlayerListProps {
 
 /** Spielerliste mit Suche, Teamfilter und Sortierung; lange Listen erscheinen in Stücken. */
 function PlayerList({ players, teams, onRename, onTeamChange, onDelete }: PlayerListProps) {
-  const [query, setQuery] = useState('')
-  const [team, setTeam] = useState<TeamFilter>('all')
-  const [activity, setActivity] = useState<ActivityFilter>('all')
-  const [sort, setSort] = useState<PlayerSort>('name')
+  // Gemerkt für die Dauer des Tabs: Beim Wechsel zu den Teams und zurück bleiben Suche und Filter erhalten.
+  const [query, setQuery] = useSessionState('spieler.suche', '')
+  const [storedTeam, setTeam] = useSessionState<TeamFilter>('spieler.team', 'all')
+  const [storedActivity, setActivity] = useSessionState<ActivityFilter>('spieler.aktivitaet', 'all')
+  const [sort, setSort] = useSessionState<PlayerSort>('spieler.sortierung', 'name')
   const since = activeSince()
   // Den Aktivitätsfilter gibt es erst, wenn manche Spieler länger nicht gespielt haben (über die Jahre Ausgeschiedene).
   const hasInactive = useMemo(() => players.some((p) => !isActive(p, since)), [players, since])
+  // Ein gemerkter Filter, der nicht mehr passt (Team gelöscht, Filter ausgeblendet), gilt als „alle“.
+  const team = typeof storedTeam === 'number' && !teams.some((t) => t.id === storedTeam) ? 'all' : storedTeam
+  const activity = hasInactive ? storedActivity : 'all'
+  const sortKey = sort in SORTS ? sort : 'name'
   const [limit, setLimit] = useState(PAGE_SIZE)
 
   const filtered = useMemo(
@@ -123,8 +129,8 @@ function PlayerList({ players, teams, onRename, onTeamChange, onDelete }: Player
         .filter((p) => (team === 'all' ? true : team === 'none' ? p.teamId === null : p.teamId === team))
         .filter((p) => activity === 'all' || isActive(p, since) === (activity === 'active'))
         .filter((p) => matchesName(p.name, query))
-        .sort(SORTS[sort].compare),
-    [players, team, activity, since, query, sort],
+        .sort(SORTS[sortKey].compare),
+    [players, team, activity, since, query, sortKey],
   )
   const shown = filtered.slice(0, limit)
   const filtering = query.trim() !== '' || team !== 'all' || activity !== 'all'
@@ -176,7 +182,7 @@ function PlayerList({ players, teams, onRename, onTeamChange, onDelete }: Player
               <option value="inactive">Länger nicht gespielt</option>
             </select>
           )}
-          <select aria-label="Sortieren nach" value={sort} onChange={(e) => setSort(e.target.value as PlayerSort)}>
+          <select aria-label="Sortieren nach" value={sortKey} onChange={(e) => setSort(e.target.value as PlayerSort)}>
             {(Object.keys(SORTS) as PlayerSort[]).map((key) => (
               <option key={key} value={key}>
                 Sortiert nach {SORTS[key].label}

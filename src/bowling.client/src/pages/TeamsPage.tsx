@@ -66,7 +66,7 @@ export function TeamsPage() {
       )}
 
       {/* Viele Teams: Suche und zunächst nur ein Teil der Liste, wie bei den Spielerauswahlen */}
-      <PlayerFilter items={list} name={(t) => t.name} label="Team suchen">
+      <PlayerFilter items={list} name={(t) => t.name} label="Team suchen" storageKey="teams">
         {(visible) =>
           visible.length > 0 && (
             <ul className="card list">
