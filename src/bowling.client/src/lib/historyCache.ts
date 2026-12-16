@@ -11,6 +11,12 @@ export const HISTORY_MAX_AGE_MS = 60_000
 /** Höchstens so viele Zeiträume bleiben gespeichert; der zuerst geladene fällt zuerst heraus. */
 export const HISTORY_MAX_ENTRIES = 8
 
+/**
+ * Spiele je Seite (Höchstwert des Servers, MaxHistoryPageGames): Über 20 Jahre sind das 16 statt 62 Anfragen
+ * nacheinander, jede mit einer Rundreise im Netz. Für den Fortschritt reichen Seiten dieser Größe.
+ */
+export const HISTORY_PAGE_GAMES = 2000
+
 export interface CachedHistory {
   data: ScoreHistoryEntry[]
   fetchedAt: number
@@ -51,7 +57,7 @@ export function fetchHistory(
         const items: ScoreHistoryEntry[] = []
         let after: string | null = null
         do {
-          const page = await api.scoreHistoryPage(range, after)
+          const page = await api.scoreHistoryPage(range, after, HISTORY_PAGE_GAMES)
           items.push(...page.items)
           after = page.next
           if (after !== null) {

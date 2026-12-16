@@ -95,12 +95,18 @@ public sealed class BowlingDbContext(DbContextOptions<BowlingDbContext> options)
         {
             e.HasOne(x => x.Player).WithMany(p => p.Entries).HasForeignKey(x => x.PlayerId).OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(x => new { x.GameId, x.PlayerId }).IsUnique();
+            // Spiele eines Spielers ohne Zugriff auf die Zeilen (mit den Würfen): Über 20 Jahre braucht die Spielerliste
+            // (Zahl der Spiele, zuletzt gespielt) sonst über eine halbe Sekunde. Ersetzt den Index auf PlayerId allein.
+            e.HasIndex(x => new { x.PlayerId, x.GameId }).HasDatabaseName(PlayerGamesIndex);
         });
     }
 
+    /// <summary>Name des Index (PlayerId, GameId); in EnsureSchemaAsync ebenso geschrieben.</summary>
+    public const string PlayerGamesIndex = "IX_GameEntries_PlayerId_GameId";
+
     /// <summary>
     /// Legt die Datenbank an bzw. ergänzt in bestehenden Datenbanken (per <c>EnsureCreated</c> angelegt,
-    /// ohne Migrationen) die seither hinzugekommenen Tabellen und Spalten.
+    /// ohne Migrationen) die seither hinzugekommenen Tabellen, Spalten und Indizes.
     /// </summary>
     public async Task EnsureSchemaAsync(CancellationToken ct = default)
     {
@@ -109,8 +115,17 @@ public sealed class BowlingDbContext(DbContextOptions<BowlingDbContext> options)
         var hasTeamId = await Database
             .SqlQueryRaw<int>("SELECT COUNT(*) AS \"Value\" FROM pragma_table_info('Players') WHERE name = 'TeamId'")
             .SingleAsync(ct) > 0;
-        if (hasTeamId) return;
+        if (!hasTeamId) await AddTeamsAsync(ct);
 
+        // Seit Dezember 2026: Index (PlayerId, GameId) statt PlayerId allein. Beim ersten Start einmal angelegt.
+        await Database.ExecuteSqlRawAsync("""
+            CREATE INDEX IF NOT EXISTS "IX_GameEntries_PlayerId_GameId" ON "GameEntries" ("PlayerId", "GameId");
+            DROP INDEX IF EXISTS "IX_GameEntries_PlayerId";
+            """, ct);
+    }
+
+    private async Task AddTeamsAsync(CancellationToken ct)
+    {
         await using var transaction = await Database.BeginTransactionAsync(ct);
         await Database.ExecuteSqlRawAsync("""
             CREATE TABLE IF NOT EXISTS "Teams" (

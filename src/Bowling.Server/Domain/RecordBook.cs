@@ -177,14 +177,18 @@ public static class RecordBook
         }
 
         // Übersicht je Spieler: erstes und letztes Erreichen und Häufigkeit (wie oft die Bedingung insgesamt erfüllt wurde).
+        // Ereignisse und Serien einmal nach Spieler gruppiert: Über 20 Jahre und Hunderte Spieler wäre es sonst zu langsam,
+        // für jeden Spieler alle zu durchsuchen.
+        var eventsByPlayer = events.ToLookup(ev => ev.PlayerId);
+        var seriesByPlayer = series.ToLookup(s => s.Last.PlayerId);
         var players = games
             .GroupBy(g => (g.Input.PlayerId, g.Input.PlayerName))
             .OrderBy(p => p.Key.PlayerName)
             .Select(p =>
             {
-                var playerEvents = events.Where(ev => ev.PlayerId == p.Key.PlayerId).ToList();
+                var playerEvents = eventsByPlayer[p.Key.PlayerId].ToList();
                 var firsts = playerEvents.GroupBy(ev => ev.Key).ToDictionary(g => g.Key, g => g.First());
-                var playerSeries = series.Where(s => s.Last.PlayerId == p.Key.PlayerId).ToList();
+                var playerSeries = seriesByPlayer[p.Key.PlayerId].ToList();
 
                 // Das letzte Spiel, in dem die Bedingung erfüllt war (Ereignisse gibt es meist nur beim ersten Mal).
                 (DateOnly On, int GameId, string Detail) Last(string key)
@@ -222,12 +226,12 @@ public static class RecordBook
                 }
                 int Times(string key) => key switch
                 {
-                    "personal-best" => events.Count(ev => ev.PlayerId == p.Key.PlayerId && ev.Key == key),
+                    "personal-best" => playerEvents.Count(ev => ev.Key == key),
                     "score-150" => p.Count(g => g.Input.Score >= 150),
                     "score-200" => p.Count(g => g.Input.Score >= 200),
                     "score-250" => p.Count(g => g.Input.Score >= 250),
-                    "series-450" => series.Count(s => s.Last.PlayerId == p.Key.PlayerId && s.Total >= 450),
-                    "series-600" => series.Count(s => s.Last.PlayerId == p.Key.PlayerId && s.Total >= 600),
+                    "series-450" => playerSeries.Count(s => s.Total >= 450),
+                    "series-600" => playerSeries.Count(s => s.Total >= 600),
                     "turkey" => p.Sum(g => g.Highlights.Turkeys),
                     "clean" => p.Count(g => g.Highlights.IsClean),
                     _ => 1,

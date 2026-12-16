@@ -1,6 +1,5 @@
 import { colorShare, duelShare } from './headToHead.ts'
 import type { ScoreHistoryEntry } from './types.ts'
-import { pushTo } from './group.ts'
 
 /** Ein Spiel aus Sicht eines Spielers, mit Platzierung unter allen Teilnehmern. */
 export interface PlayerGame {
@@ -29,21 +28,31 @@ export interface OpponentRecord {
   lastPlayedOn: string
 }
 
+/**
+ * Ergebnisse je Spiel, nur für die Spiele dieses Spielers: Über 20 Jahre hat die Historie hunderttausende Einträge,
+ * ein Spieler aber nur wenige tausend Spiele.
+ */
+function gamesOf(history: ScoreHistoryEntry[], playerId: number): Map<number, ScoreHistoryEntry[]> {
+  const byGame = new Map<number, ScoreHistoryEntry[]>()
+  for (const e of history) if (e.playerId === playerId) byGame.set(e.gameId, [])
+  for (const e of history) byGame.get(e.gameId)?.push(e)
+  return byGame
+}
+
 /** Alle Spiele eines Spielers, chronologisch (history ist chronologisch sortiert). */
 export function playerGames(history: ScoreHistoryEntry[], playerId: number): PlayerGame[] {
-  const byGame = new Map<number, number[]>()
-  for (const e of history) pushTo(byGame, e.gameId, e.score)
+  const byGame = gamesOf(history, playerId)
 
   return history
     .filter((e) => e.playerId === playerId)
     .map((e) => {
-      const scores = byGame.get(e.gameId)!
+      const entries = byGame.get(e.gameId)!
       return {
         gameId: e.gameId,
         playedOn: e.playedOn,
         score: e.score,
-        rank: 1 + scores.filter((s) => s > e.score).length,
-        participants: scores.length,
+        rank: 1 + entries.filter((o) => o.score > e.score).length,
+        participants: entries.length,
       }
     })
 }
@@ -53,8 +62,7 @@ export function playerGames(history: ScoreHistoryEntry[], playerId: number): Pla
  * Duelle aller Spieler untereinander (wie der Reiter Duelle): Über viele Jahre wären das hunderttausende Begegnungen.
  */
 export function opponentRecords(history: ScoreHistoryEntry[], playerId: number): OpponentRecord[] {
-  const byGame = new Map<number, ScoreHistoryEntry[]>()
-  for (const e of history) pushTo(byGame, e.gameId, e)
+  const byGame = gamesOf(history, playerId)
 
   interface Tally {
     name: string

@@ -2,14 +2,16 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ScoreHistoryEntry, ScoreHistoryPage } from './types.ts'
 
 // Der Server wird nachgebildet: zwei Seiten je Zeitraum, jede Anfrage wird mitgezählt.
-const scoreHistoryPage = vi.fn<(range: { from?: string; to?: string }, after?: string | null) => Promise<ScoreHistoryPage>>()
+const scoreHistoryPage = vi.fn<(range: { from?: string; to?: string }, after?: string | null, games?: number) => Promise<ScoreHistoryPage>>()
 const changeListeners: (() => void)[] = []
 vi.mock('./api.ts', () => ({
-  api: { scoreHistoryPage: (range: { from?: string; to?: string }, after?: string | null) => scoreHistoryPage(range, after) },
+  api: {
+    scoreHistoryPage: (range: { from?: string; to?: string }, after?: string | null, games?: number) => scoreHistoryPage(range, after, games),
+  },
   onDataChanged: (listener: () => void) => changeListeners.push(listener),
 }))
 
-const { fetchHistory, HISTORY_MAX_AGE_MS, HISTORY_MAX_ENTRIES, invalidateHistory, isFresh, peekHistory } = await import(
+const { fetchHistory, HISTORY_MAX_AGE_MS, HISTORY_MAX_ENTRIES, HISTORY_PAGE_GAMES, invalidateHistory, isFresh, peekHistory } = await import(
   './historyCache.ts'
 )
 
@@ -36,6 +38,9 @@ describe('historyCache', () => {
     expect(data.map((e) => e.gameId)).toEqual([1, 2])
     expect(progress).toEqual([1])
     expect(scoreHistoryPage).toHaveBeenCalledTimes(2)
+    // Große Seiten: wenige Rundreisen auch über viele Jahre
+    expect(scoreHistoryPage).toHaveBeenNthCalledWith(1, {}, null, HISTORY_PAGE_GAMES)
+    expect(scoreHistoryPage).toHaveBeenNthCalledWith(2, {}, 'p2', HISTORY_PAGE_GAMES)
     expect(peekHistory({})?.data).toBe(data)
   })
 

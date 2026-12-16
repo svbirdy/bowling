@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { buildHeadToHead, colorShare, duelShare } from './headToHead.ts'
-import { opponentRecords } from './playerDetail.ts'
+import { opponentRecords, playerGames } from './playerDetail.ts'
 import type { ScoreHistoryEntry } from './types.ts'
 
 /** Zufällige, aber feste Historie: 60 Spiele mit je 2–5 von 8 Spielern, chronologisch. */
@@ -51,5 +51,22 @@ describe('opponentRecords', () => {
       expect(expected.length).toBeGreaterThan(3)
       expect(opponentRecords(history, playerId)).toEqual(expected)
     }
+  })
+})
+
+describe('playerGames', () => {
+  it('liefert die Spiele des Spielers mit Platz und Teilnehmerzahl, chronologisch', () => {
+    const history = sampleHistory()
+    for (const playerId of [1, 4, 8]) {
+      const expected = history
+        .filter((e) => e.playerId === playerId)
+        .map((e) => {
+          const game = history.filter((o) => o.gameId === e.gameId)
+          return { gameId: e.gameId, playedOn: e.playedOn, score: e.score, rank: 1 + game.filter((o) => o.score > e.score).length, participants: game.length }
+        })
+      expect(expected.length).toBeGreaterThan(10)
+      expect(playerGames(history, playerId)).toEqual(expected)
+    }
+    expect(playerGames(history, 999)).toEqual([])
   })
 })

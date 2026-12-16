@@ -11,6 +11,7 @@ public static class StatsEndpoints
     /// <summary>Spiele je Seite der Ergebnis-Historie, wenn nichts angegeben ist.</summary>
     public const int DefaultHistoryPageGames = 500;
 
+    /// <summary>Höchstens so viele Spiele je Seite. Der Client lädt Seiten genau dieser Größe (HISTORY_PAGE_GAMES in historyCache.ts).</summary>
     public const int MaxHistoryPageGames = 2000;
 
     /// <summary>Fortsetzungsmarke der Historie: das letzte Spiel der vorigen Seite, als <c>yyyy-MM-dd_Id</c>.</summary>
@@ -62,10 +63,14 @@ public static class StatsEndpoints
                 .GroupBy(id => id)
                 .ToDictionary(g => g.Key, g => g.Count());
 
+            // Einmal nach Spieler gruppieren: je Spieler alle Einträge zu durchsuchen wäre bei Hunderten Spielern und
+            // 20 Jahren Spielen (hunderttausende Einträge) zu langsam.
+            var byPlayer = entries.ToLookup(e => e.PlayerId);
+
             return players
                 .Select(p =>
                 {
-                    var own = entries.Where(e => e.PlayerId == p.Id)
+                    var own = byPlayer[p.Id]
                         .OrderBy(e => e.PlayedOn).ThenBy(e => e.GameId)
                         .ToList();
                     var count = own.Count;

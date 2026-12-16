@@ -139,6 +139,7 @@ public sealed class SchemaUpgradeTests
                         CONSTRAINT "FK_GameEntries_Games_GameId" FOREIGN KEY ("GameId") REFERENCES "Games" ("Id") ON DELETE CASCADE,
                         CONSTRAINT "FK_GameEntries_Players_PlayerId" FOREIGN KEY ("PlayerId") REFERENCES "Players" ("Id") ON DELETE RESTRICT);
                     CREATE UNIQUE INDEX "IX_Players_Name" ON "Players" ("Name");
+                    CREATE INDEX "IX_GameEntries_PlayerId" ON "GameEntries" ("PlayerId");
                     INSERT INTO "Players" ("Name", "CreatedAtUtc") VALUES ('Alt', '2026-01-01 00:00:00');
                     """;
                 await command.ExecuteNonQueryAsync();
@@ -149,6 +150,9 @@ public sealed class SchemaUpgradeTests
             {
                 await db.EnsureSchemaAsync();
                 await db.EnsureSchemaAsync(); // zweiter Aufruf ist ein No-op
+
+                // Der Index (PlayerId, GameId) ersetzt den auf PlayerId allein.
+                Assert.Equal(["IX_GameEntries_PlayerId_GameId"], await GameEntryIndexesAsync(db, "IX_GameEntries_PlayerId%"));
 
                 var team = new Team { Name = "Neu" };
                 db.Teams.Add(team);
@@ -173,4 +177,26 @@ public sealed class SchemaUpgradeTests
             File.Delete(path);
         }
     }
+
+    [Fact]
+    public async Task New_database_has_the_player_games_index()
+    {
+        var path = Path.Combine(Path.GetTempPath(), $"bowling-new-{Guid.NewGuid():N}.db");
+        var options = new DbContextOptionsBuilder<BowlingDbContext>().UseSqlite($"Data Source={path};Pooling=False").Options;
+        try
+        {
+            await using var db = new BowlingDbContext(options);
+            await db.EnsureSchemaAsync();
+            Assert.Equal([BowlingDbContext.PlayerGamesIndex], await GameEntryIndexesAsync(db, "IX_GameEntries_PlayerId%"));
+        }
+        finally
+        {
+            File.Delete(path);
+        }
+    }
+
+    private static Task<List<string>> GameEntryIndexesAsync(BowlingDbContext db, string pattern) =>
+        db.Database
+            .SqlQueryRaw<string>("SELECT name AS \"Value\" FROM sqlite_master WHERE type = 'index' AND tbl_name = 'GameEntries' AND name LIKE {0} ORDER BY name", pattern)
+            .ToListAsync();
 }
