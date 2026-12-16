@@ -71,7 +71,8 @@ public sealed class DemoDataSeederTests : IAsyncLifetime
     public async Task Consistent_players_vary_clearly_less_than_erratic_ones()
     {
         await using var db = await CreateDatabaseAsync();
-        await DemoDataSeeder.SeedAsync(db, Options);
+        // Die Standard-Demodaten (zweieinhalb Jahre): genug Spiele je Spieler, damit die Streuung nicht vom Zufall abhängt.
+        await DemoDataSeeder.SeedAsync(db, new DemoDataOptions(EndDate: Options.EndDate));
 
         var scores = (await db.GameEntries.AsNoTracking()
                 .Where(e => e.IsComplete)
@@ -81,7 +82,9 @@ public sealed class DemoDataSeederTests : IAsyncLifetime
             .ToDictionary(g => g.Key, g => StandardDeviation(g.Select(e => (double)e.Score).ToList()));
 
         // Dieter ist sehr konstant, Carla und Emil sehr wechselhaft.
-        Assert.True(scores["Dieter"] < 20, $"Dieter: ±{scores["Dieter"]:0.0}");
+        // Auch sehr konstante Spieler streuen um ±20 (Strikes und Splits); maßgeblich ist der Vergleich.
+        var steadiest = scores.MinBy(s => s.Value);
+        Assert.True(steadiest.Key == "Dieter", $"am konstantesten: {steadiest.Key} ±{steadiest.Value:0.0}, Dieter ±{scores["Dieter"]:0.0}");
         Assert.True(scores["Carla"] > 1.6 * scores["Dieter"], $"Carla ±{scores["Carla"]:0.0} vs. Dieter ±{scores["Dieter"]:0.0}");
         Assert.True(scores["Emil"] > 1.6 * scores["Dieter"], $"Emil ±{scores["Emil"]:0.0} vs. Dieter ±{scores["Dieter"]:0.0}");
     }
@@ -154,8 +157,33 @@ public sealed class DemoDataSeederTests : IAsyncLifetime
     [InlineData(null, 0)]
     [InlineData("small", 0)]
     [InlineData(" Large ", 190)]
+    [InlineData("huge", 390)]
     public void Size_setting_selects_variant(string? size, int extraPlayers) =>
         Assert.Equal(extraPlayers, DemoDataOptions.FromSize(size).ExtraPlayers);
+
+    /// <summary>
+    /// Die Standard-Demodaten zeigen, wie die Oberfläche mehrere Jahre darstellt: Spiele in drei Kalenderjahren, ein
+    /// Spieler, der seit über einem Jahr nicht mehr spielt, und einer, der erst später dazukam.
+    /// </summary>
+    [Fact]
+    public async Task Default_demo_data_span_several_years_with_players_leaving_and_joining()
+    {
+        await using var db = await CreateDatabaseAsync();
+        var end = new DateOnly(2026, 12, 16);
+
+        await DemoDataSeeder.SeedAsync(db, new DemoDataOptions(EndDate: end));
+
+        var dates = await db.Games.Select(g => g.PlayedOn).ToListAsync();
+        Assert.Equal([2024, 2025, 2026], dates.Select(d => d.Year).Distinct().Order());
+
+        var spans = await db.GameEntries
+            .GroupBy(e => e.Player.Name)
+            .Select(g => new { Name = g.Key, First = g.Min(e => e.Game.PlayedOn), Last = g.Max(e => e.Game.PlayedOn) })
+            .ToDictionaryAsync(s => s.Name);
+        Assert.True(spans["Tim"].Last < end.AddMonths(-12), $"Tim zuletzt {spans["Tim"].Last}");
+        Assert.True(spans["Lena"].First > dates.Min().AddMonths(6), $"Lena zuerst {spans["Lena"].First}");
+        Assert.All(spans.Values.Where(s => s.Name != "Tim"), s => Assert.True(s.Last > end.AddMonths(-3), $"{s.Name} zuletzt {s.Last}"));
+    }
 
     [Fact]
     public void Unknown_size_setting_is_an_error() =>

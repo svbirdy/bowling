@@ -5,7 +5,10 @@ namespace Bowling.Server.Data;
 
 /// <summary>Einstellungen für die Demodaten.</summary>
 /// <param name="Seed">Startwert des Zufallsgenerators: gleicher Wert (und gleiches Enddatum) ergibt dieselben Daten.</param>
-/// <param name="Weeks">Anzahl Wochen mit Spielabenden, rückwärts ab <paramref name="EndDate"/>.</param>
+/// <param name="Weeks">
+/// Anzahl Wochen mit Spielabenden, rückwärts ab <paramref name="EndDate"/>. Standard zweieinhalb Jahre: Die Demodaten
+/// reichen so über drei Kalenderjahre, damit Jahresauswahl, Monatsschnitt und ausgeschiedene Spieler zu sehen sind.
+/// </param>
 /// <param name="EndDate">Datum des letzten Spielabends; ohne Angabe heute.</param>
 /// <param name="ExtraPlayers">Zusätzliche, zufällig erzeugte Spieler (mit Eintritt und Austritt im Zeitraum).</param>
 /// <param name="ExtraTeams">Zusätzliche, zufällig benannte Teams für die zusätzlichen Spieler.</param>
@@ -14,7 +17,7 @@ namespace Bowling.Server.Data;
 /// </param>
 public sealed record DemoDataOptions(
     int Seed = 4711,
-    int Weeks = 26,
+    int Weeks = 130,
     DateOnly? EndDate = null,
     int ExtraPlayers = 0,
     int ExtraTeams = 0,
@@ -85,12 +88,14 @@ public static class DemoDataSeeder
         new("Mia", "Strike Force", 0.40, 0.25, 0.60, 0.70),
         new("Bernd", "Pin Pirates", 0.65, -0.05, 0.80, 0.85),
         new("Carla", "Pin Pirates", 0.70, 0.00, 0.15, 0.80),
-        new("Tim", "Pin Pirates", 0.30, 0.20, 0.50, 0.65),
+        // Hört nach gut der Hälfte auf: „Länger nicht gespielt“ in der Spielerauswahl
+        new("Tim", "Pin Pirates", 0.30, 0.20, 0.50, 0.65, ActiveTo: 0.55),
         new("Dieter", "Die Kegelrobben", 0.50, 0.00, 0.95, 0.95),
         new("Emil", "Die Kegelrobben", 0.35, 0.10, 0.20, 0.70),
         new("Frieda", "Die Kegelrobben", 0.60, 0.10, 0.60, 0.60),
         new("Gast Paul", null, 0.25, 0.00, 0.30, 0.25),
-        new("Lena", null, 0.45, 0.30, 0.50, 0.40),
+        // Kommt später dazu und wird schnell besser
+        new("Lena", null, 0.45, 0.30, 0.50, 0.40, ActiveFrom: 0.35),
     ];
 
     private static readonly string[] Locations = ["Bowlingcenter Nord", "Bowlingcenter Nord", "Strike Arena", "Bowling am Hafen"];

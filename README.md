@@ -112,7 +112,8 @@ SQLite: Debug → `src/Bowling.Server/App_Data/bowling.dev.db`, Produktiv (Task 
 
 Mit `Database:SeedDemoData=true` füllt der Server beim Start eine **leere** Datenbank mit Testdaten
 (`Data/DemoDataSeeder.cs`): 3 Teams, 11 Spieler (2 ohne Team) mit unterschiedlicher Stärke, Konstanz und
-Formkurve sowie ein halbes Jahr wöchentlicher Spielabende mit 1–3 Spielen. Laufende Spiele: am letzten Abend zwei zugleich auf zwei Bahnen,
+Formkurve sowie zweieinhalb Jahre wöchentlicher Spielabende mit 1–3 Spielen (drei Kalenderjahre, damit Jahresauswahl und
+Monatsschnitt zu sehen sind; Tim hört nach gut der Hälfte auf, Lena kommt später dazu). Laufende Spiele: am letzten Abend zwei zugleich auf zwei Bahnen,
 dazu ein vergessenes Spiel 15 Wochen davor (nicht auf der ersten Seite der Spieleliste).
 Die Würfe werden einzeln nach den Regeln erzeugt und mit dem `BowlingScorer` ausgewertet. Gleicher Startwert
 ergibt dieselben Daten. Enthält die Datenbank schon Spieler, Teams oder Spiele, passiert nichts.
