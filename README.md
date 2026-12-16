@@ -144,9 +144,10 @@ ist komprimiert 1,5 MB groß (unkomprimiert 16,7 MB).
 
 | | langsamste Seite | längste Blockade | Spieler, Teams, Spiele |
 |---|---|---|---|
-| Produktivbetrieb (`dotnet publish`) | 3,4 s (Spielerseite) | 0,5–0,65 s (Spielerseite) | unter 2 s |
+| Produktivbetrieb (`dotnet publish`) | 2,5–3 s (Spielerseite), Statistik-Reiter rund 2 s | 0,5 s (Spielerseite) | unter 2 s |
 
-Ohne Drosselung ist jede Seite nach höchstens 1,5 s fertig (der erste Aufruf nach dem Serverstart nach bis zu 2,5 s).
+Ohne Drosselung ist jede Seite nach höchstens 1,8 s fertig (der erste Aufruf nach dem Serverstart nach bis zu 2,5 s).
+Über mehrere Jahre lädt der Client die Historie Jahr für Jahr, vier Jahre gleichzeitig (`historyCache.ts`).
 Im Vite-Dev-Server ist alles deutlich langsamer: Allein der Entwicklungsmodus von React kostet gut die Hälfte der
 Rechenzeit.
 

@@ -17,6 +17,54 @@ export const HISTORY_MAX_ENTRIES = 8
  */
 export const HISTORY_PAGE_GAMES = 2000
 
+/**
+ * So viele Jahre werden gleichzeitig geladen. Browser öffnen je Server höchstens sechs Verbindungen, eine davon belegt
+ * der Ereignisstrom (Live-Updates); der Rest bleibt für andere Anfragen der Seite.
+ */
+export const HISTORY_PARALLEL = 4
+
+/**
+ * Teilzeiträume zum gleichzeitigen Laden: je Kalenderjahr mit Spielen eines, auf den Zeitraum zugeschnitten. Bei
+ * höchstens einem Jahr bleibt es beim ganzen Zeitraum.
+ */
+export function yearChunks(range: DateRange, months: { month: string }[]): DateRange[] {
+  const years = [...new Set(months.map((m) => Number(m.month.slice(0, 4))))]
+    .filter((y) => (!range.from || `${y}-12-31` >= range.from) && (!range.to || `${y}-01-01` <= range.to))
+    .sort((a, b) => a - b)
+  if (years.length <= 1) return [range]
+  return years.map((y) => ({
+    from: range.from && range.from > `${y}-01-01` ? range.from : `${y}-01-01`,
+    to: range.to && range.to < `${y}-12-31` ? range.to : `${y}-12-31`,
+  }))
+}
+
+/** Lädt einen Zeitraum Seite für Seite; onPage erhält die Zahl der Ergebnisse jeder Seite. */
+async function loadRange(range: DateRange, onPage: (count: number) => void): Promise<ScoreHistoryEntry[]> {
+  const items: ScoreHistoryEntry[] = []
+  let after: string | null = null
+  do {
+    const page = await api.scoreHistoryPage(range, after, HISTORY_PAGE_GAMES)
+    items.push(...page.items)
+    after = page.next
+    onPage(page.items.length)
+  } while (after !== null)
+  return items
+}
+
+/** Führt die Aufgaben mit höchstens `limit` gleichzeitig aus; die Ergebnisse in der Reihenfolge der Aufgaben. */
+async function runLimited<T>(tasks: (() => Promise<T>)[], limit: number): Promise<T[]> {
+  const results = new Array<T>(tasks.length)
+  let next = 0
+  const worker = async () => {
+    while (next < tasks.length) {
+      const i = next++
+      results[i] = await tasks[i]()
+    }
+  }
+  await Promise.all(Array.from({ length: Math.min(limit, tasks.length) }, worker))
+  return results
+}
+
 export interface CachedHistory {
   data: ScoreHistoryEntry[]
   fetchedAt: number
@@ -41,8 +89,9 @@ export function peekHistory(range: DateRange = {}): CachedHistory | undefined {
 export const isFresh = (entry: CachedHistory, now = Date.now()) => now - entry.fetchedAt < HISTORY_MAX_AGE_MS
 
 /**
- * Lädt die vollständige Historie des Zeitraums Seite für Seite. Läuft für denselben Zeitraum schon eine Anfrage,
- * wird sie mitbenutzt. `onProgress` meldet die bisher geladenen Ergebnisse; mit `unsubscribe` abmelden.
+ * Lädt die vollständige Historie des Zeitraums: über mehrere Jahre Jahr für Jahr gleichzeitig (je Jahr Seite für Seite),
+ * chronologisch zusammengesetzt. Läuft für denselben Zeitraum schon eine Anfrage, wird sie mitbenutzt. `onProgress`
+ * meldet die bisher geladenen Ergebnisse; mit `unsubscribe` abmelden.
  */
 export function fetchHistory(
   range: DateRange = {},
@@ -54,17 +103,18 @@ export function fetchHistory(
     const current: Pending = { promise: Promise.resolve([]), loaded: 0, listeners: new Set() }
     current.promise = (async () => {
       try {
-        const items: ScoreHistoryEntry[] = []
-        let after: string | null = null
-        do {
-          const page = await api.scoreHistoryPage(range, after, HISTORY_PAGE_GAMES)
-          items.push(...page.items)
-          after = page.next
-          if (after !== null) {
-            current.loaded = items.length
-            for (const listener of current.listeners) listener(items.length)
-          }
-        } while (after !== null)
+        // Jahre mit Spielen; ohne diese Angabe (Fehler) wie früher alles am Stück.
+        const months = await api.games.months().catch(() => [])
+        const chunks = yearChunks(range, months)
+        const onPage = (count: number) => {
+          current.loaded += count
+          for (const listener of current.listeners) listener(current.loaded)
+        }
+        const parts = await runLimited(
+          chunks.map((chunk) => () => loadRange(chunk, onPage)),
+          HISTORY_PARALLEL,
+        )
+        const items = parts.length === 1 ? parts[0] : parts.flat()
         // Nur speichern, wenn die Anfrage nicht inzwischen verworfen wurde
         if (pending.get(key) === current) store(key, items)
         return items

@@ -3,15 +3,18 @@ import type { ScoreHistoryEntry, ScoreHistoryPage } from './types.ts'
 
 // Der Server wird nachgebildet: zwei Seiten je Zeitraum, jede Anfrage wird mitgezählt.
 const scoreHistoryPage = vi.fn<(range: { from?: string; to?: string }, after?: string | null, games?: number) => Promise<ScoreHistoryPage>>()
+// Monate mit Spielen; ohne Angabe keine (dann wird der ganze Zeitraum am Stück geladen).
+const months = vi.fn<() => Promise<{ month: string; days: number; games: number }[]>>()
 const changeListeners: (() => void)[] = []
 vi.mock('./api.ts', () => ({
   api: {
     scoreHistoryPage: (range: { from?: string; to?: string }, after?: string | null, games?: number) => scoreHistoryPage(range, after, games),
+    games: { months: () => months() },
   },
   onDataChanged: (listener: () => void) => changeListeners.push(listener),
 }))
 
-const { fetchHistory, HISTORY_MAX_AGE_MS, HISTORY_MAX_ENTRIES, HISTORY_PAGE_GAMES, invalidateHistory, isFresh, peekHistory } = await import(
+const { fetchHistory, HISTORY_MAX_AGE_MS, HISTORY_MAX_ENTRIES, HISTORY_PAGE_GAMES, HISTORY_PARALLEL, invalidateHistory, isFresh, peekHistory, yearChunks } = await import(
   './historyCache.ts'
 )
 
@@ -26,6 +29,8 @@ beforeEach(() => {
   invalidateHistory()
   scoreHistoryPage.mockReset()
   scoreHistoryPage.mockImplementation(twoPages)
+  months.mockReset()
+  months.mockResolvedValue([])
 })
 
 afterEach(() => vi.useRealTimers())
@@ -36,7 +41,7 @@ describe('historyCache', () => {
     const data = await fetchHistory({}, (n) => progress.push(n)).promise
 
     expect(data.map((e) => e.gameId)).toEqual([1, 2])
-    expect(progress).toEqual([1])
+    expect(progress).toEqual([1, 2])
     expect(scoreHistoryPage).toHaveBeenCalledTimes(2)
     // Große Seiten: wenige Rundreisen auch über viele Jahre
     expect(scoreHistoryPage).toHaveBeenNthCalledWith(1, {}, null, HISTORY_PAGE_GAMES)
@@ -95,11 +100,68 @@ describe('historyCache', () => {
     expect(peekHistory({ to: `2026-01-${String(HISTORY_MAX_ENTRIES + 1).padStart(2, '0')}` })).toBeDefined()
   })
 
+  it('lädt über mehrere Jahre je Jahr, höchstens HISTORY_PARALLEL gleichzeitig, und setzt chronologisch zusammen', async () => {
+    const years = [2019, 2020, 2021, 2022, 2023, 2024]
+    months.mockResolvedValue(years.flatMap((y) => [{ month: `${y}-03`, days: 1, games: 1 }, { month: `${y}-11`, days: 1, games: 1 }]))
+    // Je Jahr eine Seite; frühere Jahre antworten später, damit die Reihenfolge nicht vom Eintreffen abhängt.
+    let running = 0
+    let most = 0
+    scoreHistoryPage.mockImplementation(async (range) => {
+      running++
+      most = Math.max(most, running)
+      const year = Number(range.from!.slice(0, 4))
+      await new Promise((resolve) => setTimeout(resolve, (2030 - year) * 2))
+      running--
+      return { items: [{ ...entry(year), playedOn: range.from! }], next: null }
+    })
+    const progress: number[] = []
+
+    const data = await fetchHistory({ from: '2019-06-01' }, (n) => progress.push(n)).promise
+
+    expect(data.map((e) => e.gameId)).toEqual(years)
+    expect(scoreHistoryPage.mock.calls.map(([range]) => range)).toEqual(
+      expect.arrayContaining([
+        { from: '2019-06-01', to: '2019-12-31' },
+        { from: '2024-01-01', to: '2024-12-31' },
+      ]),
+    )
+    expect(scoreHistoryPage).toHaveBeenCalledTimes(years.length)
+    expect(most).toBe(HISTORY_PARALLEL)
+    expect(progress.at(-1)).toBe(years.length)
+  })
+
+  it('lädt den ganzen Zeitraum am Stück, wenn die Jahre nicht abrufbar sind', async () => {
+    months.mockRejectedValue(new Error('offline'))
+    await expect(fetchHistory({}).promise).resolves.toHaveLength(2)
+    expect(scoreHistoryPage).toHaveBeenNthCalledWith(1, {}, null, HISTORY_PAGE_GAMES)
+  })
+
   it('speichert bei einem Fehler nichts und lässt einen neuen Versuch zu', async () => {
     scoreHistoryPage.mockRejectedValueOnce(new Error('offline'))
     await expect(fetchHistory({}).promise).rejects.toThrow('offline')
     expect(peekHistory({})).toBeUndefined()
 
     await expect(fetchHistory({}).promise).resolves.toHaveLength(2)
+  })
+})
+
+describe('yearChunks', () => {
+  const m = (...list: string[]) => list.map((month) => ({ month }))
+
+  it('teilt in Kalenderjahre mit Spielen und schneidet auf den Zeitraum zu', () => {
+    expect(yearChunks({ from: '2021-05-10', to: '2023-02-01' }, m('2020-12', '2021-06', '2022-01', '2023-01', '2024-03'))).toEqual([
+      { from: '2021-05-10', to: '2021-12-31' },
+      { from: '2022-01-01', to: '2022-12-31' },
+      { from: '2023-01-01', to: '2023-02-01' },
+    ])
+  })
+
+  it('lässt Jahre ohne Spiele aus und bleibt bei einem Jahr beim ganzen Zeitraum', () => {
+    expect(yearChunks({}, m('2019-01', '2021-04'))).toEqual([
+      { from: '2019-01-01', to: '2019-12-31' },
+      { from: '2021-01-01', to: '2021-12-31' },
+    ])
+    expect(yearChunks({ from: '2025-01-01' }, m('2025-03', '2025-04'))).toEqual([{ from: '2025-01-01' }])
+    expect(yearChunks({}, [])).toEqual([{}])
   })
 })
