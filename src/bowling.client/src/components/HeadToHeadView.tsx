@@ -2,8 +2,20 @@ import { useMemo, useState } from 'react'
 import { Bar } from 'react-chartjs-2'
 import type { ChartData, ChartOptions } from 'chart.js'
 import { formatDate, formatNumber, formatPercent } from '../lib/format.ts'
-import { formatShortDate } from '../lib/charts.ts'
-import { buildHeadToHead, colorShare, DUEL_SCALE, duelColor, type DuelPlayer, type HeadToHead, type PairRecord } from '../lib/headToHead.ts'
+import { formatQuarter, formatShortDate, formatShortPeriod, MANY_POINTS } from '../lib/charts.ts'
+import { formatPeriod } from '../lib/gameMonths.ts'
+import {
+  buildHeadToHead,
+  colorShare,
+  DUEL_SCALE,
+  duelColor,
+  meetingGranularity,
+  meetingsByPeriod,
+  type DuelPlayer,
+  type HeadToHead,
+  type Meeting,
+  type PairRecord,
+} from '../lib/headToHead.ts'
 import type { ScoreHistoryEntry } from '../lib/types.ts'
 import { useChartColors } from '../lib/theme.ts'
 import { PlayerFilter } from './PlayerFilter.tsx'
@@ -23,7 +35,7 @@ const balance = (r: { wins: number; losses: number }) => `${r.wins}:${r.losses}`
 
 function describe(a: string, b: string, r: PairRecord) {
   const ties = r.ties ? `, ${r.ties} Unentschieden` : ''
-  return `${a} gegen ${b}: ${r.wins} Siege, ${r.losses} Niederlagen${ties} in ${r.meetings.length} gemeinsamen Spielen`
+  return `${a} gegen ${b}: ${r.wins} Siege, ${r.losses} Niederlagen${ties} in ${r.games} gemeinsamen Spielen`
 }
 
 /** Direkter Vergleich als Matrix (Zeile gegen Spalte) mit Detailansicht für ein Paar. */
@@ -51,7 +63,7 @@ export function HeadToHeadView({ history }: Props) {
     let most = 0
     for (const a of shown) {
       for (const b of shown) {
-        const n = a.id < b.id ? (h2h.pair(a.id, b.id)?.meetings.length ?? 0) : 0
+        const n = a.id < b.id ? (h2h.pair(a.id, b.id)?.games ?? 0) : 0
         if (n > most) [best, most] = [[a.id, b.id], n]
       }
     }
@@ -205,16 +217,107 @@ function Matrix({
 function PairDetail({ h2h, a, b, onSwap }: { h2h: HeadToHead; a: number; b: number; onSwap: () => void }) {
   const colors = useChartColors()
   const r = h2h.pair(a, b)
+  const meetings = useMemo(() => h2h.meetings(a, b), [h2h, a, b])
   const nameA = h2h.players.find((p) => p.id === a)?.name ?? ''
   const nameB = h2h.players.find((p) => p.id === b)?.name ?? ''
-  if (!r) return null
+  if (!r || meetings.length === 0) return null
 
-  const avgA = r.meetings.reduce((s, m) => s + m.scoreA, 0) / r.meetings.length
-  const avgB = r.meetings.reduce((s, m) => s + m.scoreB, 0) / r.meetings.length
-  const diffs = r.meetings.map((m) => m.scoreA - m.scoreB)
+  const avgA = meetings.reduce((s, m) => s + m.scoreA, 0) / meetings.length
+  const avgB = meetings.reduce((s, m) => s + m.scoreB, 0) / meetings.length
 
+  return (
+    <div className="card stack">
+      <div className="chart-header">
+        <div>
+          <h2>
+            {nameA} gegen {nameB}
+          </h2>
+          <span className="muted small">
+            {meetings.length} gemeinsame Spiele · {r.wins} Siege · {r.losses} Niederlagen
+            {r.ties > 0 && ` · ${r.ties} Unentschieden`} · Ø {formatNumber(Math.round(avgA * 10) / 10)} : {formatNumber(Math.round(avgB * 10) / 10)}
+          </span>
+        </div>
+        <button type="button" className="button" onClick={onSwap}>
+          ⇄ Perspektive tauschen
+        </button>
+      </div>
+
+      <div className="duel-detail">
+        <DifferenceChart meetings={meetings} nameA={nameA} nameB={nameB} colors={colors} />
+        <RecentMeetings meetings={meetings} nameA={nameA} nameB={nameB} />
+      </div>
+    </div>
+  )
+}
+
+const signedNumber = (d: number) => (d > 0 ? `+${formatNumber(d)}` : d < 0 ? `−${formatNumber(-d)}` : '±0')
+
+/**
+ * Punkteabstand je Spiel. Ab MANY_POINTS gemeinsamen Spielen wären die Balken auf dem Handy nur noch Striche (und das
+ * Zeichnen teuer): dann der mittlere Abstand je Monat bzw. Quartal.
+ */
+function DifferenceChart({ meetings, nameA, nameB, colors }: { meetings: Meeting[]; nameA: string; nameB: string; colors: ReturnType<typeof useChartColors> }) {
+  const byPeriod = meetings.length > MANY_POINTS
+  const granularity = meetingGranularity(meetings)
+  const periods = useMemo(() => (byPeriod ? meetingsByPeriod(meetings, granularity) : []), [byPeriod, meetings, granularity])
+  const periodLabel = granularity === 'quarter' ? 'Quartal' : 'Monat'
+
+  if (byPeriod) {
+    const data: ChartData<'bar', (number | null)[], string> = {
+      labels: periods.map((p) => formatShortPeriod(p.period)),
+      datasets: [
+        {
+          label: 'Mittlerer Abstand',
+          data: periods.map((p) => p.difference),
+          backgroundColor: periods.map((p) => ((p.difference ?? 0) >= 0 ? colors.ahead : colors.behind)),
+          borderRadius: 3,
+          maxBarThickness: 28,
+        },
+      ],
+    }
+    const options: ChartOptions<'bar'> = {
+      responsive: true,
+      maintainAspectRatio: false,
+      scales: {
+        x: { grid: { display: false }, ticks: { autoSkip: true, maxRotation: 0 } },
+        y: {
+          ticks: { precision: 0, callback: (v) => (Number(v) > 0 ? `+${v}` : `${v}`) },
+          grid: { color: (ctx) => (ctx.tick.value === 0 ? colors.zeroLine : colors.grid) },
+        },
+      },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          filter: (item) => item.raw !== null,
+          callbacks: {
+            title: (items) => {
+              const p = periods[items[0]?.dataIndex ?? 0]
+              return granularity === 'quarter' ? formatQuarter(p.period) : formatPeriod(p.period)
+            },
+            label: (item) => {
+              const p = periods[item.dataIndex]
+              const ties = p.ties ? `, ${p.ties} Unentschieden` : ''
+              return [` Ø ${signedNumber(p.difference ?? 0)} Punkte für ${nameA}`, ` ${p.games} Spiele: ${p.wins} Siege, ${p.losses} Niederlagen${ties}`]
+            },
+          },
+        },
+      },
+    }
+    return (
+      <div>
+        <span className="muted small">
+          Mittlerer Punkteabstand je {periodLabel} (über null: {nameA} vorne)
+        </span>
+        <div className="chart-box chart-box--duel">
+          <Bar data={data} options={options} aria-label={`Mittlerer Punkteabstand ${nameA} gegen ${nameB} je ${periodLabel}`} role="img" />
+        </div>
+      </div>
+    )
+  }
+
+  const diffs = meetings.map((m) => m.scoreA - m.scoreB)
   const data: ChartData<'bar', number[], string> = {
-    labels: r.meetings.map((m) => formatShortDate(m.playedOn)),
+    labels: meetings.map((m) => formatShortDate(m.playedOn)),
     datasets: [
       {
         label: 'Abstand',
@@ -239,9 +342,9 @@ function PairDetail({ h2h, a, b, onSwap }: { h2h: HeadToHead; a: number; b: numb
       legend: { display: false },
       tooltip: {
         callbacks: {
-          title: (items) => formatDate(r.meetings[items[0]?.dataIndex ?? 0].playedOn),
+          title: (items) => formatDate(meetings[items[0]?.dataIndex ?? 0].playedOn),
           label: (item) => {
-            const m = r.meetings[item.dataIndex]
+            const m = meetings[item.dataIndex]
             const d = m.scoreA - m.scoreB
             return ` ${nameA} ${m.scoreA} : ${m.scoreB} ${nameB} (${d > 0 ? '+' : ''}${d})`
           },
@@ -251,63 +354,50 @@ function PairDetail({ h2h, a, b, onSwap }: { h2h: HeadToHead; a: number; b: numb
   }
 
   return (
-    <div className="card stack">
-      <div className="chart-header">
-        <div>
-          <h2>
-            {nameA} gegen {nameB}
-          </h2>
-          <span className="muted small">
-            {r.meetings.length} gemeinsame Spiele · {r.wins} Siege · {r.losses} Niederlagen
-            {r.ties > 0 && ` · ${r.ties} Unentschieden`} · Ø {formatNumber(Math.round(avgA * 10) / 10)} : {formatNumber(Math.round(avgB * 10) / 10)}
-          </span>
-        </div>
-        <button type="button" className="button" onClick={onSwap}>
-          ⇄ Perspektive tauschen
-        </button>
-      </div>
-
-      <div className="duel-detail">
-        <div>
-          <span className="muted small">Punkteabstand je Spiel (über null: {nameA} vorne)</span>
-          <div className="chart-box chart-box--duel">
-            <Bar data={data} options={options} aria-label={`Punkteabstand ${nameA} gegen ${nameB} je Spiel`} role="img" />
-          </div>
-        </div>
-        <ScrollTable label={`Gemeinsame Spiele von ${nameA} und ${nameB}`}>
-          <table className="table">
-            <thead>
-              <tr>
-                <th>Datum</th>
-                <th className="num">{nameA}</th>
-                <th className="num">{nameB}</th>
-                <th className="num">Abstand</th>
-              </tr>
-            </thead>
-            <tbody>
-              {r.meetings
-                .slice(-RECENT_MEETINGS)
-                .reverse()
-                .map((m) => {
-                  const d = m.scoreA - m.scoreB
-                  return (
-                    <tr key={m.gameId}>
-                      <td>
-                        <a href={`/games/${m.gameId}`}>{formatDate(m.playedOn)}</a>
-                      </td>
-                      <td className="num">{d > 0 ? <strong>{m.scoreA}</strong> : m.scoreA}</td>
-                      <td className="num">{d < 0 ? <strong>{m.scoreB}</strong> : m.scoreB}</td>
-                      <td className="num">{d > 0 ? `+${d}` : d}</td>
-                    </tr>
-                  )
-                })}
-            </tbody>
-          </table>
-          {r.meetings.length > RECENT_MEETINGS && (
-            <p className="muted small note duel-detail__note">Die letzten {RECENT_MEETINGS} von {r.meetings.length} Spielen.</p>
-          )}
-        </ScrollTable>
+    <div>
+      <span className="muted small">Punkteabstand je Spiel (über null: {nameA} vorne)</span>
+      <div className="chart-box chart-box--duel">
+        <Bar data={data} options={options} aria-label={`Punkteabstand ${nameA} gegen ${nameB} je Spiel`} role="img" />
       </div>
     </div>
+  )
+}
+
+/** Die letzten gemeinsamen Spiele, das neueste zuerst */
+function RecentMeetings({ meetings, nameA, nameB }: { meetings: Meeting[]; nameA: string; nameB: string }) {
+  return (
+    <ScrollTable label={`Gemeinsame Spiele von ${nameA} und ${nameB}`}>
+      <table className="table">
+        <thead>
+          <tr>
+            <th>Datum</th>
+            <th className="num">{nameA}</th>
+            <th className="num">{nameB}</th>
+            <th className="num">Abstand</th>
+          </tr>
+        </thead>
+        <tbody>
+          {meetings
+            .slice(-RECENT_MEETINGS)
+            .reverse()
+            .map((m) => {
+              const d = m.scoreA - m.scoreB
+              return (
+                <tr key={m.gameId}>
+                  <td>
+                    <a href={`/games/${m.gameId}`}>{formatDate(m.playedOn)}</a>
+                  </td>
+                  <td className="num">{d > 0 ? <strong>{m.scoreA}</strong> : m.scoreA}</td>
+                  <td className="num">{d < 0 ? <strong>{m.scoreB}</strong> : m.scoreB}</td>
+                  <td className="num">{d > 0 ? `+${d}` : d}</td>
+                </tr>
+              )
+            })}
+        </tbody>
+      </table>
+      {meetings.length > RECENT_MEETINGS && (
+        <p className="muted small note duel-detail__note">Die letzten {RECENT_MEETINGS} von {meetings.length} Spielen.</p>
+      )}
+    </ScrollTable>
   )
 }

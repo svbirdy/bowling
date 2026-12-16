@@ -144,7 +144,7 @@ ist komprimiert 1,5 MB groß (unkomprimiert 16,7 MB).
 
 | | langsamste Seite | längste Blockade | Spieler, Teams, Spiele |
 |---|---|---|---|
-| Produktivbetrieb (`dotnet publish`) | 5,0 s (Duelle) | 0,85 s (Duelle) | unter 2 s |
+| Produktivbetrieb (`dotnet publish`) | 4,7 s (Spielerseite) | 0,6 s (Spielerseite) | unter 2 s |
 | Vite-Dev-Server | rund 10 s (Übersicht) | 1,4 s | rund 5,5 s |
 
 Im Dev-Server kostet allein der Entwicklungsmodus von React gut die Hälfte der Rechenzeit. Ohne Drosselung ist im

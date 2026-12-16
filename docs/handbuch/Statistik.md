@@ -103,7 +103,13 @@ Spiele. Was die Meilensteine bedeuten, steht unter [Begriffe](Begriffe.md#meilen
 
 Der **Direkte Vergleich** zeigt als Matrix, wie die gewählten Spieler gegeneinander abschneiden, wenn sie im selben
 Spiel antreten: Zeile gegen Spalte, eingefärbt von „deutlich hinten“ über „ausgeglichen“ bis „deutlich vorne“. Ein
-Klick auf ein Feld zeigt die einzelnen Duelle der beiden. Spieler wählt ihr über die Schaltflächen oder die Suche aus.
+Klick auf ein Feld zeigt die Duelle der beiden. Spieler wählt ihr über die Schaltflächen oder die Suche aus.
+
+Unter der Matrix stehen Bilanz und Schnitt des gewählten Paars, ein Diagramm mit dem Punkteabstand und die letzten
+10 gemeinsamen Spiele. **⇄ Perspektive tauschen** zeigt dasselbe aus Sicht des anderen Spielers. Bei bis zu 150
+gemeinsamen Spielen zeigt das Diagramm jedes Spiel einzeln. Bei mehr zeigt es den mittleren Abstand je Monat, über
+mehr als drei Jahre je Quartal. Fährt man mit der Maus über einen Balken oder tippt ihn an, erscheinen die Zahl der
+Spiele und die Bilanz in diesem Zeitraum.
 
 ## Handicap
 

@@ -28,21 +28,22 @@ describe('opponentRecords', () => {
         .filter((p) => p.id !== playerId)
         .flatMap((p) => {
           const r = h2h.pair(playerId, p.id)
-          if (!r || r.meetings.length === 0) return []
+          const meetings = h2h.meetings(playerId, p.id)
+          if (!r || meetings.length === 0) return []
           const mean = (v: number[]) => Math.round((v.reduce((a, b) => a + b, 0) / v.length) * 10) / 10
           return [
             {
               id: p.id,
               name: p.name,
-              games: r.meetings.length,
+              games: meetings.length,
               wins: r.wins,
               losses: r.losses,
               ties: r.ties,
               share: duelShare(r),
               colorShare: colorShare(r),
-              averageOwn: mean(r.meetings.map((m) => m.scoreA)),
-              averageOpponent: mean(r.meetings.map((m) => m.scoreB)),
-              lastPlayedOn: r.meetings[r.meetings.length - 1].playedOn,
+              averageOwn: mean(meetings.map((m) => m.scoreA)),
+              averageOpponent: mean(meetings.map((m) => m.scoreB)),
+              lastPlayedOn: meetings[meetings.length - 1].playedOn,
             },
           ]
         })
