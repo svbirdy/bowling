@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { buildAttendance, type AttendanceCell } from '../lib/attendance.ts'
+import { attendanceCell, buildAttendance, type AttendanceCell } from '../lib/attendance.ts'
 import type { RangeKey } from '../lib/dateRange.ts'
 import { formatDate, formatNumber, formatPercent } from '../lib/format.ts'
 import { playerHref } from '../lib/router.ts'
@@ -25,6 +25,8 @@ export function AttendanceView({ history, range }: Props) {
   const calendar = useMemo(() => buildAttendance(history), [history])
   const { evenings: allEvenings, rows } = calendar
   const scroller = useRef<HTMLDivElement>(null)
+  // Einmal für die ganze Tabelle, nicht in jeder der über tausend Zellen
+  const shades = useChartColors().attendance
 
   // Fenster über die Abende: Ende (ausschließlich), ohne Wahl die neuesten. Quote und Serien gelten für den ganzen Zeitraum.
   const [chosenEnd, setChosenEnd] = useState<number | null>(null)
@@ -127,9 +129,9 @@ export function AttendanceView({ history, range }: Props) {
                         {r.name}
                       </a>
                     </th>
-                    {r.cells.slice(start, end).map((c, i) => (
-                      <td key={evenings[i].date} className="attendance__cell">
-                        <Cell cell={c} date={evenings[i].date} name={r.name} />
+                    {evenings.map((e, i) => (
+                      <td key={e.date} className="attendance__cell">
+                        <Cell cell={attendanceCell(r, start + i)} date={e.date} name={r.name} shades={shades} />
                       </td>
                     ))}
                     <td className="num attendance__stat" title={`${r.present} von ${r.possible} Abenden`}>
@@ -167,8 +169,7 @@ export function AttendanceView({ history, range }: Props) {
   )
 }
 
-function Cell({ cell, date, name }: { cell: AttendanceCell; date: string; name: string }) {
-  const shades = useChartColors().attendance
+function Cell({ cell, date, name, shades }: { cell: AttendanceCell; date: string; name: string; shades: readonly string[] }) {
   if (cell.beforeFirst) return <span className="attendance__mark attendance__mark--before" title={`${formatDate(date)}: ${name} noch nicht dabei`} />
   if (cell.games === 0) return <span className="attendance__mark attendance__mark--absent" title={`${formatDate(date)}: ${name} nicht da`} />
 

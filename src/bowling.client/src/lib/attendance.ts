@@ -12,11 +12,24 @@ export interface AttendanceCell {
   beforeFirst: boolean
 }
 
+/** Ein Abend, an dem der Spieler da war */
+export interface Visit {
+  games: number
+  total: number
+  firstGameId: number
+}
+
 export interface AttendanceRow {
   id: number
   name: string
-  /** eine Zelle je Abend, gleiche Reihenfolge wie AttendanceCalendar.evenings */
-  cells: AttendanceCell[]
+  /**
+   * Abende, an denen der Spieler da war (Stelle in AttendanceCalendar.evenings). Nur diese, nicht eine Zelle je Abend:
+   * Über 20 Jahre und Hunderte Spieler wären das hunderttausende Zellen, angezeigt wird nur ein Ausschnitt
+   * (attendanceCell).
+   */
+  visits: Map<number, Visit>
+  /** Stelle des ersten Abends, an dem der Spieler da war */
+  first: number
   /** Abende dabei */
   present: number
   /** Abende seit dem ersten Auftritt (einschließlich) */
@@ -65,41 +78,46 @@ export function buildAttendance(history: ScoreHistoryEntry[]): AttendanceCalenda
     firstGameId: perDate[i].firstGameId,
   }))
 
-  const byPlayer = new Map<number, { name: string; entries: ScoreHistoryEntry[] }>()
+  const byPlayer = new Map<number, { name: string; visits: Map<number, Visit> }>()
   for (const e of history) {
-    const p = byPlayer.get(e.playerId) ?? { name: e.playerName, entries: [] }
-    p.entries.push(e)
-    byPlayer.set(e.playerId, p)
+    let p = byPlayer.get(e.playerId)
+    if (!p) byPlayer.set(e.playerId, (p = { name: e.playerName, visits: new Map() }))
+    const index = dateIndex.get(e.playedOn)!
+    const visit = p.visits.get(index)
+    if (visit) {
+      visit.games++
+      visit.total += e.score
+      visit.firstGameId = Math.min(visit.firstGameId, e.gameId)
+    } else {
+      p.visits.set(index, { games: 1, total: e.score, firstGameId: e.gameId })
+    }
   }
 
-  const rows = [...byPlayer.entries()].map(([id, { name, entries }]): AttendanceRow => {
-    const perEvening = dates.map(() => ({ scores: [] as number[], firstGameId: null as number | null }))
-    for (const e of entries) {
-      const slot = perEvening[dateIndex.get(e.playedOn)!]
-      slot.scores.push(e.score)
-      slot.firstGameId = slot.firstGameId === null ? e.gameId : Math.min(slot.firstGameId, e.gameId)
-    }
-    const first = perEvening.findIndex((s) => s.scores.length > 0)
+  const rows = [...byPlayer.entries()].map(([id, { name, visits }]): AttendanceRow => {
+    const attended = [...visits.keys()].sort((a, b) => a - b)
+    const first = attended[0]
 
-    const cells = perEvening.map((s, i) => ({
-      games: s.scores.length,
-      average: s.scores.length ? Math.round((s.scores.reduce((a, b) => a + b, 0) / s.scores.length) * 10) / 10 : null,
-      firstGameId: s.firstGameId,
-      beforeFirst: i < first,
-    }))
-
+    // Serien: aufeinanderfolgende Abende; die aktuelle endet am letzten Abend des Zeitraums.
     let longest = 0
     let run = 0
-    for (const c of cells) {
-      run = c.games > 0 ? run + 1 : 0
+    attended.forEach((index, i) => {
+      run = i > 0 && attended[i - 1] === index - 1 ? run + 1 : 1
       longest = Math.max(longest, run)
-    }
-    const present = cells.filter((c) => c.games > 0).length
+    })
+    const current = attended[attended.length - 1] === dates.length - 1 ? run : 0
+    const present = attended.length
     const possible = dates.length - first
 
-    return { id, name, cells, present, possible, rate: present / possible, currentStreak: run, longestStreak: longest }
+    return { id, name, visits, first, present, possible, rate: present / possible, currentStreak: current, longestStreak: longest }
   })
 
   rows.sort((a, b) => b.rate - a.rate || b.present - a.present || a.name.localeCompare(b.name, 'de'))
   return { evenings, rows }
+}
+
+/** Zelle eines Spielers am Abend mit der Stelle `index` in AttendanceCalendar.evenings */
+export function attendanceCell(row: AttendanceRow, index: number): AttendanceCell {
+  const visit = row.visits.get(index)
+  if (!visit) return { games: 0, average: null, firstGameId: null, beforeFirst: index < row.first }
+  return { games: visit.games, average: Math.round((visit.total / visit.games) * 10) / 10, firstGameId: visit.firstGameId, beforeFirst: false }
 }
