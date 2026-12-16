@@ -221,24 +221,10 @@ public static class StatsEndpoints
         }).WithTags("Statistik");
 
         // Auswertung je Frame (Punkte, Strike/Spare/offen, erster Wurf) pro Spieler mit abgeschlossenen Spielen.
-        api.MapGet("/stats/frames", async (BowlingDbContext db, DateOnly? from, DateOnly? to, CancellationToken ct) =>
+        api.MapGet("/stats/frames", async (BowlingDbContext db, ChangeFeed feed, FrameStatsCache cache, DateOnly? from, DateOnly? to, CancellationToken ct) =>
         {
-            var entries = await db.GameEntries.AsNoTracking()
-                .Where(e => e.IsComplete).InRange(from, to)
-                .Select(e => new { e.PlayerId, PlayerName = e.Player.Name, e.Rolls })
-                .ToListAsync(ct);
-
-            return entries
-                .GroupBy(e => (e.PlayerId, e.PlayerName))
-                .Select(g =>
-                {
-                    var stats = new FrameStatistics();
-                    foreach (var e in g) stats.Add(e.Rolls);
-                    return new PlayerFrameStatsDto(g.Key.PlayerId, g.Key.PlayerName, stats.Games, stats.Frames, stats.FirstBallCounts, stats.Strikes, stats.StrikeChances, stats.Spares, stats.SpareChances);
-                })
-                .Where(s => s.Games > 0)
-                .OrderBy(s => s.PlayerName)
-                .ToList();
+            var version = await DataVersion.ReadAsync(db, feed, ct);
+            return await cache.GetAsync(version, from, to).WaitAsync(ct);
         }).WithTags("Statistik");
 
         return api;

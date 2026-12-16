@@ -119,6 +119,28 @@ public sealed class RecordCacheTests : IAsyncLifetime
         Assert.Equal(builds, Cache.Builds);
     }
 
+    [Fact]
+    public async Task Frame_stats_are_computed_once_per_range_until_data_changes()
+    {
+        var frames = _factory.Services.GetRequiredService<FrameStatsCache>();
+        var anna = await CreatePlayerAsync("Anna");
+        var game = await CreateGameAsync(new DateOnly(2026, 5, 1), (anna.Id, AllOnes));
+        var before = frames.Builds;
+
+        Assert.Equal(0, (await FramesAsync()).Single().Strikes);
+        await FramesAsync();
+        await FramesAsync("?from=2026-01-01");
+        await FramesAsync("?from=2026-01-01");
+        Assert.Equal(before + 2, frames.Builds);
+
+        var update = new SaveGameRequest(game.PlayedOn, null, null, [new SaveGameEntryRequest(anna.Id, Perfect)]);
+        Assert.Equal(HttpStatusCode.OK, (await _client.PutAsJsonAsync($"/api/games/{game.Id}", update)).StatusCode);
+        Assert.Equal(12, (await FramesAsync()).Single().Strikes);
+    }
+
+    private async Task<List<PlayerFrameStatsDto>> FramesAsync(string query = "") =>
+        (await _client.GetFromJsonAsync<List<PlayerFrameStatsDto>>("/api/stats/frames" + query))!;
+
     private async Task<RecordBookResult> RecordsAsync(string query = "") =>
         (await _client.GetFromJsonAsync<RecordBookResult>("/api/stats/records" + query))!;
 

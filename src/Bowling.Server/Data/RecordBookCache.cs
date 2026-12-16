@@ -46,7 +46,7 @@ public sealed record DataVersion(long Changes, int Games, int Entries, DateTime?
 /// </summary>
 public sealed class RecordBookCache(IServiceScopeFactory scopes)
 {
-    /// <summary>Konfiguration: <c>false</c> schaltet das Vorrechnen beim Start ab (Tests).</summary>
+    /// <summary>Konfiguration: <c>false</c> schaltet das Vorrechnen beim Start ab (Tests), auch für <see cref="FrameStatsCache"/>.</summary>
     public const string WarmUpKey = "Records:WarmUp";
 
     /// <summary>Höchstens so viele Zeiträume bleiben gespeichert; der am längsten nicht berechnete fällt heraus.</summary>

@@ -19,6 +19,7 @@ builder.Services.AddDbContext<BowlingDbContext>(options =>
     options.UseSqlite(BowlingDbContext.BuildConnectionString(builder.Configuration, builder.Environment)));
 builder.Services.AddSingleton<ChangeFeed>();
 builder.Services.AddSingleton<RecordBookCache>();
+builder.Services.AddSingleton<FrameStatsCache>();
 builder.Services.AddProblemDetails();
 builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase);
 // Antworten komprimieren (Brotli/gzip): Die Ergebnis-Historie über viele Jahre schrumpft auf etwa ein Zehntel, was im
@@ -108,12 +109,13 @@ app.Lifetime.ApplicationStarted.Register(() =>
     var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger("Bowling");
     if (app.Configuration.GetValue(RecordBookCache.WarmUpKey, true))
     {
-        // Rekorde im Hintergrund vorrechnen: Über viele Jahre dauert das sonst beim ersten Aufruf Sekunden.
+        // Rekorde und Frames im Hintergrund vorrechnen: Über viele Jahre dauert das sonst beim ersten Aufruf Sekunden.
         _ = Task.Run(async () =>
         {
             try
             {
                 await app.Services.GetRequiredService<RecordBookCache>().WarmUpAsync(app.Lifetime.ApplicationStopping);
+                await app.Services.GetRequiredService<FrameStatsCache>().WarmUpAsync(app.Lifetime.ApplicationStopping);
             }
             catch (Exception e) when (e is not OperationCanceledException)
             {
