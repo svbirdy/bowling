@@ -3,6 +3,9 @@
 Verwaltung von Bowling-Spielergebnissen: Spieler anlegen, Spiele mit mehreren Spielern Wurf für Wurf
 erfassen (mit Live-Wertung inkl. Strike/Spare-Bonus und 10. Frame) und Statistiken auswerten.
 
+**Handbuch für Anwender:** im [Wiki](../../wiki) (Quelle: [`docs/handbuch`](docs/handbuch), siehe
+[Anwenderhandbuch](#anwenderhandbuch)).
+
 | Teil      | Technik                                                         |
 |-----------|-----------------------------------------------------------------|
 | Frontend  | React 19.3, TypeScript 7.0, Vite 8.4 (`src/bowling.client`)     |
@@ -44,12 +47,30 @@ C#-Erweiterung (`ms-dotnettools.csharp`) benötigt; sie ist nicht Voraussetzung.
 Weitere Tasks: `frontend: build (dist)`, `prod: publish (Release)`, `test: Backend`, `netzwerk: Firewall freigeben (Admin)`.
 
 **GitHub Actions** prüft bei jedem Push auf `main` und bei Pull Requests: „Tests“ (xUnit, Vitest), „Barrierefreiheit“
-(axe auf allen Seiten) und „Build“ (`npm run lint` mit Warnungen als Fehler, `dotnet publish -c Release`, Abgleich von Regelsatz und Jobnamen).
-Diese sechs Jobs sind Pflichtprüfungen des Regelsatzes „main schützen“ (`.github/rulesets/main.json`): Änderungen an
+(axe auf allen Seiten), „Build“ (`npm run lint` mit Warnungen als Fehler, `dotnet publish -c Release`, Abgleich von Regelsatz und Jobnamen)
+und „Handbuch“ (siehe [Anwenderhandbuch](#anwenderhandbuch)).
+Diese sieben Jobs sind Pflichtprüfungen des Regelsatzes „main schützen“ (`.github/rulesets/main.json`): Änderungen an
 `main` nur per Pull Request mit grüner CI, kein Force-Push; Admins dürfen umgehen. Nach Änderungen an der Datei oder
 an Jobnamen `scripts/regelsatz-anwenden.ps1` ausführen (`-Pruefen` vergleicht nur). Der Job „Regelsatz (Jobnamen)“
 (`scripts/regelsatz-pruefen.mjs`) prüft, dass Datei und Jobnamen übereinstimmen und auf GitHub derselbe Regelsatz gilt.
 Neue Versionen der Actions schlägt Dependabot montags als Pull Request vor (`.github/dependabot.yml`).
+
+## Anwenderhandbuch
+
+Das Handbuch für Anwender steht als Markdown in [`docs/handbuch`](docs/handbuch) und wird im GitHub-Wiki
+veröffentlicht. So bleibt es beim Stand der App:
+
+- **Im selben Commit:** Wer Oberfläche oder Auswertung ändert (`src/bowling.client/src`, `src/Bowling.Server/Domain`),
+  passt die betroffenen Seiten an. Der Pflicht-Job „Handbuch“ (`scripts/handbuch-pruefen.mjs`) schlägt sonst fehl.
+  Ändert sich für Anwender nichts, genügt in der Commit-Nachricht die Zeile `Handbuch: unverändert`. Lokal prüfen:
+  `node scripts/handbuch-pruefen.mjs` (vergleicht mit `origin/main`, auch nicht committete Änderungen).
+- **Bilder entstehen neu:** `npm run handbuch:bilder` (in `src/bowling.client`) fotografiert die App mit den Demodaten
+  (Playwright, `e2e/handbuch.e2e.ts`) nach `docs/handbuch/bilder` (nicht eingecheckt). Der Test verlangt ein Bild je
+  Route und Statistik-Reiter und prüft, dass Bild- und Seitenverweise im Handbuch stimmen. In der CI liegen Seiten
+  und Bilder als Artefakt „handbuch“ am Lauf.
+- **Wiki:** Nach jedem erfolgreichen Lauf von „Handbuch“ auf `main` überträgt der Workflow „Wiki“
+  (`scripts/wiki-veroeffentlichen.mjs`) Seiten und Bilder ins Wiki und ersetzt dessen Inhalt. Im Wiki selbst nichts
+  bearbeiten. Ganz am Anfang muss es das Wiki schon geben: einmal im Browser die erste Seite anlegen.
 
 ## Erreichbarkeit über den Rechnernamen
 

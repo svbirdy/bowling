@@ -70,6 +70,10 @@
           {
             "context": "Regelsatz (Jobnamen)",
             "integration_id": 15368
+          },
+          {
+            "context": "Handbuch",
+            "integration_id": 15368
           }
         ]
       }

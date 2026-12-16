@@ -1,0 +1,81 @@
+# Anwenderhandbuch (docs/handbuch): Wer die Oberfläche ändert, passt das Handbuch an (oder vermerkt
+# „Handbuch: unverändert“ in der Commit-Nachricht). Danach entstehen die Bildschirmfotos neu aus den Demodaten; dabei
+# fällt auf, wenn eine Seite fehlt oder ein Verweis ins Leere geht. Auf main veröffentlicht der Workflow „Wiki“ das
+# Ergebnis im GitHub-Wiki.
+name: Handbuch
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  handbuch:
+    name: Handbuch
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Die Prüfung vergleicht mit dem Stand vor der Änderung und liest die Commit-Nachrichten.
+          fetch-depth: 0
+
+      - name: Handbuch zur Änderung angepasst?
+        if: github.event_name != 'workflow_dispatch'
+        run: node scripts/handbuch-pruefen.mjs --basis "$BASIS"
+        env:
+          BASIS: ${{ github.event.pull_request.base.sha || github.event.before }}
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: '11.0.x'
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: src/bowling.client/package-lock.json
+
+      - name: npm-Pakete installieren
+        working-directory: src/bowling.client
+        run: npm ci
+
+      # Prüft auch, dass e2e/handbuch.e2e.ts ein Bild je Route und je Statistik-Reiter vorsieht.
+      - name: Typprüfung
+        working-directory: src/bowling.client
+        run: npx tsc -b
+
+      - name: Playwright-Browser installieren
+        working-directory: src/bowling.client
+        run: npx playwright install --with-deps chromium
+
+      - name: Backend bauen
+        run: dotnet build src/Bowling.Server
+
+      - name: Bildschirmfotos erzeugen und Verweise prüfen
+        working-directory: src/bowling.client
+        run: npm run handbuch:bilder
+
+      # Zum Ansehen im Pull Request und als Quelle für den Workflow „Wiki“.
+      - name: Handbuch hochladen
+        uses: actions/upload-artifact@v7
+        with:
+          name: handbuch
+          path: docs/handbuch
+          retention-days: 14
+
+      - name: Ergebnisse bei Fehlern hochladen
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-ergebnisse
+          path: src/bowling.client/node_modules/.tmp/e2e/results
+          retention-days: 7

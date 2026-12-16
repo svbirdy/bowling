@@ -15,6 +15,23 @@
 - Nach Änderungen an Oberfläche oder Farben `npm run test:a11y` ausführen. Verstöße in der App beheben, Regeln im
   Test nicht abschalten.
 
+## Anwenderhandbuch (docs/handbuch → GitHub-Wiki)
+
+- `docs/handbuch/*.md` ist das Handbuch für Anwender (Vereinsmitglieder, keine Entwickler), Anrede
+  („ihr“), Beschriftungen der Oberfläche **fett** und wörtlich wie in der App. Das Wiki ist nur eine Kopie: Der Workflow
+  „Wiki“ überträgt das Handbuch nach jedem erfolgreichen Lauf von „Handbuch“ auf main. Nie im Wiki direkt bearbeiten.
+- Jede Änderung, die Anwender sehen oder die anders rechnet (Seiten, Beschriftungen, Abläufe, Statistik-Definitionen,
+  Meilensteine), passt im selben Commit die betroffenen Handbuchseiten an. Der Job „Handbuch“
+  (`scripts/handbuch-pruefen.mjs`) schlägt fehl, wenn sich `src/bowling.client/src` oder `src/Bowling.Server/Domain`
+  ändern, `docs/handbuch` aber nicht. Ändert sich für Anwender wirklich nichts (Umbau, Tests, Farbton), steht in der
+  Commit-Nachricht eine eigene Zeile `Handbuch: unverändert`.
+- Bildschirmfotos werden nicht eingecheckt: `npm run handbuch:bilder` (in `src/bowling.client`, Playwright aus den
+  kleinen Demodaten) schreibt sie nach `docs/handbuch/bilder`. Welche es gibt, legt `e2e/handbuch.e2e.ts` fest. Der Typ
+  verlangt dort Bilder je Route aus `router.ts` und je Statistik-Reiter: Eine neue Route oder ein neuer Reiter braucht
+  dort ein Bild und im Handbuch einen Abschnitt, der es einbindet. Der Test prüft auch Seitenverweise und `_Sidebar.md`.
+- Seiten verlinken einander als `Name.md` (im Wiki wird daraus `Name`), Bilder als `bilder/name.png`. Eine neue Seite
+  gehört in `_Sidebar.md` und in den Typ `Seite` in `e2e/handbuch.e2e.ts`.
+
 ## Farben
 
 - Alle Farbwerte stehen in `src/bowling.client/src/lib/colors.ts`. Komponenten und CSS verwenden nur diese Tokens
