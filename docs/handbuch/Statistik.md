@@ -68,10 +68,11 @@ Wo werden Punkte liegen gelassen? Für alle Spieler zusammen oder einzelne:
 ![Statistik: Teams](bilder/statistik-teams.png)
 
 - **Teamschnitt:** Schnitt aller Spielzettel der Teammitglieder (Balken), dazu der Schnitt der einzelnen Mitglieder
-  (Punkte).
-- **Verlauf:** Teamschnitt je Spieltag für ausgewählte Teams.
+  (Punkte). Bei mehr als 15 Teams zunächst nur die besten 15, **Alle … anzeigen** zeigt alle.
+- **Verlauf:** Teamschnitt ausgewählter Teams, wahlweise **Je Spieltag** oder als **Monatsschnitt** (über mehr als
+  drei Jahre **Quartalsschnitt**, wie bei der Formkurve). Über mehr als zwei Jahre beginnt der Verlauf mit dem Schnitt.
 - **Teamtabelle:** Spieler, Spielzettel, Schnitt, bestes Spiel, Strikes und Spares je Spiel sowie die Bilanz in
-  Spielen gegen andere Teams.
+  Spielen gegen andere Teams. Ab 16 Teams mit Suche und zunächst nur den besten.
 
 Gezählt wird nach der **aktuellen** Teamzugehörigkeit: Wechselt ein Spieler das Team, zählen auch seine früheren
 Spiele für das neue Team. Spieler ohne Team fehlen hier. Teams legt ihr unter [Spieler und Teams](Spieler-und-Teams.md#teams) an.

@@ -2,7 +2,19 @@ import { useMemo, useState } from 'react'
 import { Chart, Line } from 'react-chartjs-2'
 import type { ChartData, ChartOptions, Plugin } from 'chart.js'
 import { formatDate, formatNumber, formatPercent } from '../lib/format.ts'
-import { formatShortDate, MANY_POINTS } from '../lib/charts.ts'
+import {
+  formatQuarter,
+  formatShortDate,
+  formatShortPeriod,
+  type Granularity,
+  MANY_MONTHS,
+  MANY_POINTS,
+  monthsBetween,
+  periodAverages,
+  periodsBetween,
+  QUARTERS_FROM_MONTHS,
+} from '../lib/charts.ts'
+import { formatPeriod } from '../lib/gameMonths.ts'
 import type { TeamStats } from '../lib/types.ts'
 import { CHART_THEMES } from '../lib/colors.ts'
 import { currentTheme, useChartColors } from '../lib/theme.ts'
@@ -13,6 +25,9 @@ const ROW_HEIGHT = 60
 
 /** Vorauswahl im Verlauf, wenn es mehr Teams als Farben gibt (die besten) */
 const DEFAULT_TEAMS = 4
+
+/** So viele Teams zeigt der Teamschnitt zunächst (die besten); die übrigen über „Alle anzeigen“ */
+const MAX_TEAMS = 15
 
 
 interface Props {
@@ -40,13 +55,19 @@ export function TeamComparison({ teams }: Props) {
       ) : (
         <div className="empty">Noch keine abgeschlossenen Spiele von Spielern mit Team.</div>
       )}
-      <TeamTable teams={teams} colors={colors} />
+      {/* Viele Teams: Suche und zunächst nur die besten, wie die Spielertabelle der Übersicht */}
+      <PlayerFilter items={teams} name={(t) => t.teamName} label="Team suchen" limit={MAX_TEAMS}>
+        {(rows) => <TeamTable rows={rows} all={teams} colors={colors} />}
+      </PlayerFilter>
     </div>
   )
 }
 
-function TeamAverageChart({ teams, colors }: { teams: TeamStats[]; colors: Map<number, string> }) {
+function TeamAverageChart({ teams: all, colors }: { teams: TeamStats[]; colors: Map<number, string> }) {
   const palette = useChartColors()
+  // Viele Teams: zunächst nur die besten, sonst wird das Diagramm meterlang und die Namen an den Punkten überlappen.
+  const [showAll, setShowAll] = useState(false)
+  const teams = useMemo(() => (showAll ? all : all.slice(0, MAX_TEAMS)), [all, showAll])
   const chart = useMemo(() => {
     const labels = teams.map((t) => t.teamName)
     const members = teams.flatMap((t) =>
@@ -121,8 +142,16 @@ function TeamAverageChart({ teams, colors }: { teams: TeamStats[]; colors: Map<n
       <div className="chart-header">
         <div>
           <h2>Teamschnitt</h2>
-          <span className="muted small">Balken: Schnitt aller Spielzettel des Teams · Punkte: Schnitt der einzelnen Mitglieder</span>
+          <span className="muted small">
+            Balken: Schnitt aller Spielzettel des Teams · Punkte: Schnitt der einzelnen Mitglieder
+            {all.length > MAX_TEAMS && !showAll && ` · die besten ${MAX_TEAMS} von ${all.length} Teams`}
+          </span>
         </div>
+        {all.length > MAX_TEAMS && (
+          <button type="button" className="button button--small" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
+            {showAll ? `Nur die besten ${MAX_TEAMS}` : `Alle ${all.length} anzeigen`}
+          </button>
+        )}
       </div>
       <div className="chart-box" style={{ height: teams.length * ROW_HEIGHT + 80 }}>
         <Chart
@@ -144,6 +173,14 @@ function TeamTrendChart({ teams: all, colors: teamColors }: { teams: TeamStats[]
   // dem Platz in der Auswahl. Bei wenigen Teams alle mit fester Teamfarbe und Legende.
   const many = all.length > palette.series.length
   const [slots, setSlots] = useState<Map<number, number> | null>(null)
+  // Über Jahre ist ein Punkt je Spieltag nur noch ein Band: dann Schnitt je Monat bzw. Quartal (nach Spielen gewichtet).
+  const spannedMonths = useMemo(() => {
+    const dates = all.flatMap((t) => t.history.map((h) => h.playedOn)).sort()
+    return dates.length === 0 ? 0 : monthsBetween(dates[0], dates[dates.length - 1]).length
+  }, [all])
+  const granularity: Granularity = spannedMonths > QUARTERS_FROM_MONTHS ? 'quarter' : 'month'
+  const periodLabel = granularity === 'quarter' ? 'Quartal' : 'Monat'
+  const [byPeriod, setByPeriod] = useState(() => spannedMonths > MANY_MONTHS)
   const selection = useMemo(
     () => slots ?? new Map(all.slice(0, DEFAULT_TEAMS).map((t, i) => [t.teamId, i])),
     [slots, all],
@@ -170,23 +207,32 @@ function TeamTrendChart({ teams: all, colors: teamColors }: { teams: TeamStats[]
 
   const chart = useMemo(() => {
     const dates = [...new Set(teams.flatMap((t) => t.history.map((h) => h.playedOn)))].sort()
+    // Punkte der x-Achse: Spieltage oder Monate/Quartale; je Team Schnitt und Zahl der Spiele je Punkt.
+    const keys = !byPeriod ? dates : dates.length === 0 ? [] : periodsBetween(dates[0], dates[dates.length - 1], granularity)
+    const series = teams.map((t) => {
+      const points = byPeriod
+        ? periodAverages(t.history.map((h) => ({ playedOn: h.playedOn, score: h.average, games: h.gamesCompleted })), granularity)
+        : new Map(t.history.map((h) => [h.playedOn, { average: h.average, games: h.gamesCompleted }]))
+      return keys.map((k) => points.get(k) ?? null)
+    })
+    const titles = keys.map(!byPeriod ? formatDate : granularity === 'quarter' ? formatQuarter : formatPeriod)
 
     const data: ChartData<'line', (number | null)[], string> = {
-      labels: dates.map(formatShortDate),
-      datasets: teams.map((t) => {
-        const byDate = new Map(t.history.map((h) => [h.playedOn, h.average]))
+      labels: keys.map(byPeriod ? formatShortPeriod : formatShortDate),
+      datasets: teams.map((t, i) => {
         const color = colors.get(t.teamId)!
         return {
           label: t.teamName,
-          data: dates.map((d) => byDate.get(d) ?? null),
+          data: series[i].map((p) => p?.average ?? null),
           borderColor: color,
           backgroundColor: color,
           borderWidth: 2,
           // Viele Spieltage: Linien ohne Punkte, sonst verschwimmt alles zu einer Fläche.
-          pointRadius: dates.length > MANY_POINTS ? 0 : 4,
+          pointRadius: keys.length > MANY_POINTS ? 0 : byPeriod ? 3 : 4,
           pointHoverRadius: 6,
           pointBorderColor: palette.separator,
-          pointBorderWidth: 2,
+          pointBorderWidth: byPeriod ? 1 : 2,
+          tension: byPeriod ? 0.3 : 0,
           spanGaps: true,
         }
       }),
@@ -207,10 +253,10 @@ function TeamTrendChart({ teams: all, colors: teamColors }: { teams: TeamStats[]
           itemSort: (a, b) => (b.parsed.y ?? 0) - (a.parsed.y ?? 0),
           filter: (item) => item.raw !== null,
           callbacks: {
-            title: (items) => formatDate(dates[items[0]?.dataIndex ?? 0]),
+            title: (items) => titles[items[0]?.dataIndex ?? 0] ?? '',
             label: (item) => {
-              const day = teams[item.datasetIndex].history.find((h) => h.playedOn === dates[item.dataIndex])
-              return ` ${item.dataset.label}: ${formatNumber(item.parsed.y)}${day ? ` (${day.gamesCompleted} ${day.gamesCompleted === 1 ? 'Spiel' : 'Spiele'})` : ''}`
+              const point = series[item.datasetIndex]?.[item.dataIndex]
+              return ` ${item.dataset.label}: ${formatNumber(item.parsed.y)}${point ? ` (${point.games} ${point.games === 1 ? 'Spiel' : 'Spiele'})` : ''}`
             },
           },
         },
@@ -218,14 +264,22 @@ function TeamTrendChart({ teams: all, colors: teamColors }: { teams: TeamStats[]
     }
 
     return { data, options }
-  }, [teams, colors, palette, many])
+  }, [teams, colors, palette, many, byPeriod, granularity])
 
   return (
     <div className="card stack">
       <div className="chart-header">
         <div>
           <h2>Verlauf</h2>
-          <span className="muted small">Teamschnitt je Spieltag</span>
+          <span className="muted small">Teamschnitt je {byPeriod ? periodLabel : 'Spieltag'}</span>
+        </div>
+        <div className="segmented" role="group" aria-label="Darstellung">
+          <button type="button" aria-pressed={!byPeriod} onClick={() => setByPeriod(false)}>
+            Je Spieltag
+          </button>
+          <button type="button" aria-pressed={byPeriod} onClick={() => setByPeriod(true)}>
+            {periodLabel}sschnitt
+          </button>
         </div>
       </div>
       {many && (
@@ -256,7 +310,7 @@ function TeamTrendChart({ teams: all, colors: teamColors }: { teams: TeamStats[]
       )}
       <div className="chart-box chart-box--trend">
         {teams.length > 0 ? (
-          <Line data={chart.data} options={chart.options} aria-label="Teamschnitt je Spieltag" role="img" />
+          <Line data={chart.data} options={chart.options} aria-label={`Teamschnitt je ${byPeriod ? periodLabel : 'Spieltag'}`} role="img" />
         ) : (
           <div className="empty">Wähle oben mindestens ein Team aus.</div>
         )}
@@ -265,7 +319,9 @@ function TeamTrendChart({ teams: all, colors: teamColors }: { teams: TeamStats[]
   )
 }
 
-function TeamTable({ teams, colors }: { teams: TeamStats[]; colors: Map<number, string> }) {
+function TeamTable({ rows, all, colors }: { rows: TeamStats[]; all: TeamStats[]; colors: Map<number, string> }) {
+  // Platz in der ganzen Rangliste, auch wenn nur ein Teil (Suche) angezeigt wird
+  const places = useMemo(() => new Map(all.map((t, i) => [t.teamId, i + 1])), [all])
   return (
     <ScrollTable className="card" label="Teamtabelle">
       <table className="table">
@@ -288,9 +344,9 @@ function TeamTable({ teams, colors }: { teams: TeamStats[]; colors: Map<number, 
           </tr>
         </thead>
         <tbody>
-          {teams.map((t, index) => (
+          {rows.map((t) => (
             <tr key={t.teamId}>
-              <td className="muted">{t.gamesCompleted > 0 ? index + 1 : '–'}</td>
+              <td className="muted">{t.gamesCompleted > 0 ? places.get(t.teamId) : '–'}</td>
               <td>
                 <span className="team-name">
                   <span className="team-name__dot" style={{ background: colors.get(t.teamId) }} />

@@ -17,14 +17,18 @@ Unter **Spieler** verwaltet ihr Spieler und Teams. Ein Klick auf einen Namen öf
 Unter jedem Namen stehen die Zahl der Spiele, wann er zuletzt gespielt hat und sein Team.
 
 Über der Liste gibt es eine Suche, einen Filter nach Team (**Alle Teams**, **Ohne Team** oder ein bestimmtes Team) und
-die Sortierung nach **Name**, **Zuletzt gespielt** oder **Meiste Spiele**. Lange Listen zeigen zunächst 50 Spieler,
-**Weitere … anzeigen** die nächsten.
+die Sortierung nach **Name**, **Zuletzt gespielt** oder **Meiste Spiele**. Haben manche Spieler länger als ein Jahr
+nicht gespielt, kommt ein Filter dazu: **Aktive und ehemalige**, **Aktiv (letzte 12 Monate)** oder
+**Länger nicht gespielt**. Lange Listen zeigen zunächst 50 Spieler, **Weitere … anzeigen** die nächsten.
 
 ## Teams
 
 - **Anlegen:** Name eintragen, **Team anlegen**. Spieler ordnet ihr in der Spielerliste zu.
 - **Umbenennen** und **Löschen** wie bei Spielern. Beim Löschen eines Teams bleiben seine Spieler erhalten, sind dann
   aber keinem Team mehr zugeordnet.
+
+Unter jedem Team stehen die Zahl seiner Spieler und ihre Namen. Ab 16 Teams gibt es eine Suche; die Liste zeigt dann
+zunächst nur einen Teil, **Alle … anzeigen** den Rest.
 
 Teams werden im Reiter [Teams der Statistik](Statistik.md#teams) verglichen und lassen sich beim
 [Erfassen eines Spiels](Spiel-erfassen.md#neues-spiel-anlegen) mit einem Klick komplett hinzufügen.

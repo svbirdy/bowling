@@ -109,17 +109,21 @@ export function periodsBetween(firstIso: string, lastIso: string, granularity: G
   return [...new Set(monthsBetween(firstIso, lastIso).map((m) => periodOf(m, granularity)))]
 }
 
-/** Schnitt je Abschnitt (auf eine Nachkommastelle) und Zahl der Spiele; Abschnitte ohne Spiele fehlen. */
+/**
+ * Schnitt je Abschnitt (auf eine Nachkommastelle) und Zahl der Spiele; Abschnitte ohne Spiele fehlen. Ein Eintrag
+ * mit `games` steht für so viele Spiele mit Schnitt `score` (etwa ein Spieltag eines Teams) und zählt entsprechend.
+ */
 export function periodAverages(
-  entries: { playedOn: string; score: number }[],
+  entries: { playedOn: string; score: number; games?: number }[],
   granularity: Granularity,
 ): Map<string, { average: number; games: number }> {
   const sums = new Map<string, { total: number; games: number }>()
   for (const e of entries) {
     const period = periodOf(e.playedOn, granularity)
     const sum = sums.get(period) ?? { total: 0, games: 0 }
-    sum.total += e.score
-    sum.games++
+    const games = e.games ?? 1
+    sum.total += e.score * games
+    sum.games += games
     sums.set(period, sum)
   }
   return new Map([...sums].map(([period, sum]) => [period, { average: Math.round((sum.total / sum.games) * 10) / 10, games: sum.games }]))

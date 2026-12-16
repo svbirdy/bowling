@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react'
+import { PlayerFilter } from '../components/PlayerFilter.tsx'
+import { activeSince, isActive } from '../lib/activePlayers.ts'
 import { api } from '../lib/api.ts'
 import { formatDate } from '../lib/format.ts'
 import { matchesName } from '../lib/playerSearch.ts'
@@ -90,22 +92,29 @@ export function PlayersPage() {
 
       {teams.data?.length === 0 && <div className="empty">Noch keine Teams angelegt.</div>}
 
-      <ul className="card list">
-        {teamList.map((t) => (
-          <TeamRow
-            key={t.id}
-            team={t}
-            onRename={(newName) => run(() => api.teams.update(t.id, newName))}
-            onDelete={() => {
-              if (teamId === t.id) setTeamId(null)
-              return (
-                confirm(t.players.length > 0 ? `Team ${t.name} löschen? Die Spieler bleiben erhalten, sind dann aber keinem Team mehr zugeordnet.` : `Team ${t.name} löschen?`) &&
-                run(() => api.teams.remove(t.id))
-              )
-            }}
-          />
-        ))}
-      </ul>
+      {/* Viele Teams: Suche und zunächst nur ein Teil der Liste, wie bei den Spielerauswahlen */}
+      <PlayerFilter items={teamList} name={(t) => t.name} label="Team suchen">
+        {(visible) =>
+          visible.length > 0 && (
+            <ul className="card list">
+              {visible.map((t) => (
+                <TeamRow
+                  key={t.id}
+                  team={t}
+                  onRename={(newName) => run(() => api.teams.update(t.id, newName))}
+                  onDelete={() => {
+                    if (teamId === t.id) setTeamId(null)
+                    return (
+                      confirm(t.players.length > 0 ? `Team ${t.name} löschen? Die Spieler bleiben erhalten, sind dann aber keinem Team mehr zugeordnet.` : `Team ${t.name} löschen?`) &&
+                      run(() => api.teams.remove(t.id))
+                    )
+                  }}
+                />
+              ))}
+            </ul>
+          )
+        }
+      </PlayerFilter>
     </section>
   )
 }
@@ -115,6 +124,9 @@ const PAGE_SIZE = 50
 
 /** Teamfilter: alle, ohne Team oder eine Team-ID */
 type TeamFilter = 'all' | 'none' | number
+
+/** Aktivität: alle, in den letzten 12 Monaten gespielt oder länger nicht */
+type ActivityFilter = 'all' | 'active' | 'inactive'
 
 type PlayerSort = 'name' | 'recent' | 'games'
 
@@ -137,19 +149,24 @@ interface PlayerListProps {
 function PlayerList({ players, teams, onRename, onTeamChange, onDelete }: PlayerListProps) {
   const [query, setQuery] = useState('')
   const [team, setTeam] = useState<TeamFilter>('all')
+  const [activity, setActivity] = useState<ActivityFilter>('all')
   const [sort, setSort] = useState<PlayerSort>('name')
+  const since = activeSince()
+  // Den Aktivitätsfilter gibt es erst, wenn manche Spieler länger nicht gespielt haben (über die Jahre Ausgeschiedene).
+  const hasInactive = useMemo(() => players.some((p) => !isActive(p, since)), [players, since])
   const [limit, setLimit] = useState(PAGE_SIZE)
 
   const filtered = useMemo(
     () =>
       players
         .filter((p) => (team === 'all' ? true : team === 'none' ? p.teamId === null : p.teamId === team))
+        .filter((p) => activity === 'all' || isActive(p, since) === (activity === 'active'))
         .filter((p) => matchesName(p.name, query))
         .sort(SORTS[sort].compare),
-    [players, team, query, sort],
+    [players, team, activity, since, query, sort],
   )
   const shown = filtered.slice(0, limit)
-  const filtering = query.trim() !== '' || team !== 'all'
+  const filtering = query.trim() !== '' || team !== 'all' || activity !== 'all'
   // Neue Suche oder neuer Filter: wieder mit der ersten Seite anfangen.
   const reset = () => setLimit(PAGE_SIZE)
 
@@ -184,6 +201,20 @@ function PlayerList({ players, teams, onRename, onTeamChange, onDelete }: Player
               </option>
             ))}
           </select>
+          {hasInactive && (
+            <select
+              aria-label="Nach Aktivität filtern"
+              value={activity}
+              onChange={(e) => {
+                setActivity(e.target.value as ActivityFilter)
+                reset()
+              }}
+            >
+              <option value="all">Aktive und ehemalige</option>
+              <option value="active">Aktiv (letzte 12 Monate)</option>
+              <option value="inactive">Länger nicht gespielt</option>
+            </select>
+          )}
           <select aria-label="Sortieren nach" value={sort} onChange={(e) => setSort(e.target.value as PlayerSort)}>
             {(Object.keys(SORTS) as PlayerSort[]).map((key) => (
               <option key={key} value={key}>
@@ -327,7 +358,9 @@ function TeamRow({ team, onRename, onDelete }: { team: Team; onRename: (name: st
           <div className="grow">
             <strong>{team.name}</strong>
             <div className="muted small">
-              {team.players.length === 0 ? 'Keine Spieler' : team.players.map((p) => p.name).join(', ')}
+              {team.players.length === 0
+                ? 'Keine Spieler'
+                : `${team.players.length} Spieler: ${team.players.map((p) => p.name).join(', ')}`}
             </div>
           </div>
           <button type="button" className="button button--ghost" onClick={() => setEditing(true)}>

@@ -35,6 +35,13 @@ describe('periodAverages', () => {
       ['2025-05', { average: 180, games: 1 }],
     ])
   })
+  it('gewichtet Einträge, die für mehrere Spiele stehen', () => {
+    const days = [
+      { playedOn: '2025-03-05', score: 120, games: 3 },
+      { playedOn: '2025-03-26', score: 160, games: 1 },
+    ]
+    expect(periodAverages(days, 'month').get('2025-03')).toEqual({ average: 130, games: 4 })
+  })
   it('mittelt je Quartal', () => {
     expect([...periodAverages(entries, 'quarter')]).toEqual([
       ['2025-Q1', { average: 125.5, games: 2 }],

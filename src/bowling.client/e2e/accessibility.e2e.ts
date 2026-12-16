@@ -82,6 +82,15 @@ const pages: Record<Route['name'], PageUnderTest[]> = {
         await page.getByRole('combobox', { name: 'Sortieren nach' }).selectOption({ label: 'Sortiert nach Zuletzt gespielt' })
       },
     },
+    {
+      name: 'Spieler, ehemalige und alle Teams',
+      hash: '#/players',
+      only: 'large',
+      prepare: async (page) => {
+        await page.getByRole('combobox', { name: 'Nach Aktivität filtern' }).selectOption({ label: 'Länger nicht gespielt' })
+        await expand(page, /^Alle \d+ anzeigen$/)
+      },
+    },
   ],
   player: [
     {
@@ -100,6 +109,17 @@ const pages: Record<Route['name'], PageUnderTest[]> = {
         const all = /^Alle \d+ anzeigen$/
         await expect(page.getByRole('button', { name: all })).toHaveCount(4)
         for (let i = 0; i < 4; i++) await expand(page, all)
+      },
+    },
+    {
+      name: 'Statistik: teams, alle Teams aufgeklappt',
+      hash: `#${STATS_PATHS.teams}`,
+      only: 'large',
+      prepare: async (page) => {
+        // Teamschnitt, Verlauf und Tabelle: jede Liste ganz zeigen.
+        const all = /^Alle \d+ anzeigen$/
+        await expect(page.getByRole('button', { name: all })).toHaveCount(3)
+        for (let i = 0; i < 3; i++) await expand(page, all)
       },
     },
     {
