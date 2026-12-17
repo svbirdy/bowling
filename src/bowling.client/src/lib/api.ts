@@ -1,4 +1,4 @@
-import createClient from 'openapi-fetch'
+import createClient from 'openapi-typesafe-fetch'
 import type { paths } from './api-schema'
 import type { DateRange } from './dateRange.ts'
 import type { GameMonth, SaveGameRequest, ScoreHistoryEntry, ScoreHistoryPage, ScoreHistoryWirePage, ServerChange } from './types.ts'
