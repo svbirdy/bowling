@@ -9,5 +9,21 @@
   },
   "enabledPlugins": {
     "typescript-7-lsp@bowling": true
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/oxlint-datei.mjs"],
+            "timeout": 30,
+            "statusMessage": "Oxlint prüft die Datei"
+          }
+        ]
+      }
+    ]
   }
 }

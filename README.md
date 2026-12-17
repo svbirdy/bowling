@@ -76,6 +76,11 @@ offizielle Plugin `typescript-lsp` passt nicht: Es braucht `tsserver.js`, das es
   Von Hand: `claude plugin install typescript-7-lsp@bowling --scope project`. Meldet das „hasn't been added“, einmal
   eine Sitzung im Repo starten (oder `CLAUDE_CODE_SYNC_PLUGIN_INSTALL=1 claude -p /usage`), dann erneut installieren.
 - Nach Änderungen am Plugin: `claude plugin validate .claude/plugins` und `claude plugin marketplace update bowling`.
+- Lint-Warnungen kennt der Sprachserver nicht. Dafür steht in `.claude/settings.json` ein Hook: Nach jeder Änderung von
+  Claude an einer Datei unter `src/bowling.client` läuft Oxlint auf diese eine Datei (`.claude/hooks/oxlint-datei.mjs`,
+  dieselben Regeln wie `npm run lint`). Funde bekommt Claude sofort zurück. Ansehen lässt er sich in Claude Code über
+  `/hooks`. Wer ihn für sich nicht will, setzt `"disableAllHooks": true` in `.claude/settings.local.json` (schaltet alle
+  Hooks ab).
 
 **GitHub Actions** prüft bei jedem Push auf `main` und bei Pull Requests: „Tests“ (xUnit, Vitest), „Barrierefreiheit“
 (axe auf allen Seiten), „Build“ (`npm run lint` mit Warnungen als Fehler, `dotnet publish -c Release`, Abgleich von Regelsatz und Jobnamen)
