@@ -9,5 +9,7 @@
     "src/bowling.client/dist": true,
     "artifacts": true
   },
-  "editor.formatOnSave": false
+  "editor.formatOnSave": false,
+  "js/ts.tsdk.path": "src/bowling.client/node_modules/typescript",
+  "js/ts.experimental.useTsgo": true
 }
