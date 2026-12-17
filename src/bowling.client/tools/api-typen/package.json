@@ -1,0 +1,10 @@
+{
+  "name": "api-typen",
+  "private": true,
+  "description": "Erzeugt src/lib/api-schema.d.ts aus openapi.json. Eigener Ordner, weil openapi-typescript die Compiler-API von TypeScript 5 braucht; die App baut mit TypeScript 7.",
+  "type": "module",
+  "devDependencies": {
+    "openapi-typescript": "7.13.0",
+    "typescript": "5.9.3"
+  }
+}

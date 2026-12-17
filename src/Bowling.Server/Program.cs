@@ -23,7 +23,14 @@ builder.Services.AddSingleton<FrameStatsCache>();
 builder.Services.AddSingleton<PlayerStatsCache>();
 builder.Services.AddSingleton<TeamStatsCache>();
 builder.Services.AddProblemDetails();
-builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase);
+builder.Services.ConfigureHttpJsonOptions(o =>
+{
+    o.SerializerOptions.PropertyNamingPolicy = System.Text.Json.JsonNamingPolicy.CamelCase;
+    // Zahlen nur als Zahlen: Sonst beschreibt das OpenAPI-Dokument jede Zahl auch als Text (integer | string).
+    o.SerializerOptions.NumberHandling = System.Text.Json.Serialization.JsonNumberHandling.Strict;
+});
+// OpenAPI-Dokument unter /openapi/v1.json. Daraus entstehen die TypeScript-Typen des Clients (npm run api:typen).
+builder.Services.AddOpenApi();
 // Antworten komprimieren (Brotli/gzip): Die Ergebnis-Historie über viele Jahre schrumpft auf etwa ein Zehntel, was im
 // WLAN des Vereins den Unterschied macht. Der Live-Kanal (text/event-stream) bleibt unkomprimiert, sonst käme jede
 // Änderung erst gepuffert an.
@@ -80,6 +87,7 @@ if (!app.Environment.IsDevelopment())
 }
 
 // --- API ---
+app.MapOpenApi();
 var api = app.MapGroup("/api");
 api.MapInfoAndStatsEndpoints();
 api.MapPlayerEndpoints();

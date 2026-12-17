@@ -64,3 +64,51 @@ describe('api.games.months', () => {
     await expect(api.games.months()).resolves.toHaveLength(1)
   })
 })
+
+describe('Fehlerantworten', () => {
+  const fetchMock = vi.fn<typeof fetch>()
+
+  beforeEach(() => {
+    fetchMock.mockReset()
+    vi.stubGlobal('fetch', fetchMock)
+  })
+
+  afterEach(() => vi.unstubAllGlobals())
+
+  const json = (status: number, body: unknown) =>
+    new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+
+  it('meldet bei 400 die erste Feldmeldung und behält alle Feldfehler', async () => {
+    fetchMock.mockResolvedValueOnce(json(400, { title: 'One or more validation errors occurred.', errors: { name: ['Bitte einen Namen angeben.'] } }))
+    await expect(api.players.create('')).rejects.toMatchObject({
+      status: 400,
+      message: 'Bitte einen Namen angeben.',
+      fieldErrors: { name: ['Bitte einen Namen angeben.'] },
+    })
+  })
+
+  it('nimmt bei 409 den Text des Servers als Meldung und das aktuelle Spiel als Body', async () => {
+    fetchMock.mockResolvedValueOnce(json(409, 'Ein Spieler namens „Anna“ existiert bereits.'))
+    await expect(api.players.create('Anna')).rejects.toMatchObject({ status: 409, message: 'Ein Spieler namens „Anna“ existiert bereits.' })
+
+    const current = { id: 7, playedOn: '2026-01-02', entries: [] }
+    fetchMock.mockResolvedValueOnce(json(409, current))
+    await expect(api.games.update(7, { playedOn: '2026-01-02', location: null, notes: null, entries: [] })).rejects.toMatchObject({ status: 409, body: current })
+  })
+
+  it('meldet einen nicht erreichbaren Server und eine leere Fehlerantwort verständlich', async () => {
+    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    await expect(api.players.list()).rejects.toMatchObject({ status: 0, message: 'Der Server ist nicht erreichbar. Läuft das Backend?' })
+
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 404, statusText: 'Not Found' }))
+    await expect(api.games.get(1)).rejects.toMatchObject({ status: 404, message: 'Fehler 404: Not Found' })
+  })
+
+  it('schickt die Tab-Kennung mit und lässt leere Parameter weg', async () => {
+    fetchMock.mockResolvedValueOnce(json(200, []))
+    await api.stats({ from: '2026-01-01', to: '' })
+    const request = fetchMock.mock.calls[0][0] as Request
+    expect(new URL(request.url).pathname + new URL(request.url).search).toBe('/api/stats?from=2026-01-01')
+    expect(request.headers.get('X-Client-Id')).toBeTruthy()
+  })
+})

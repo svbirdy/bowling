@@ -50,3 +50,7 @@ jobs:
 
       - name: Tests ausführen
         run: npm test
+
+      # api-schema.d.ts passt zu openapi.json (dass openapi.json zum Server passt, prüft der Backend-Test OpenApiDocumentTests).
+      - name: API-Typen prüfen
+        run: npm run api:pruefen

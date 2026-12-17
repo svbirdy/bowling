@@ -1,6 +1,7 @@
 namespace Bowling.Server.Domain;
 
 /// <summary>Summen für eine Frame-Nummer (1–10) über mehrere Spiele.</summary>
+/// <param name="Number">Frame-Nummer 1–10.</param>
 /// <param name="ScoreSum">Summe der Frame-Punkte inkl. Bonus.</param>
 /// <param name="Strikes">Frames, die mit einem Strike begonnen wurden.</param>
 /// <param name="Spares">Frames, in denen mit dem zweiten Wurf abgeräumt wurde.</param>
