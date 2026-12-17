@@ -5,9 +5,12 @@ import { PlayerFilter } from '../components/PlayerFilter.tsx'
 import { ScoreSheet } from '../components/ScoreSheet.tsx'
 import { api, ApiError, onDataChanged } from '../lib/api.ts'
 import { today } from '../lib/format.ts'
+import { isNewerStamp, mergeDrafts, toDraft, type Draft, type Participant } from '../lib/gameDraft.ts'
+import { liveConnectionSuspect, useDataChanges, useLiveStatus } from '../lib/liveUpdates.ts'
 import { navigate } from '../lib/router.ts'
 import { SEARCH_FROM } from '../lib/playerSearch.ts'
 import { inputToPins, scoreGame } from '../lib/scoring.ts'
+import { nextUp } from '../lib/turn.ts'
 import type { Game, Player } from '../lib/types.ts'
 import { useAsync } from '../lib/useAsync.ts'
 
@@ -16,32 +19,26 @@ interface Props {
   gameId?: number
 }
 
-interface Participant {
-  playerId: number
-  name: string
-  rolls: number[]
-}
-
-interface Draft {
-  playedOn: string
-  location: string
-  notes: string
-  participants: Participant[]
-}
-
 const emptyDraft = (): Draft => ({ playedOn: today(), location: '', notes: '', participants: [] })
-
-function toDraft(game: Game): Draft {
-  return {
-    playedOn: game.playedOn,
-    location: game.location ?? '',
-    notes: game.notes ?? '',
-    participants: game.entries.map((e) => ({ playerId: e.playerId, name: e.playerName, rolls: [...e.rolls] })),
-  }
-}
 
 /** So lange nach der letzten Änderung wird gewartet, bevor ein bestehendes Spiel automatisch gespeichert wird. */
 export const AUTOSAVE_DELAY_MS = 700
+
+/** Scheitert das Speichern vorübergehend (kein Netz, Server nicht erreichbar), so oft wird es von selbst wiederholt. */
+export const SAVE_RETRY_MS = 5000
+
+/** Wer laut den Würfen am Zug ist */
+const whoseTurn = (participants: Participant[]) => nextUp(participants.map((p) => ({ playerId: p.playerId, state: scoreGame(p.rolls) })))
+
+/**
+ * Wer nach einer Änderung von einem anderen Gerät ausgewählt ist: der Spieler am Zug (alle Geräte zeigen dasselbe).
+ * Hat jemand hier einen Spieler selbst gewählt (`chosen`: zum Eintragen auf eigenem Gerät, zum Korrigieren), bleibt
+ * der ausgewählt, solange er noch nicht fertig ist.
+ */
+function nextActive(current: number | null, chosen: boolean, after: Participant[]): number | null {
+  const stays = chosen && after.some((p) => p.playerId === current && !scoreGame(p.rolls).isComplete)
+  return stays ? current : (whoseTurn(after) ?? after[0]?.playerId ?? null)
+}
 
 /** Alle Spieler fertig: Das Spiel ist abgeschlossen und öffnet schreibgeschützt. */
 const isFinished = (game: Game) => game.entries.length > 0 && game.entries.every((e) => e.isComplete)
@@ -57,6 +54,9 @@ export function GameEditorPage({ gameId }: Props) {
   const [savedJson, setSavedJson] = useState(() => JSON.stringify(emptyDraft()))
   const [loading, setLoading] = useState(gameId !== undefined)
   const [activeId, setActiveId] = useState<number | null>(null)
+  // Der aktive Spieler wurde hier selbst gewählt (Spielzettel angetippt, Rückgängig) und folgt nicht dem Spieler am Zug,
+  // bis die Eingabe nach einem Frame von selbst weiterwechselt.
+  const chosen = useRef(false)
   const [autoAdvance, setAutoAdvance] = useState(true)
   // Abgeschlossene Spiele öffnen schreibgeschützt (sie werden oft aus den Statistiken heraus angesehen, ein
   // versehentlicher Tastendruck würde sonst sofort gespeichert). „Bearbeiten“ gibt sie für Korrekturen frei.
@@ -67,7 +67,7 @@ export function GameEditorPage({ gameId }: Props) {
   const [notice, setNotice] = useState<string | null>(null)
   // Stand des Spiels auf dem Server, auf dem der Entwurf beruht (für die Konfliktprüfung beim Speichern)
   const [version, setVersion] = useState<string | null>(null)
-  // Beim Speichern festgestellt: Ein anderes Gerät hat das Spiel inzwischen geändert – das ist dessen Fassung.
+  // Ein anderes Gerät hat dieselbe Stelle anders geändert (ließ sich nicht zusammenführen) – das ist dessen Fassung.
   const [conflict, setConflict] = useState<Game | null>(null)
   // Spieler-IDs der zuletzt eingetragenen Würfe: Rückgängig nimmt immer den letzten Wurf zurück,
   // auch wenn danach automatisch zum nächsten Spieler gewechselt wurde.
@@ -86,8 +86,11 @@ export function GameEditorPage({ gameId }: Props) {
   // Auf einem anderen Gerät gelöscht: nichts mehr automatisch speichern.
   const [gone, setGone] = useState(false)
   const removed = useRef(false)
-  // Entwurf, dessen automatisches Speichern fehlgeschlagen ist (wird erst nach der nächsten Änderung neu versucht)
+  // Entwurf, dessen automatisches Speichern fehlgeschlagen ist. Er wird nicht im Takt der Eingabe neu gesendet, sondern
+  // nach der nächsten Änderung, mit „Erneut speichern“ und bei vorübergehenden Fehlern (`retryable`) von selbst: sobald
+  // Netz oder Live-Verbindung zurück sind, sonst alle SAVE_RETRY_MS.
   const [failedJson, setFailedJson] = useState<string | null>(null)
+  const [retryable, setRetryable] = useState(false)
 
   const dirty = JSON.stringify(draft) !== savedJson
   const states = useMemo(() => new Map(draft.participants.map((p) => [p.playerId, scoreGame(p.rolls)])), [draft.participants])
@@ -106,28 +109,47 @@ export function GameEditorPage({ gameId }: Props) {
   })
 
   /**
-   * Übernimmt den Stand des Servers; ungespeicherte Änderungen gehen verloren. Mit `keepActive` bleibt der gewählte
-   * Spieler aktiv, solange er noch nicht fertig ist (Aktualisierung durch ein anderes Gerät).
+   * Setzt den Entwurf auf einen neuen Stand des Servers. `shown` ist, was angezeigt wird: der Stand selbst oder er
+   * samt den eigenen, noch nicht gespeicherten Änderungen (die dann automatisch nachgespeichert werden).
    */
-  const adopt = (game: Game, keepActive = false) => {
-    const loaded = toDraft(game)
-    const json = JSON.stringify(loaded)
-    latest.current = { draft: loaded, savedJson: json, version: game.updatedAtUtc }
-    setDraft(loaded)
+  const rebase = (game: Game, shown: Draft) => {
+    const json = JSON.stringify(toDraft(game))
+    latest.current = { draft: shown, savedJson: json, version: game.updatedAtUtc }
+    setDraft(shown)
     setSavedJson(json)
     setVersion(game.updatedAtUtc)
     setConflict(null)
+    setFailedJson(null)
+    const keep = chosen.current
+    setActiveId((current) => nextActive(current, keep, shown.participants))
+  }
+
+  /** Übernimmt den Stand des Servers; ungespeicherte Änderungen gehen verloren. */
+  const adopt = (game: Game) => {
+    rebase(game, toDraft(game))
     setHistory([])
-    const firstOpen = loaded.participants.find((p) => !scoreGame(p.rolls).isComplete)?.playerId ?? loaded.participants[0]?.playerId ?? null
-    setActiveId((current) => {
-      const stays = keepActive && loaded.participants.some((p) => p.playerId === current && !scoreGame(p.rolls).isComplete)
-      return stays ? current : firstOpen
-    })
   }
 
   /**
-   * Holt das Spiel nach einer Änderung auf einem anderen Gerät. Ohne eigene ungespeicherte Änderungen wird es
-   * übernommen, sonst als Konflikt angezeigt. Läuft gerade ein Speichern, folgt das Nachladen danach.
+   * Ein anderes Gerät hat das Spiel geändert (neuer Stand `game`). Eigene, noch nicht gespeicherte Änderungen werden
+   * damit zusammengeführt; nur wenn beide dieselbe Stelle verschieden geändert haben, entscheidet der Nutzer.
+   */
+  const receive = (game: Game) => {
+    const current = latest.current
+    const merged = mergeDrafts(JSON.parse(current.savedJson) as Draft, current.draft, toDraft(game))
+    if (!merged) {
+      setConflict(game)
+      return
+    }
+    rebase(game, merged)
+    // Rückgängig bleibt bei den eigenen Würfen, soweit es die Spieler noch gibt
+    setHistory((h) => h.filter((id) => merged.participants.some((p) => p.playerId === id)))
+  }
+
+  /**
+   * Holt das Spiel nach einer Änderung auf einem anderen Gerät. Ein älterer Stand als der bekannte (Antworten, die sich
+   * überholt haben, oder das eigene Speichern war schneller) wird übergangen. Läuft gerade ein Speichern, folgt das
+   * Nachladen danach.
    */
   const refresh = async () => {
     if (gameId === undefined) return
@@ -137,14 +159,11 @@ export function GameEditorPage({ gameId }: Props) {
     }
     try {
       const game = await api.games.get(gameId)
-      const current = latest.current
-      if (game.updatedAtUtc === current.version) return
       if (saveInFlight.current) {
         refreshAfterSave.current = true
         return
       }
-      if (JSON.stringify(current.draft) === current.savedJson) adopt(game, true)
-      else setConflict(game)
+      if (isNewerStamp(game.updatedAtUtc, latest.current.version)) receive(game)
     } catch (e) {
       if (e instanceof ApiError && e.status === 404) setGone(true)
     }
@@ -168,6 +187,32 @@ export function GameEditorPage({ gameId }: Props) {
     }
   }, [gameId])
 
+  // Steht die Live-Verbindung erst nach dem Laden (langsames Netz, Handy wacht auf), einmal abgleichen: Was in der
+  // Zwischenzeit auf anderen Geräten geändert wurde, käme sonst erst mit der nächsten Änderung. (Nach einer
+  // Unterbrechung meldet liveUpdates zusätzlich ein resync.)
+  const liveStatus = useLiveStatus()
+  const wasLive = useRef(liveStatus === 'live')
+  useEffect(() => {
+    const live = liveStatus === 'live'
+    if (live && !wasLive.current) {
+      void actions.current?.refresh()
+      setFailedJson(null) // Verbindung wieder da: Fehlgeschlagenes gleich nachspeichern
+    }
+    wasLive.current = live
+  }, [liveStatus])
+
+  // Vorübergehend fehlgeschlagenes Speichern wiederholen: sofort, wenn der Browser wieder Netz meldet, sonst im Takt.
+  useEffect(() => {
+    if (failedJson === null || !retryable) return
+    const retry = () => setFailedJson(null)
+    const timer = setTimeout(retry, SAVE_RETRY_MS)
+    window.addEventListener('online', retry)
+    return () => {
+      clearTimeout(timer)
+      window.removeEventListener('online', retry)
+    }
+  }, [failedJson, retryable])
+
   // Änderungen anderer Geräte an diesem Spiel übernehmen
   useEffect(() => {
     if (gameId === undefined) return
@@ -175,10 +220,23 @@ export function GameEditorPage({ gameId }: Props) {
       if (change.source === 'resync') void actions.current?.refresh()
       else if (change.source === 'remote' && change.entity === 'game' && change.id === gameId) {
         if (change.action === 'deleted') setGone(true)
-        else if (change.updatedAtUtc !== latest.current.version) void actions.current?.refresh()
+        else if (!change.updatedAtUtc || isNewerStamp(change.updatedAtUtc, latest.current.version)) void actions.current?.refresh()
       }
     })
   }, [gameId])
+
+  // Spieler, die auf anderen Geräten angelegt, umbenannt oder gelöscht wurden. Ein gelöschter Spieler kann in keinem
+  // gespeicherten Spiel stehen; war er hier gerade erst hinzugefügt (ohne Würfe), fällt er wieder heraus.
+  useDataChanges((change) => {
+    if (change.source === 'resync' || (change.source === 'remote' && change.entity === 'player')) players.reload()
+    if (change.source === 'remote' && change.entity === 'player' && change.action === 'deleted') {
+      setDraft((d) =>
+        d.participants.some((p) => p.playerId === change.id && p.rolls.length === 0)
+          ? { ...d, participants: d.participants.filter((p) => p.playerId !== change.id) }
+          : d,
+      )
+    }
+  })
 
   // Warnung beim Verlassen mit ungespeicherten Änderungen
   useEffect(() => {
@@ -202,17 +260,13 @@ export function GameEditorPage({ gameId }: Props) {
     setHistory((h) => [...h, active.playerId])
     setNotice(null)
 
-    // Nach einem abgeschlossenen Frame zum nächsten Spieler wechseln, der noch nicht fertig ist.
+    // Nach einem abgeschlossenen Frame zum Spieler wechseln, der laut den Würfen dran ist (wie auf anderen Geräten).
     const frameFinished = after.isComplete || after.currentFrame > activeState.currentFrame
-    if (autoAdvance && frameFinished && draft.participants.length > 1) {
-      const index = draft.participants.findIndex((p) => p.playerId === active.playerId)
-      for (let step = 1; step <= draft.participants.length; step++) {
-        const candidate = draft.participants[(index + step) % draft.participants.length]
-        const rollsOf = candidate.playerId === active.playerId ? rolls : candidate.rolls
-        if (!scoreGame(rollsOf).isComplete) {
-          setActiveId(candidate.playerId)
-          return
-        }
+    if (autoAdvance && frameFinished) {
+      const next = whoseTurn(draft.participants.map((p) => (p.playerId === active.playerId ? { ...p, rolls } : p)))
+      if (next !== null) {
+        setActiveId(next)
+        chosen.current = false
       }
     }
   }
@@ -229,6 +283,7 @@ export function GameEditorPage({ gameId }: Props) {
     updateRolls(undoTarget.playerId, (rolls) => rolls.slice(0, -1))
     setHistory((h) => (h.at(-1) === undoTarget.playerId ? h.slice(0, -1) : []))
     setActiveId(undoTarget.playerId)
+    chosen.current = true
     setNotice(null)
   }
 
@@ -236,19 +291,20 @@ export function GameEditorPage({ gameId }: Props) {
   // Rückgängig wirkt danach auf ihn statt auf den zuletzt eingetragenen Wurf.
   const select = (playerId: number) => {
     setActiveId(playerId)
+    chosen.current = true
     setHistory([])
   }
 
   const addPlayers = (toAdd: { id: number; name: string }[]) => {
-    setDraft((d) => {
-      const fresh = toAdd.filter(
-        (x, i) => !d.participants.some((p) => p.playerId === x.id) && toAdd.findIndex((y) => y.id === x.id) === i,
-      )
-      return fresh.length === 0
-        ? d
-        : { ...d, participants: [...d.participants, ...fresh.map((x) => ({ playerId: x.id, name: x.name, rolls: [] }))] }
-    })
-    if (toAdd.length > 0) setActiveId((id) => id ?? toAdd[0].id)
+    const fresh = toAdd.filter(
+      (x, i) => !draft.participants.some((p) => p.playerId === x.id) && toAdd.findIndex((y) => y.id === x.id) === i,
+    )
+    if (fresh.length === 0) return
+    const participants = [...draft.participants, ...fresh.map((x) => ({ playerId: x.id, name: x.name, rolls: [] }))]
+    setDraft((d) => ({ ...d, participants }))
+    // Am Zug ist danach, wer laut den Würfen dran ist – wie auf den anderen Geräten, die das neue Spiel empfangen (ein
+    // neuer Spieler ohne Würfe ist dran, bis er aufgeholt hat). Ein hier selbst gewählter Spieler bleibt ausgewählt.
+    if (!chosen.current || activeId === null) setActiveId(whoseTurn(participants) ?? participants[0].playerId)
   }
 
   const removePlayer = (playerId: number) => {
@@ -257,7 +313,10 @@ export function GameEditorPage({ gameId }: Props) {
     const rest = draft.participants.filter((p) => p.playerId !== playerId)
     setDraft((d) => ({ ...d, participants: rest }))
     setHistory((h) => h.filter((id) => id !== playerId))
-    if (activeId === playerId) setActiveId(rest[0]?.playerId ?? null)
+    if (activeId === playerId) {
+      setActiveId(whoseTurn(rest) ?? rest[0]?.playerId ?? null)
+      chosen.current = false
+    }
   }
 
   /**
@@ -297,12 +356,19 @@ export function GameEditorPage({ gameId }: Props) {
       setNotice('Gespeichert.')
       if (gameId === undefined) navigate(`/games/${saved.id}`)
     } catch (e) {
-      if (e instanceof ApiError && e.status === 409 && isGame(e.body)) setConflict(e.body)
+      // Inzwischen anderweitig geändert: zusammenführen, das automatische Speichern versucht es dann erneut.
+      if (e instanceof ApiError && e.status === 409 && isGame(e.body)) receive(e.body)
       else if (e instanceof ApiError && e.status === 404 && gameId !== undefined) setGone(true)
       else {
         setError(e instanceof ApiError || e instanceof Error ? e.message : String(e))
-        // Nicht im Takt wiederholen (z. B. Server nicht erreichbar): erst bei der nächsten Eingabe wieder versuchen.
-        if (auto) setFailedJson(sentJson)
+        if (auto) {
+          setFailedJson(sentJson)
+          // Kein Netz (ApiError mit Status 0), Server nicht erreichbar oder Serverfehler gehen vorüber, abgelehnte
+          // Anfragen (4xx) nicht.
+          setRetryable(!(e instanceof ApiError) || e.status === 0 || e.status >= 500)
+        }
+        // Server nicht erreichbar (auch über einen Proxy): Die Live-Verbindung ist dann wohl ebenso tot.
+        if (!(e instanceof ApiError) || [0, 502, 503, 504].includes(e.status)) liveConnectionSuspect()
       }
     } finally {
       saveInFlight.current = false
@@ -330,14 +396,15 @@ export function GameEditorPage({ gameId }: Props) {
     }
   }
 
-  const canSave = !saving && !gone && draft.participants.length > 0 && !hasInvalid && (dirty || gameId === undefined)
+  // Von Hand gespeichert wird nur ein neues Spiel (das legt es an); bestehende speichern sich selbst.
+  const canCreate = gameId === undefined && !saving && draft.participants.length > 0 && !hasInvalid
 
   // Tastatureingabe für den aktiven Spieler
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') {
         e.preventDefault()
-        if (canSave) void save()
+        if (canCreate) void save()
         return
       }
       const target = e.target as HTMLElement | null
@@ -387,6 +454,8 @@ export function GameEditorPage({ gameId }: Props) {
   if (loading) return <p className="muted">Lade Spiel …</p>
 
   const available = (players.data ?? []).filter((p) => !draft.participants.some((x) => x.playerId === p.id))
+  // Aktuelle Namen (auf einem anderen Gerät umbenannt), sonst die aus dem Spiel
+  const nameOf = (p: Participant) => players.data?.find((x) => x.id === p.playerId)?.name ?? p.name
   const locations = suggestions.data?.locations ?? []
   // Aufstellung des letzten Spiels, nur Spieler, die es noch gibt
   const lastLineup = (suggestions.data?.lastLineup ?? []).filter((e) => (players.data ?? []).some((p) => p.id === e.id))
@@ -405,29 +474,41 @@ export function GameEditorPage({ gameId }: Props) {
               Löschen
             </button>
           )}
-          {locked ? (
+          {locked && (
             <button type="button" className="button button--primary" onClick={() => setLocked(false)} disabled={gone} title="Würfe, Spieler und Angaben korrigieren">
               Bearbeiten
             </button>
-          ) : (
+          )}
+          {gameId === undefined && (
             <button
               type="button"
               className="button button--primary"
               onClick={() => void save()}
-              disabled={!canSave}
-              title={gameId === undefined ? 'Spiel anlegen (Strg+S) – danach wird automatisch gespeichert' : 'Jetzt speichern (Strg+S)'}
+              disabled={!canCreate}
+              title="Spiel anlegen (Strg+S) – danach wird jede Eingabe automatisch gespeichert"
             >
-              {saving ? 'Speichere …' : 'Speichern'}
+              {saving ? 'Lege an …' : 'Spiel anlegen'}
             </button>
           )}
         </div>
       </div>
 
-      {error && <div className="alert">{error}</div>}
+      {error && (
+        <div className="alert stack">
+          <span>{error}</span>
+          {failedJson !== null && (
+            <div className="row row--wrap">
+              <button type="button" className="button" onClick={() => void save({ auto: true })} disabled={saving}>
+                Erneut speichern
+              </button>
+            </div>
+          )}
+        </div>
+      )}
       {gone && (
         <div className="alert stack">
           <span>Dieses Spiel wurde auf einem anderen Gerät gelöscht. Änderungen werden nicht mehr gespeichert.</span>
-          <div className="row">
+          <div className="row row--wrap">
             <button type="button" className="button" onClick={() => navigate('/games')}>
               Zur Spieleliste
             </button>
@@ -437,9 +518,10 @@ export function GameEditorPage({ gameId }: Props) {
       {conflict && !gone && (
         <div className="alert stack">
           <span>
-            Dieses Spiel wurde inzwischen auf einem anderen Gerät geändert. Deine Änderungen sind noch nicht gespeichert.
+            Dieses Spiel wurde gleichzeitig auf einem anderen Gerät an derselben Stelle geändert (etwa die Würfe
+            desselben Spielers oder die Notizen). Deine Änderungen daran sind noch nicht gespeichert.
           </span>
-          <div className="row">
+          <div className="row row--wrap">
             <button type="button" className="button" onClick={() => adopt(conflict)} disabled={saving}>
               Stand vom anderen Gerät laden
             </button>
@@ -495,7 +577,7 @@ export function GameEditorPage({ gameId }: Props) {
             {draft.participants.map((p) => (
               <ScoreSheet
                 key={p.playerId}
-                name={p.name}
+                name={nameOf(p)}
                 state={states.get(p.playerId)!}
                 active={!locked && p.playerId === activeId}
                 onSelect={locked ? undefined : () => select(p.playerId)}
@@ -510,11 +592,11 @@ export function GameEditorPage({ gameId }: Props) {
             <aside className="editor__side">
               <PinPad
                 state={activeState}
-                playerName={active.name}
+                playerName={nameOf(active)}
                 onRoll={roll}
                 onUndo={undo}
                 canUndo={undoTarget !== null}
-                undoLabel={undoTarget && undoTarget.playerId !== active.playerId ? undoTarget.name : undefined}
+                undoLabel={undoTarget && undoTarget.playerId !== active.playerId ? nameOf(undoTarget) : undefined}
               />
               <label className="checkbox">
                 <input type="checkbox" checked={autoAdvance} onChange={(e) => setAutoAdvance(e.target.checked)} />

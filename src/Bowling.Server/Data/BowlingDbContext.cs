@@ -53,8 +53,19 @@ public sealed class GameEntry
     public int Spares { get; set; }
 }
 
-public sealed class BowlingDbContext(DbContextOptions<BowlingDbContext> options) : DbContext(options)
+public sealed class BowlingDbContext : DbContext
 {
+    /// <summary>
+    /// Jedes Speichern läuft in einer eigenen Transaktion, auch wenn es nur ein Befehl ist (EF ließe sie dann weg). Bei
+    /// SQLite heißt das BEGIN IMMEDIATE: Die Schreibsperre wird vorab geholt, gewartet wird höchstens beim COMMIT. Ohne
+    /// Transaktion wird ein einzelner Befehl erst an seinem Ende gespeichert. Trifft er dort auf eine Lesesperre
+    /// (SQLITE_BUSY), setzt Microsoft.Data.Sqlite ihn zurück und führt ihn neu aus. Ein UPDATE mit Concurrency-Token traf
+    /// dann keine Zeile mehr, falls inzwischen ein anderes Gerät gespeichert hatte. EF hatte das „1“ aus dem ersten
+    /// Versuch aber schon gezählt: Erfolg gemeldet, Änderung verloren.
+    /// </summary>
+    public BowlingDbContext(DbContextOptions<BowlingDbContext> options)
+        : base(options) => Database.AutoTransactionBehavior = AutoTransactionBehavior.Always;
+
     public DbSet<Player> Players => Set<Player>();
     public DbSet<Team> Teams => Set<Team>();
     public DbSet<Game> Games => Set<Game>();

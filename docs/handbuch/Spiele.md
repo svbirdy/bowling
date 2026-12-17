@@ -10,9 +10,9 @@ Jeder Abend hat eine Überschrift mit dem Datum. Daneben stehen der Ort, die Zah
 Ergebnisse des Abends. Der **Tagessieger** (🏆) ist, wer an diesem Abend den höchsten Schnitt gespielt hat.
 Spielt ihr an einem Abend auf mehreren Bahnen oder an mehreren Orten, steht der Ort bei jedem Spiel.
 
-Jedes Spiel ist eine Karte mit den Spielern und ihren Punkten. Der Sieger eines fertigen Spiels mit mehreren Spielern
-ist mit 🏆 markiert. Ein Klick auf die Karte öffnet den [Spielzettel](Spiel-erfassen.md#spielzettel).
-Steht bei einem Spieler **läuft**, ist sein Spiel noch nicht fertig.
+Jedes Spiel ist eine Karte mit den Spielern und ihren Punkten; auf dem Handy stehen die Spieler in zwei Spalten. Der
+Sieger eines fertigen Spiels mit mehreren Spielern ist mit 🏆 markiert. Ein Klick auf die Karte (Pfeil **›**) öffnet
+den [Spielzettel](Spiel-erfassen.md#spielzettel). Steht an der Karte **läuft**, ist das Spiel noch nicht fertig.
 
 ## Läuft gerade
 

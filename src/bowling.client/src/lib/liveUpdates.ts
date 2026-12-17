@@ -40,6 +40,18 @@ function setStatus(next: LiveStatus) {
 
 export const getLiveStatus = () => status
 
+/** Baut die laufende Live-Verbindung neu auf (gesetzt von startLiveUpdates). */
+let reconnect: (() => void) | null = null
+
+/**
+ * Eine Anfrage hat den Server nicht erreicht: Dann ist vermutlich auch die Live-Verbindung tot, ohne dass der Browser es
+ * merkt (ein Proxy dazwischen hält sie offen). Statt bis zu LIVE_STALE_AFTER_MS auf den Wächter zu warten, gleich neu
+ * verbinden. Ist der Server wieder da, folgt ein `resync`, und alle Seiten holen nach, was sie verpasst haben.
+ */
+export function liveConnectionSuspect() {
+  reconnect?.()
+}
+
 /** Verbindungsstatus der Live-Updates für die Oberfläche. */
 export function useLiveStatus(): LiveStatus {
   return useSyncExternalStore(
@@ -135,8 +147,15 @@ export function startLiveUpdates(options: LiveUpdateOptions = {}): () => void {
   if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisible)
 
   connect()
+  reconnect = () => {
+    if (stopped || status === 'connecting') return
+    // Gilt die Verbindung gerade als verloren, läuft schon ein Versuch nach RECONNECT_DELAY_MS.
+    if (failed) return
+    connect()
+  }
 
   return () => {
+    reconnect = null
     stopped = true
     clearInterval(watchdog)
     clearTimeout(reconnectTimer)

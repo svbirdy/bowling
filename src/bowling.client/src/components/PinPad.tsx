@@ -59,7 +59,7 @@ export function PinPad({ state, playerName, onRoll, onUndo, canUndo, undoLabel }
         <button type="button" className="button button--ghost" onClick={onUndo} disabled={!canUndo}>
           ↶ Rückgängig{undoLabel ? ` (${undoLabel})` : ''}
         </button>
-        <span className="muted small">Tastatur: 0–9, X, /, -, Rücktaste · Strg+S speichert</span>
+        <span className="muted small">Tastatur: 0–9, X, /, -, Rücktaste</span>
       </div>
     </div>
   )

@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text.Json;
 using Bowling.Server.Endpoints;
 using Bowling.Server.Live;
+using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Bowling.Server.Tests;
@@ -87,6 +88,84 @@ public sealed class LiveUpdateApiTests : IAsyncLifetime
 
         Assert.Single(responses, r => r.StatusCode == HttpStatusCode.OK);
         Assert.Equal(3, responses.Count(r => r.StatusCode == HttpStatusCode.Conflict));
+    }
+
+    [Fact]
+    public async Task Simultaneous_updates_while_the_database_is_being_read_never_lose_a_change()
+    {
+        // Wie im Betrieb: Eine Auswertung liest gerade (hält eine Lesesperre), zwei Geräte ändern dasselbe Spiel vom selben
+        // Stand aus – eines die Notizen, eines die Würfe. Früher lief die Notiz-Änderung ohne Transaktion; an der
+        // Lesesperre setzte SQLite sie zurück und führte sie neu aus, nachdem die andere Änderung gespeichert war. Sie traf
+        // dann keine Zeile mehr, meldete aber trotzdem Erfolg: beide 200, die Notiz verloren.
+        for (var round = 0; round < 5; round++)
+        {
+            var game = await CreateGameAsync();
+            var entry = game.Entries[0];
+
+            await using var reader = new SqliteConnection($"Data Source={_factory.DatabasePath};Pooling=False");
+            await reader.OpenAsync();
+            await using var read = reader.BeginTransaction(deferred: true);
+            await using (var command = reader.CreateCommand())
+            {
+                command.Transaction = read;
+                command.CommandText = "SELECT COUNT(*) FROM Games";
+                await command.ExecuteScalarAsync();
+            }
+
+            var notes = _client.PutAsJsonAsync($"/api/games/{game.Id}", new SaveGameRequest(
+                game.PlayedOn, game.Location, "Notiz", [new SaveGameEntryRequest(entry.PlayerId, entry.Rolls)], game.UpdatedAtUtc));
+            await Task.Delay(100);
+            var rolls = UpdateAsync(game, MoreRolls, game.UpdatedAtUtc);
+            await Task.Delay(300);
+            await read.CommitAsync();
+            var responses = await Task.WhenAll(notes, rolls);
+
+            Assert.Single(responses, r => r.StatusCode == HttpStatusCode.OK);
+            Assert.Single(responses, r => r.StatusCode == HttpStatusCode.Conflict);
+            // Was der Gewinner gemeldet bekam, steht auch so in der Datenbank.
+            var winner = (await responses.Single(r => r.IsSuccessStatusCode).Content.ReadFromJsonAsync<GameDto>())!;
+            var stored = (await _client.GetFromJsonAsync<GameDto>($"/api/games/{game.Id}"))!;
+            Assert.Equal(winner.Notes, stored.Notes);
+            Assert.Equal(winner.Entries[0].Rolls, stored.Entries[0].Rolls);
+            Assert.Equal(winner.UpdatedAtUtc, stored.UpdatedAtUtc);
+        }
+    }
+
+    [Fact]
+    public async Task Simultaneously_created_players_with_the_same_name_get_one_created_and_otherwise_conflict()
+    {
+        for (var round = 0; round < 5; round++)
+        {
+            var name = $"Doppelt {Guid.NewGuid():N}";
+            var responses = await Task.WhenAll(Enumerable.Range(0, 6)
+                .Select(_ => _client.PostAsJsonAsync("/api/players", new SavePlayerRequest(name, null))));
+
+            Assert.Single(responses, r => r.StatusCode == HttpStatusCode.Created);
+            Assert.Equal(5, responses.Count(r => r.StatusCode == HttpStatusCode.Conflict));
+        }
+    }
+
+    [Fact]
+    public async Task Deleting_a_player_while_another_device_adds_him_to_a_game_never_fails_with_a_server_error()
+    {
+        for (var round = 0; round < 10; round++)
+        {
+            var game = await CreateGameAsync();
+            var player = (await (await _client.PostAsJsonAsync("/api/players", new SavePlayerRequest($"Neu {Guid.NewGuid():N}", null)))
+                .Content.ReadFromJsonAsync<PlayerDto>())!;
+            SaveGameEntryRequest[] entries = [new(game.Entries[0].PlayerId, game.Entries[0].Rolls), new(player.Id, [])];
+
+            var add = _client.PutAsJsonAsync($"/api/games/{game.Id}",
+                new SaveGameRequest(game.PlayedOn, game.Location, game.Notes, entries, game.UpdatedAtUtc));
+            var delete = _client.DeleteAsync($"/api/players/{player.Id}");
+            var (added, deleted) = (await add, await delete);
+
+            // Entweder steht er im Spiel und bleibt, oder er ist gelöscht und das Spiel wurde ohne ihn abgelehnt.
+            Assert.True(
+                (added.StatusCode == HttpStatusCode.OK && deleted.StatusCode == HttpStatusCode.Conflict)
+                || (added.StatusCode == HttpStatusCode.BadRequest && deleted.StatusCode == HttpStatusCode.NoContent),
+                $"Spiel {added.StatusCode}, Löschen {deleted.StatusCode}");
+        }
     }
 
     [Fact]

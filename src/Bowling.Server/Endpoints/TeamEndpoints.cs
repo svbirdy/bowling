@@ -29,6 +29,8 @@ public static class TeamEndpoints
             var name = request.Name?.Trim();
             if (PlayerEndpoints.Validate(name) is { } problem) return problem;
 
+            // Prüfen und Schreiben unter der Schreibsperre (siehe BowlingDbContext): Gleichzeitige Anfragen kommen nacheinander dran.
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
             if (await db.Teams.AnyAsync(t => t.Name == name, ct))
             {
                 return TypedResults.Conflict($"Ein Team namens „{name}“ existiert bereits.");
@@ -37,6 +39,7 @@ public static class TeamEndpoints
             var team = new Team { Name = name! };
             db.Teams.Add(team);
             await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
             feed.Publish(http, "team", "created", team.Id, affectsResults: false);
             return TypedResults.Created($"/api/teams/{team.Id}", ToDto(team));
         });
@@ -47,6 +50,8 @@ public static class TeamEndpoints
             var name = request.Name?.Trim();
             if (PlayerEndpoints.Validate(name) is { } problem) return problem;
 
+            // Prüfen und Schreiben unter der Schreibsperre (siehe BowlingDbContext): Gleichzeitige Anfragen kommen nacheinander dran.
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
             var team = await LoadAsync(db, id, ct);
             if (team is null) return TypedResults.NotFound();
 
@@ -57,6 +62,7 @@ public static class TeamEndpoints
 
             team.Name = name!;
             await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
             feed.Publish(http, "team", "updated", id);
             return TypedResults.Ok(ToDto(team));
         });

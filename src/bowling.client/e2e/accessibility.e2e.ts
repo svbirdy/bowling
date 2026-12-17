@@ -16,6 +16,8 @@ type PageUnderTest = {
   url: string | ((request: APIRequestContext) => Promise<string>)
   prepare?: (page: Page) => Promise<void>
   only?: Dataset
+  /** Die Variante zeigt absichtlich einen Hinweis (.alert), etwa einen Konflikt; sonst gilt ein Hinweis als Fehler. */
+  alert?: boolean
 }
 
 /**
@@ -35,6 +37,36 @@ async function finishedGame(request: APIRequestContext) {
   const game = items.find((g) => g.entries.length > 0 && g.entries.every((e) => e.isComplete))
   if (!game) throw new Error('Kein abgeschlossenes Spiel in den Demodaten')
   return `/games/${game.id}`
+}
+
+/** Ein eigenes, laufendes Spiel mit zwei Spielern (für Varianten, die es verändern). */
+async function newRunningGame(request: APIRequestContext) {
+  const [a, b] = (await (await request.get('/api/players')).json()) as { id: number }[]
+  const response = await request.post('/api/games', {
+    data: { playedOn: '2001-01-01', location: 'Konflikt', notes: null, entries: [a, b].map((p) => ({ playerId: p.id, rolls: [] })) },
+  })
+  return `/games/${((await response.json()) as { id: number }).id}`
+}
+
+/**
+ * Konflikt mit einem anderen Gerät: Hier ist ein Wurf eingetragen, aber noch nicht gespeichert. Vorher speichert ein
+ * anderes Gerät einen anderen Wurf für denselben Spieler. Das eigene Speichern wartet, bis das geschehen ist (bei
+ * vielen Daten wäre es sonst manchmal schneller).
+ */
+async function conflictWithOtherDevice(page: Page) {
+  const url = `/api${new URL(page.url()).pathname}`
+  let release = () => {}
+  const otherSaved = new Promise<void>((resolve) => (release = resolve))
+  await page.route('**/api/games/*', async (route) => {
+    if (route.request().method() === 'PUT') await otherSaved
+    await route.continue()
+  })
+  await page.keyboard.press('3')
+  const game = (await (await page.request.get(url)).json()) as { playedOn: string; updatedAtUtc: string; entries: { playerId: number }[] }
+  const entries = game.entries.map((e, i) => ({ playerId: e.playerId, rolls: i === 0 ? [8] : [] }))
+  await page.request.put(url, { data: { playedOn: game.playedOn, location: 'Konflikt', notes: null, entries, expectedUpdatedAtUtc: game.updatedAtUtc } })
+  release()
+  await expect(page.getByText('an derselben Stelle geändert')).toBeVisible()
 }
 
 /**
@@ -70,6 +102,7 @@ const pages: Record<Route['name'], PageUnderTest[]> = {
       url: finishedGame,
       prepare: (page) => page.getByRole('button', { name: 'Bearbeiten', exact: true }).click(),
     },
+    { name: 'Spiel, Konflikt mit einem anderen Gerät', url: newRunningGame, prepare: conflictWithOtherDevice, alert: true },
   ],
   players: [
     { name: 'Spieler', url: '/players' },
@@ -150,15 +183,16 @@ const pages: Record<Route['name'], PageUnderTest[]> = {
 }
 
 /** Wartet, bis die Seite ihre Daten geladen hat („Lade …“ ist weg) und Inhalt zeigt. */
-async function waitUntilLoaded(page: Page) {
+async function waitUntilLoaded(page: Page, alert = false) {
   const main = page.locator('main')
   await expect(main).not.toBeEmpty()
   await expect(main.getByText(/^Lade (?!ältere)/)).toHaveCount(0)
-  await expect(page.locator('.alert')).toHaveCount(0)
+  if (alert) await expect(page.locator('.alert').first()).toBeVisible()
+  else await expect(page.locator('.alert')).toHaveCount(0)
 }
 
-async function expectWcagAA(page: Page) {
-  await waitUntilLoaded(page)
+async function expectWcagAA(page: Page, alert = false) {
+  await waitUntilLoaded(page, alert)
   // Die Anwesenheit springt ans Ende (neueste Abende). Dabei liegt eine Spalte meist halb unter der fixierten
   // Namensspalte, und axe zählt ihre Links als verdeckte, zu kleine Ziele. Wer sie antippen will, scrollt sie frei;
   // geprüft wird darum am Anfang der Tabelle, wo keine Spalte angeschnitten unter den Namen liegt.
@@ -194,7 +228,7 @@ for (const { dataset, suffix } of datasets) {
     // Aufgeklappte Listen mit Hunderten Spielern: axe braucht für so große Seiten länger.
     if (dataset === 'large') test.slow()
 
-    for (const { name, url, prepare, only } of Object.values(pages).flat()) {
+    for (const { name, url, prepare, only, alert } of Object.values(pages).flat()) {
       if (only && only !== dataset) continue
       for (const { colorScheme, label } of schemes) {
         test(`${name} (${label}${suffix}) erfüllt WCAG AA`, async ({ page, request }) => {
@@ -205,7 +239,7 @@ for (const { dataset, suffix } of datasets) {
             await waitUntilLoaded(page)
             await prepare(page)
           }
-          await expectWcagAA(page)
+          await expectWcagAA(page, alert)
         })
       }
     }

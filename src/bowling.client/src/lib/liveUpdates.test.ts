@@ -3,7 +3,7 @@ import type { DataChange } from './api.ts'
 
 vi.mock('./api.ts', () => ({ clientId: 'own-tab', emitDataChanged: () => {}, onDataChanged: () => () => {} }))
 
-const { getLiveStatus, LIVE_STALE_AFTER_MS, startLiveUpdates } = await import('./liveUpdates.ts')
+const { getLiveStatus, LIVE_STALE_AFTER_MS, liveConnectionSuspect, startLiveUpdates } = await import('./liveUpdates.ts')
 
 /** Nachgebildete EventSource: Tests lösen Ereignisse selbst aus. */
 class FakeSource {
@@ -131,5 +131,32 @@ describe('startLiveUpdates', () => {
     vi.advanceTimersByTime(10_000)
     expect(sources).toHaveLength(2)
     expect(sources[0].closed).toBe(true)
+  })
+
+  it('verbindet sofort neu, wenn eine Anfrage den Server nicht erreicht hat, und holt danach nach', () => {
+    sources[0].fire('ready')
+    liveConnectionSuspect()
+    expect(sources).toHaveLength(2)
+    expect(sources[0].closed).toBe(true)
+
+    // Server wieder da: Nach dem erneuten Verbinden holen alle Seiten nach, was sie verpasst haben.
+    sources[1].fire('ready')
+    expect(emitted).toEqual([{ source: 'resync' }])
+  })
+
+  it('verbindet bei einem Verdacht nicht zusätzlich neu, solange schon ein Versuch läuft oder geplant ist', () => {
+    liveConnectionSuspect() // noch beim ersten Verbinden
+    expect(sources).toHaveLength(1)
+
+    sources[0].fire('ready')
+    sources[0].fail(2) // Verbindung verloren, neuer Versuch ist geplant
+    liveConnectionSuspect()
+    expect(sources).toHaveLength(1)
+  })
+
+  it('tut nach dem Beenden nichts mehr', () => {
+    stop()
+    liveConnectionSuspect()
+    expect(sources).toHaveLength(1)
   })
 })

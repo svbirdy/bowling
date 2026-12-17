@@ -163,21 +163,28 @@ public static class GameEndpoints
         group.MapPost("/", async Task<Results<Created<GameDto>, ValidationProblem>> (
             SaveGameRequest request, BowlingDbContext db, ChangeFeed feed, HttpContext http, CancellationToken ct) =>
         {
+            // Prüfen und Schreiben unter der Schreibsperre (siehe BowlingDbContext): Gleichzeitige Anfragen kommen nacheinander dran.
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
             var game = new Game();
             if (await Apply(game, request, db, ct) is { } problem) return problem;
 
             db.Games.Add(game);
             await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
             var saved = await Query(db).FirstAsync(g => g.Id == game.Id, ct);
             feed.Publish(http, "game", "created", saved.Id, saved.UpdatedAtUtc, affectsResults: ResultKey(saved).Length > 0);
             return TypedResults.Created($"/api/games/{game.Id}", ToDto(saved));
         });
 
         // Mit ExpectedUpdatedAtUtc: 409 samt aktuellem Spiel, wenn es inzwischen anderweitig geändert wurde.
-        // Unabhängig davon verhindert das Concurrency-Token, dass zwei gleichzeitige Änderungen einander überschreiben.
+        // Lesen, Prüfen und Schreiben laufen in einer Transaktion, die die Schreibsperre der Datenbank von Anfang an hält
+        // (SQLite: BEGIN IMMEDIATE). Gleichzeitige Änderungen desselben Stands kommen so nacheinander an die Reihe, und
+        // die zweite sieht den neuen Stand. Ohne das gewannen gelegentlich beide, und eine Änderung ging still verloren.
+        // Das Concurrency-Token bleibt als zweite Sicherung.
         group.MapPut("/{id:int}", async Task<Results<Ok<GameDto>, NotFound, ValidationProblem, Conflict<GameDto>>> (
             int id, SaveGameRequest request, BowlingDbContext db, ChangeFeed feed, HttpContext http, CancellationToken ct) =>
         {
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
             var game = await db.Games.Include(g => g.Entries).FirstOrDefaultAsync(g => g.Id == id, ct);
             if (game is null) return TypedResults.NotFound();
 
@@ -193,6 +200,7 @@ public static class GameEndpoints
             try
             {
                 await db.SaveChangesAsync(ct);
+                await transaction.CommitAsync(ct);
             }
             catch (DbUpdateConcurrencyException)
             {

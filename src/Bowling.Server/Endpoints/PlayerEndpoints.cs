@@ -25,6 +25,8 @@ public static class PlayerEndpoints
             var name = request.Name?.Trim();
             if (Validate(name) is { } problem) return problem;
 
+            // Prüfen und Schreiben unter der Schreibsperre (siehe BowlingDbContext): Gleichzeitige Anfragen kommen nacheinander dran.
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
             var team = await FindTeamAsync(db, request.TeamId, ct);
             if (request.TeamId is not null && team is null) return UnknownTeam();
 
@@ -36,6 +38,7 @@ public static class PlayerEndpoints
             var player = new Player { Name = name!, Team = team };
             db.Players.Add(player);
             await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
             feed.Publish(http, "player", "created", player.Id, affectsResults: false);
             return TypedResults.Created($"/api/players/{player.Id}",
                 new PlayerDto(player.Id, player.Name, team?.Id, team?.Name, player.CreatedAtUtc, 0, null));
@@ -47,6 +50,8 @@ public static class PlayerEndpoints
             var name = request.Name?.Trim();
             if (Validate(name) is { } problem) return problem;
 
+            // Prüfen und Schreiben unter der Schreibsperre (siehe BowlingDbContext): Gleichzeitige Anfragen kommen nacheinander dran.
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
             var player = await db.Players.FindAsync([id], ct);
             if (player is null) return TypedResults.NotFound();
 
@@ -61,6 +66,7 @@ public static class PlayerEndpoints
             player.Name = name!;
             player.TeamId = team?.Id;
             await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
             feed.Publish(http, "player", "updated", id);
             var games = await db.GameEntries.CountAsync(e => e.PlayerId == id, ct);
             var lastPlayedOn = await db.GameEntries.Where(e => e.PlayerId == id).MaxAsync(e => (DateOnly?)e.Game.PlayedOn, ct);
@@ -70,6 +76,8 @@ public static class PlayerEndpoints
         group.MapDelete("/{id:int}", async Task<Results<NoContent, NotFound, Conflict<string>>> (
             int id, BowlingDbContext db, ChangeFeed feed, HttpContext http, CancellationToken ct) =>
         {
+            // Prüfen und Schreiben unter der Schreibsperre (siehe BowlingDbContext): Gleichzeitige Anfragen kommen nacheinander dran.
+            await using var transaction = await db.Database.BeginTransactionAsync(ct);
             var player = await db.Players.FindAsync([id], ct);
             if (player is null) return TypedResults.NotFound();
 
@@ -80,6 +88,7 @@ public static class PlayerEndpoints
 
             db.Players.Remove(player);
             await db.SaveChangesAsync(ct);
+            await transaction.CommitAsync(ct);
             feed.Publish(http, "player", "deleted", id);
             return TypedResults.NoContent();
         });

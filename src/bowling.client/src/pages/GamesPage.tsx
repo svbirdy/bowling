@@ -339,12 +339,19 @@ function GameDaySection({ day }: { day: GameDay }) {
 function GameCard({ game, number, showLocation }: { game: Game; number: number; showLocation: boolean }) {
   const complete = game.entries.filter((e) => e.isComplete)
   const best = complete.length > 1 && complete.length === game.entries.length ? Math.max(...complete.map((e) => e.score)) : null
+  const running = isRunning(game)
 
   return (
     <a className="card game-card" href={`/games/${game.id}`}>
       <div className="game-card__head">
-        <strong>Spiel {number}</strong>
-        {showLocation && game.location && <span className="muted">{game.location}</span>}
+        <span className="game-card__title">
+          <strong>Spiel {number}</strong>
+          {showLocation && game.location && <span className="muted">{game.location}</span>}
+        </span>
+        {running && <span className="chip chip--live">läuft</span>}
+        <span className="game-card__open" aria-hidden="true">
+          ›
+        </span>
       </div>
       <ul className="game-card__entries">
         {game.entries.map((e) => (
@@ -353,10 +360,7 @@ function GameCard({ game, number, showLocation }: { game: Game; number: number; 
               {best !== null && e.score === best && <span aria-label="Sieger">🏆 </span>}
               {e.playerName}
             </span>
-            <span className="score">
-              {e.score}
-              {!e.isComplete && <span className="chip chip--live">läuft</span>}
-            </span>
+            <span className="score">{e.score}</span>
           </li>
         ))}
       </ul>

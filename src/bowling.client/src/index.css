@@ -576,17 +576,32 @@ label > textarea {
   transform: translateY(-1px);
 }
 
+/* Kopf: Titel (mit Ort), ggf. „läuft“, rechts ein Pfeil als Zeichen, dass die Karte das Spiel öffnet */
 .game-card__head {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 0.5rem;
 }
 
+.game-card__title {
+  display: flex;
+  flex-direction: column;
+  margin-right: auto;
+}
+
+.game-card__open {
+  font-size: 1.5rem;
+  line-height: 1;
+  color: var(--accent);
+}
+
+/* Spieler zweispaltig, sobald die Karte breit genug ist (auf dem Handy): Karten mit vielen Spielern bleiben kurz */
 .game-card__entries {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
   gap: 0.25rem;
 }
 
