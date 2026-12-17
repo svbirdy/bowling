@@ -1,6 +1,7 @@
 /**
  * Server der Browsertests: je Datenbestand ein eigenes Backend mit frischer Demodatenbank und ein eigener
- * Vite-Dev-Server, auf Ports, die nicht mit Debug (5081/5173) oder Produktiv (5080) kollidieren.
+ * Vite-Server (vite preview, siehe playwright.config.ts), auf Ports, die nicht mit Debug (5081/5173) oder Produktiv
+ * (5080) kollidieren.
  */
 export const DATASETS = {
   /** die kleinen Demodaten (11 Spieler, zweieinhalb Jahre) */

@@ -5,9 +5,12 @@ import { baseUrl, DATASETS, type Dataset } from './e2e/servers.ts'
 
 /*
  * Barrierefreiheitstests (WCAG 2.2 AA) gegen die laufende App: je Datenbestand (wenige und sehr viele Daten) ein eigenes
- * Backend mit frischer Demodatenbank und ein eigener Vite-Dev-Server; Ports in e2e/servers.ts.
+ * Backend mit frischer Demodatenbank und ein eigener Vite-Server (vite preview); Ports in e2e/servers.ts.
  */
 const database = (dataset: Dataset) => fileURLToPath(new URL(`./node_modules/.tmp/e2e/bowling.e2e.${dataset}.db`, import.meta.url))
+
+/** Build der App für die Tests (Modus development), außerhalb von dist/, das dotnet publish übernimmt. */
+const E2E_BUILD = 'node_modules/.tmp/e2e/app'
 
 // Nur im Hauptprozess (nicht in den Workern): Jeder Lauf beginnt mit denselben Demodaten.
 if (!process.env.TEST_WORKER_INDEX) {
@@ -18,6 +21,8 @@ if (!process.env.TEST_WORKER_INDEX) {
 
 /** Erzeugt die Bilder des Handbuchs (docs/handbuch) und prüft dessen Verweise; läuft nicht mit test:a11y. */
 const HANDBUCH = '**/handbuch.e2e.ts'
+/** Mehrere Geräte am selben Spiel. */
+const SYNC = '**/sync.e2e.ts'
 
 type WebServer = Extract<PlaywrightTestConfig['webServer'], unknown[]>[number]
 
@@ -42,7 +47,9 @@ export default defineConfig({
     { name: 'handy', testIgnore: HANDBUCH, use: { ...devices['Pixel 7'] } },
     // 320 CSS-Pixel: die Breite aus WCAG 1.4.10 (Reflow). Hier scrollen breite Tabellen auf jedem System, auch wenn
     // die Schriften (etwa unter Linux in der CI) etwas schmaler oder breiter ausfallen als lokal.
-    { name: 'schmal', testIgnore: HANDBUCH, use: { ...devices['Pixel 7'], viewport: { width: 320, height: 640 } } },
+    // Die Sync-Tests laufen hier nicht: Sie prüfen den Abgleich zwischen Geräten, nicht das Layout, und laufen schon auf
+    // demselben Handy in normaler Breite.
+    { name: 'schmal', testIgnore: [HANDBUCH, SYNC], use: { ...devices['Pixel 7'], viewport: { width: 320, height: 640 } } },
     // Bildschirmfotos fürs Anwenderhandbuch (npm run handbuch:bilder), aus den kleinen Demodaten, kein a11y-Test.
     // --lang: Datumsfelder richten sich nach der Sprache des Browsers, nicht nach locale.
     {
@@ -69,10 +76,13 @@ export default defineConfig({
       stdout: 'ignore',
     },
     {
-      // --bypass-lock: darf neben einem laufenden Debug-Vite (Port 5173) und dem Vite des anderen Datenbestands starten.
-      command: 'npx vite --bypass-lock',
+      // Gebündelt statt über den Dev-Server: Der liefert jedem frischen Browser-Kontext, also jedem Test, Hunderte
+      // einzelne Module aus. Gebaut wird im Modus development (wie beim Dev-Server: React mit Prüfungen,
+      // import.meta.env.DEV), einmal vor dem ersten Server; der zweite nimmt denselben Build. preview übernimmt den
+      // /api-Proxy aus server.proxy (vite.config.ts).
+      command: `${index === 0 ? `npx vite build --mode development --outDir ${E2E_BUILD} --emptyOutDir && ` : ''}npx vite preview --outDir ${E2E_BUILD}`,
       url: baseUrl(dataset),
-      env: { BOWLING_DEV_PORT: String(webPort), BOWLING_API_PORT: String(apiPort) },
+      env: { BOWLING_DEV_PORT: String(webPort), BOWLING_API_PORT: String(apiPort), NODE_ENV: 'development' },
       reuseExistingServer: false,
       timeout: 60_000,
     },

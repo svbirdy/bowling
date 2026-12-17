@@ -7,6 +7,13 @@ import { baseUrl, type Dataset } from './servers.ts'
 const WCAG_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22a', 'wcag22aa']
 
 /**
+ * Die Regeln aus WCAG_AA, deren Ergebnis von den Farben abhängt. Das Farbschema tauscht nur Farben (CSS-Variablen in
+ * index.css, Farben der Diagramme), Markup und Layout bleiben gleich: Die übrigen Regeln kämen im zweiten Schema zum
+ * selben Ergebnis. Rendert eine Komponente je nach Schema anderes Markup, muss das zweite Schema wieder alle Regeln prüfen.
+ */
+const COLOR_RULES = ['color-contrast', 'link-in-text-block']
+
+/**
  * Eine zu prüfende Seite: feste Adresse oder eine, die erst aus den Demodaten ermittelt wird (z. B. eine ID). Varianten
  * (aufgeklappte Listen, Suche) bringen die Seite mit prepare in den gewünschten Zustand; only beschränkt sie auf einen
  * Datenbestand, etwa wenn Suchfelder und gekürzte Listen erst bei vielen Spielern erscheinen.
@@ -226,7 +233,11 @@ async function waitUntilLoaded(page: Page, alert = false) {
   else await expect(page.locator('.alert')).toHaveCount(0)
 }
 
-async function expectWcagAA(page: Page, alert = false) {
+/**
+ * Prüft die Seite im aktuellen Farbschema, mit allen Regeln aus WCAG_AA oder nur denen, die von Farben abhängen.
+ * Weiche Prüfungen: Ein Verstoß im hellen Schema hält die Prüfung des dunklen nicht auf, der Test meldet beide.
+ */
+async function expectWcagAA(page: Page, { label, allRules }: (typeof schemes)[number], alert = false) {
   await waitUntilLoaded(page, alert)
   // Die Anwesenheit springt ans Ende (neueste Abende). Dabei liegt eine Spalte meist halb unter der fixierten
   // Namensspalte, und axe zählt ihre Links als verdeckte, zu kleine Ziele. Wer sie antippen will, scrollt sie frei;
@@ -235,26 +246,32 @@ async function expectWcagAA(page: Page, alert = false) {
   // Reflow (WCAG 1.4.10), das axe nicht prüft: Die Seite wird nie breiter als das Fenster. Breite Inhalte scrollen in
   // ihrer eigenen Hülle (ScrollTable), nicht die ganze Seite.
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
-  expect(overflow, 'Seite breiter als das Fenster (Pixel)').toBeLessThanOrEqual(0)
-  const result = await new AxeBuilder({ page }).withTags(WCAG_AA).analyze()
+  expect.soft(overflow, `Seite breiter als das Fenster (Pixel, ${label})`).toBeLessThanOrEqual(0)
+  const axe = new AxeBuilder({ page })
+  const result = await (allRules ? axe.withTags(WCAG_AA) : axe.withRules(COLOR_RULES)).analyze()
   const report = result.violations.map((v) => ({
     regel: v.id,
     beschreibung: v.help,
     stellen: v.nodes.map((n) => `${n.target.join(' ')}\n      ${n.failureSummary?.replaceAll('\n', '\n      ')}`),
   }))
-  expect(report, 'WCAG-AA-Verstöße').toEqual([])
+  expect.soft(report, `WCAG-AA-Verstöße (${label})`).toEqual([])
 }
 
-/** Jede Seite in beiden Farbschemata. Die App steht ab Werk auf „System“ und folgt damit der emulierten Einstellung. */
+/**
+ * Jede Seite in beiden Farbschemata, nacheinander im selben Test: Die Seite wird nur einmal geladen und vorbereitet,
+ * dann wechselt die emulierte Einstellung. Die App steht ab Werk auf „System“ und folgt ihr sofort. Farbübergänge
+ * entfallen mit reducedMotion (playwright.config.ts), die Farben stehen also sofort fest. Das helle Schema prüft alle
+ * Regeln, das dunkle die, die von Farben abhängen (COLOR_RULES).
+ */
 const schemes = [
-  { colorScheme: 'light', label: 'hell' },
-  { colorScheme: 'dark', label: 'dunkel' },
+  { colorScheme: 'light', label: 'hell', allRules: true },
+  { colorScheme: 'dark', label: 'dunkel', allRules: false },
 ] as const
 
 /** Jede Seite mit wenigen und mit sehr vielen Daten (eigenes Backend, siehe servers.ts). */
 const datasets: { dataset: Dataset; suffix: string }[] = [
   { dataset: 'small', suffix: '' },
-  { dataset: 'large', suffix: ' · viele Daten' },
+  { dataset: 'large', suffix: ' (viele Daten)' },
 ]
 
 for (const { dataset, suffix } of datasets) {
@@ -265,18 +282,21 @@ for (const { dataset, suffix } of datasets) {
 
     for (const { name, url, prepare, only, alert } of Object.values(pages).flat()) {
       if (only && only !== dataset) continue
-      for (const { colorScheme, label } of schemes) {
-        test(`${name} (${label}${suffix}) erfüllt WCAG AA`, async ({ page, request }) => {
-          await page.emulateMedia({ colorScheme })
-          await page.goto(typeof url === 'string' ? url : await url(request))
-          await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme)
-          if (prepare) {
-            await waitUntilLoaded(page)
-            await prepare(page)
-          }
-          await expectWcagAA(page, alert)
-        })
-      }
+      test(`${name}${suffix} erfüllt WCAG AA, hell und dunkel`, async ({ page, request }) => {
+        await page.emulateMedia({ colorScheme: schemes[0].colorScheme })
+        await page.goto(typeof url === 'string' ? url : await url(request))
+        if (prepare) {
+          await waitUntilLoaded(page)
+          await prepare(page)
+        }
+        for (const scheme of schemes) {
+          await test.step(scheme.label, async () => {
+            await page.emulateMedia({ colorScheme: scheme.colorScheme })
+            await expect(page.locator('html')).toHaveAttribute('data-theme', scheme.colorScheme)
+            await expectWcagAA(page, scheme, alert)
+          })
+        }
+      })
     }
   })
 }
