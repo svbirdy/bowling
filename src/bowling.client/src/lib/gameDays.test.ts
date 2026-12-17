@@ -11,6 +11,7 @@ const entry = (playerId: number, score: number, isComplete = true): GameEntry =>
   isComplete,
   strikes: 0,
   spares: 0,
+  framesBehind: 0,
 })
 
 const game = (id: number, playedOn: string, entries: GameEntry[], location: string | null = null): Game => ({

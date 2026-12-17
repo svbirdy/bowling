@@ -24,6 +24,10 @@ public sealed record TeamDto(int Id, string Name, DateTime CreatedAtUtc, IReadOn
 
 public sealed record SaveTeamRequest(string? Name);
 
+/// <param name="FramesBehind">
+/// Mitten im Spiel dazugekommen und reihum mitgespielt: um so viele Frames liegt der Spieler hinter den anderen (die
+/// fehlenden wirft er am Ende). 0: von Anfang an dabei oder fehlende Frames sofort nachgeholt. Bestimmt nur, wer am Zug ist.
+/// </param>
 public sealed record GameEntryDto(
     int PlayerId,
     string PlayerName,
@@ -32,7 +36,8 @@ public sealed record GameEntryDto(
     int Score,
     bool IsComplete,
     int Strikes,
-    int Spares);
+    int Spares,
+    int FramesBehind);
 
 public sealed record GameDto(
     int Id,
@@ -62,7 +67,11 @@ public sealed record GameMonthDto(string Month, int Days, int Games);
 /// <summary>Vorschläge für ein Spiel: zuletzt verwendete Orte (neueste zuerst) und die Aufstellung des letzten Spiels.</summary>
 public sealed record GameSuggestionsDto(IReadOnlyList<string> Locations, IReadOnlyList<TeamMemberDto> LastLineup);
 
-public sealed record SaveGameEntryRequest(int PlayerId, IReadOnlyList<int>? Rolls);
+/// <param name="FramesBehind">
+/// Reihum mitgespielt nach dem Dazukommen: um so viele Frames liegt der Spieler hinter den anderen, 0 bis 9. Ohne Angabe
+/// bleibt der bisherige Wert (neue Spieler: 0).
+/// </param>
+public sealed record SaveGameEntryRequest(int PlayerId, IReadOnlyList<int>? Rolls, int? FramesBehind = null);
 
 /// <summary>Spiel anlegen/ändern.</summary>
 /// <param name="ExpectedUpdatedAtUtc">

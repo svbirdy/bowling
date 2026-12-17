@@ -18,6 +18,7 @@ const game = (id: number, playedOn: string, playerIds: number[] = [1]): Game => 
     isComplete: false,
     strikes: 0,
     spares: 0,
+    framesBehind: 0,
   })),
 })
 

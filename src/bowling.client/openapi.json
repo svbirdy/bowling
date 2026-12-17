@@ -1109,7 +1109,8 @@
           "score",
           "isComplete",
           "strikes",
-          "spares"
+          "spares",
+          "framesBehind"
         ],
         "type": "object",
         "properties": {
@@ -1144,6 +1145,11 @@
           },
           "spares": {
             "type": "integer",
+            "format": "int32"
+          },
+          "framesBehind": {
+            "type": "integer",
+            "description": "Mitten im Spiel dazugekommen und reihum mitgespielt: um so viele Frames liegt der Spieler hinter den anderen (die\nfehlenden wirft er am Ende). 0: von Anfang an dabei oder fehlende Frames sofort nachgeholt. Bestimmt nur, wer am Zug ist.",
             "format": "int32"
           }
         }
@@ -1792,6 +1798,14 @@
               "type": "integer",
               "format": "int32"
             }
+          },
+          "framesBehind": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "description": "Reihum mitgespielt nach dem Dazukommen: um so viele Frames liegt der Spieler hinter den anderen, 0 bis 9. Ohne Angabe\nbleibt der bisherige Wert (neue Spieler: 0).",
+            "format": "int32"
           }
         }
       },

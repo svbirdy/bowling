@@ -39,11 +39,24 @@ Tastenfeld mit seinem Namen, dem aktuellen Frame und wie viele Pins höchstens n
 - **Nach jedem Frame automatisch zum nächsten Spieler** wechselt nach jedem fertigen Frame zu dem Spieler, der dran
   ist. Ausgeschaltet bleibt ein Spieler ausgewählt, bis ihr einen anderen Spielzettel antippt.
 - Dran ist, wer die wenigsten Frames fertig hat; bei Gleichstand, wer seinen Frame schon begonnen hat, sonst der Erste
-  in der Reihenfolge der Spielzettel. Das gilt auch nach dem Neuladen der Seite und auf anderen Geräten. Kommt mitten
-  im Spiel ein Spieler hinzu, ist er also dran, bis er so viele Frames hat wie die anderen.
+  in der Reihenfolge der Spielzettel. Das gilt auch nach dem Neuladen der Seite und auf anderen Geräten.
 - Einen Spielzettel antippen wählt diesen Spieler aus, etwa um einen Wurf zu korrigieren. **Rückgängig** wirkt dann
   auf ihn.
 - Das **✕** am Spielzettel nimmt den Spieler aus dem Spiel (mit Rückfrage, wenn er schon Würfe hat).
+
+### Wenn jemand später dazukommt
+
+Ist das Spiel schon im Gange, fragt die App beim Hinzufügen, wie es für den Neuen weitergeht (**Wer jetzt dazukommt
+…**). Die Wahl gilt für alle, die ihr danach hinzufügt:
+
+- **holt die fehlenden Frames zuerst nach**: Er ist sofort dran und wirft seine fehlenden Frames hintereinander, bis er
+  so weit ist wie die anderen. Danach geht es reihum weiter.
+- **spielt reihum mit, fehlende Frames am Ende**: Er reiht sich hinten ein und wirft in jeder Runde einen Frame mit,
+  ab der Runde, die gerade läuft. Seine fehlenden Frames wirft er, wenn die anderen fertig sind. Am Spielzettel steht,
+  ab welchem Frame der anderen er dabei ist (etwa **ab Frame 4 dabei**).
+
+In beiden Fällen spielt er ein ganzes Spiel mit zehn Frames, Ergebnis und Statistik zählen wie bei allen anderen. Die
+Wahl gilt auf allen Geräten.
 
 Mit der Tastatur geht es schneller: `0`–`9` für die Pins, `X` für Strike, `/` für Spare, `-` für keinen Pin,
 `Rücktaste` für Rückgängig und bei einem neuen Spiel `Strg`+`S` zum Anlegen.

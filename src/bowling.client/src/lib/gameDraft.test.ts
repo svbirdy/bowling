@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { isNewerStamp, mergeDrafts, type Draft, type Participant } from './gameDraft.ts'
 
-const p = (playerId: number, ...rolls: number[]): Participant => ({ playerId, name: `Spieler ${playerId}`, rolls })
+const p = (playerId: number, ...rolls: number[]): Participant => ({ playerId, name: `Spieler ${playerId}`, rolls, framesBehind: 0 })
 const draft = (participants: Participant[], extra: Partial<Draft> = {}): Draft => ({
   playedOn: '2026-12-17',
   location: 'Bahn 3',
@@ -24,6 +24,15 @@ describe('mergeDrafts', () => {
     const theirs = draft([p(1, 10, 5, 2), p(2, 3, 4)])
     expect(mergeDrafts(base, mine, theirs)?.participants[0].rolls).toEqual([10, 5, 2])
     expect(mergeDrafts(base, theirs, mine)?.participants[0].rolls).toEqual([10, 5, 2])
+  })
+
+  it('übernimmt, dass ein Spieler auf einem Gerät reihum mitspielt', () => {
+    const late = (framesBehind: number) => ({ ...p(3), framesBehind })
+    const theirs = draft([p(1, 10), p(2, 3, 4), late(2)])
+    expect(mergeDrafts(base, draft([p(1, 10, 5), p(2, 3, 4)]), theirs)?.participants[2]).toEqual(late(2))
+    const withLate = draft([p(1, 10), p(2, 3, 4), late(2)])
+    expect(mergeDrafts(withLate, draft([p(1, 10, 5), p(2, 3, 4), late(2)]), draft([p(1, 10), p(2, 3, 4), late(0)]))?.participants[2]).toEqual(late(0))
+    expect(mergeDrafts(withLate, draft([p(1, 10), p(2, 3, 4), late(1)]), draft([p(1, 10), p(2, 3, 4), late(0)]))).toBeNull()
   })
 
   it('meldet verschiedene Würfe desselben Spielers als Konflikt', () => {
@@ -55,7 +64,7 @@ describe('mergeDrafts', () => {
 
   it('übernimmt Namen vom Server', () => {
     const theirs = draft([{ ...p(1, 10), name: 'Neu' }, p(2, 3, 4)])
-    expect(mergeDrafts(base, draft([p(1, 10, 2), p(2, 3, 4)]), theirs)?.participants[0]).toEqual({ playerId: 1, name: 'Neu', rolls: [10, 2] })
+    expect(mergeDrafts(base, draft([p(1, 10, 2), p(2, 3, 4)]), theirs)?.participants[0]).toEqual({ playerId: 1, name: 'Neu', rolls: [10, 2], framesBehind: 0 })
   })
 })
 

@@ -51,6 +51,7 @@ describe('gameMonths', () => {
         isComplete: false,
         strikes: 0,
         spares: 0,
+        framesBehind: 0,
       })),
     })
     const before = game('2026-03-02', [1, 2])

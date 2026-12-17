@@ -15,7 +15,7 @@ partial class BowlingDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261217080321_InitialCreate";
+    public override string LastMigrationId => "20261217155909_FramesBehind";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -58,6 +58,11 @@ partial class BowlingDbContextModelSnapshot : ModelSnapshot
                 b.Property<int>("Id")
                     .ValueGeneratedOnAdd()
                     .HasColumnType("INTEGER");
+
+                b.Property<int>("FramesBehind")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("INTEGER")
+                    .HasDefaultValue(0);
 
                 b.Property<int>("GameId")
                     .HasColumnType("INTEGER");

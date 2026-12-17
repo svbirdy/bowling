@@ -186,6 +186,40 @@ for (const dataset of Object.keys(DATASETS) as Dataset[]) {
       await expect(sheet(b, third)).toContainText('am Zug')
     })
 
+    test('Sync: ein Spieler, der reihum mitspielt, ist auf allen Geräten in derselben Reihenfolge am Zug', async ({ browser, request }) => {
+      const [first, second] = setup.names
+      const players = (await (await request.get('/api/players')).json()) as { name: string }[]
+      const third = players[2].name
+      const a = await openDevice(browser, setup.gameId)
+      const b = await openDevice(browser, setup.gameId)
+
+      // Erster Frame für beide, dann nimmt A einen dritten Spieler dazu, der reihum mitspielt.
+      for (const key of ['3', '4', '5', '2']) await a.keyboard.press(key)
+      await expect(sheet(b, first)).toContainText('am Zug')
+      await a.getByRole('radio', { name: 'spielt reihum mit, fehlende Frames am Ende' }).check()
+      const search = a.getByRole('searchbox', { name: 'Spieler suchen' })
+      if (await search.isVisible()) await search.fill(third)
+      await a.getByRole('button', { name: `+ ${third}`, exact: true }).click()
+
+      // Er ist nicht sofort dran, sondern in dieser Runde als Letzter, auf beiden Geräten.
+      for (const page of [a, b]) {
+        await expect(sheet(page, third)).toContainText('ab Frame 2 dabei')
+        await expect(sheet(page, first)).toContainText('am Zug')
+      }
+      await expect.poll(async () => (await (await request.get(`/api/games/${setup.gameId}`)).json()).entries[2].framesBehind).toBe(1)
+
+      // Frame 2 der beiden anderen (auf B eingetragen), dann ist er dran, danach wieder der erste.
+      for (const key of ['1', '2']) await b.keyboard.press(key)
+      for (const page of [a, b]) await expect(sheet(page, second)).toContainText('am Zug')
+      for (const key of ['3', '4']) await b.keyboard.press(key)
+      for (const page of [a, b]) await expect(sheet(page, third)).toContainText('am Zug')
+      await b.reload()
+      await expect(sheet(b, third)).toContainText('am Zug')
+      for (const key of ['7', '1']) await a.keyboard.press(key)
+      for (const page of [a, b]) await expect(sheet(page, first)).toContainText('am Zug')
+      await expect.poll(() => rollsOnServer(request, setup.gameId)).toEqual([[3, 4, 1, 2], [5, 2, 3, 4], [7, 1]])
+    })
+
     test('Sync: allein offline eingetragen, nach dem Wiederverbinden von selbst gespeichert', async ({ browser, request }) => {
       const [first] = setup.names
       const a = await openDevice(browser, setup.gameId)

@@ -457,6 +457,22 @@ label > textarea {
   gap: 0.5rem;
 }
 
+/* Auswahl per Optionsfeldern, nebeneinander, solange Platz ist */
+.choice {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1.25rem;
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+
+.choice legend {
+  padding: 0;
+  margin-bottom: 0.25rem;
+  font-weight: 600;
+}
+
 .button {
   display: inline-flex;
   align-items: center;
@@ -768,8 +784,16 @@ label > textarea {
 
 .sheet__name {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   margin-bottom: 0.5rem;
+}
+
+.sheet__note {
+  margin-left: 0.5rem;
+  font-size: 0.85rem;
+  color: var(--muted);
+  white-space: nowrap;
 }
 
 .sheet__player {

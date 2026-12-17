@@ -40,6 +40,25 @@ async function finishedGame(request: APIRequestContext) {
 }
 
 /** Ein eigenes, laufendes Spiel mit zwei Spielern (für Varianten, die es verändern). */
+/** Ein laufendes Spiel, in das ein Spieler später dazugekommen ist und reihum mitspielt (Hinweis am Zettel, Auswahl beim Hinzufügen). */
+async function gameWithLateJoiner(request: APIRequestContext) {
+  const [a, b, c] = (await (await request.get('/api/players')).json()) as { id: number }[]
+  const twoFrames = [3, 4, 5, 2]
+  const response = await request.post('/api/games', {
+    data: {
+      playedOn: '2001-01-01',
+      location: 'Dazugekommen',
+      notes: null,
+      entries: [
+        { playerId: a.id, rolls: [...twoFrames, 1] },
+        { playerId: b.id, rolls: twoFrames },
+        { playerId: c.id, rolls: [], framesBehind: 2 },
+      ],
+    },
+  })
+  return `/games/${((await response.json()) as { id: number }).id}`
+}
+
 async function newRunningGame(request: APIRequestContext) {
   const [a, b] = (await (await request.get('/api/players')).json()) as { id: number }[]
   const response = await request.post('/api/games', {
@@ -103,6 +122,14 @@ const pages: Record<Route['name'], PageUnderTest[]> = {
       prepare: (page) => page.getByRole('button', { name: 'Bearbeiten', exact: true }).click(),
     },
     { name: 'Spiel, Konflikt mit einem anderen Gerät', url: newRunningGame, prepare: conflictWithOtherDevice, alert: true },
+    {
+      name: 'Spiel, ein Spieler spielt reihum mit',
+      url: gameWithLateJoiner,
+      prepare: async (page) => {
+        await expect(page.getByText('ab Frame 3 dabei')).toBeVisible()
+        await expect(page.getByRole('radio', { name: 'spielt reihum mit, fehlende Frames am Ende' })).toBeVisible()
+      },
+    },
   ],
   players: [
     { name: 'Spieler', url: '/players' },

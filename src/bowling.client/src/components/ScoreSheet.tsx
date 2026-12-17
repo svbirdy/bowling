@@ -7,6 +7,8 @@ interface Props {
   name: string
   state: ScoreState
   active?: boolean
+  /** Kurzer Hinweis neben dem Namen (z. B. dass der Spieler später dazugekommen ist), mit Erklärung im Tooltip */
+  note?: { text: string; title: string }
   onSelect?: () => void
   onRemove?: () => void
   /** In diesem Spiel erreichte Meilensteine und Bestleistungen */
@@ -16,7 +18,7 @@ interface Props {
 }
 
 /** Klassischer Bowling-Spielzettel mit 10 Frames. */
-export function ScoreSheet({ name, state, active = false, onSelect, onRemove, highlights = [], definitions = [] }: Props) {
+export function ScoreSheet({ name, state, active = false, note, onSelect, onRemove, highlights = [], definitions = [] }: Props) {
   const interactive = !!onSelect
   // Auf schmalen Bildschirmen scrollt der Zettel seitlich. Ohne Schaltflächen darin (schreibgeschützt) wird er dann
   // selbst fokussierbar, damit er sich per Tastatur scrollen lässt.
@@ -43,6 +45,11 @@ export function ScoreSheet({ name, state, active = false, onSelect, onRemove, hi
           </button>
         ) : (
           <span className="sheet__player">{name}</span>
+        )}
+        {note && (
+          <span className="sheet__note" title={note.title}>
+            {note.text}
+          </span>
         )}
         {state.isComplete ? <span className="chip chip--done">fertig</span> : active ? <span className="chip chip--live">am Zug</span> : null}
         {onRemove && (

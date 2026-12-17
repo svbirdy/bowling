@@ -10,7 +10,7 @@ import { liveConnectionSuspect, useDataChanges, useLiveStatus } from '../lib/liv
 import { navigate } from '../lib/router.ts'
 import { SEARCH_FROM } from '../lib/playerSearch.ts'
 import { inputToPins, scoreGame } from '../lib/scoring.ts'
-import { nextUp } from '../lib/turn.ts'
+import { framesBehindOnJoin, nextUp } from '../lib/turn.ts'
 import type { Game, Player } from '../lib/types.ts'
 import { useAsync } from '../lib/useAsync.ts'
 
@@ -28,7 +28,18 @@ export const AUTOSAVE_DELAY_MS = 700
 export const SAVE_RETRY_MS = 5000
 
 /** Wer laut den Würfen am Zug ist */
-const whoseTurn = (participants: Participant[]) => nextUp(participants.map((p) => ({ playerId: p.playerId, state: scoreGame(p.rolls) })))
+const turnPlayers = (participants: Participant[]) =>
+  participants.map((p) => ({ playerId: p.playerId, state: scoreGame(p.rolls), framesBehind: p.framesBehind }))
+const whoseTurn = (participants: Participant[]) => nextUp(turnPlayers(participants))
+
+/** Hinweis am Spielzettel eines Spielers, der dazugekommen ist und reihum mitspielt */
+const lateNote = (p: Participant) =>
+  p.framesBehind > 0
+    ? {
+        text: `ab Frame ${p.framesBehind + 1} dabei`,
+        title: `Ab Frame ${p.framesBehind + 1} der anderen dazugekommen: wirft reihum je einen Frame mit, die fehlenden ${p.framesBehind} am Ende`,
+      }
+    : undefined
 
 /**
  * Wer nach einer Änderung von einem anderen Gerät ausgewählt ist: der Spieler am Zug (alle Geräte zeigen dasselbe).
@@ -295,15 +306,16 @@ export function GameEditorPage({ gameId }: Props) {
     setHistory([])
   }
 
-  const addPlayers = (toAdd: { id: number; name: string }[]) => {
+  /** `framesBehind`: reihum mitspielen, so viele Frames hinter den anderen (0: fehlende Frames sofort nachholen) */
+  const addPlayers = (toAdd: { id: number; name: string }[], framesBehind = 0) => {
     const fresh = toAdd.filter(
       (x, i) => !draft.participants.some((p) => p.playerId === x.id) && toAdd.findIndex((y) => y.id === x.id) === i,
     )
     if (fresh.length === 0) return
-    const participants = [...draft.participants, ...fresh.map((x) => ({ playerId: x.id, name: x.name, rolls: [] }))]
+    const participants = [...draft.participants, ...fresh.map((x) => ({ playerId: x.id, name: x.name, rolls: [], framesBehind }))]
     setDraft((d) => ({ ...d, participants }))
     // Am Zug ist danach, wer laut den Würfen dran ist – wie auf den anderen Geräten, die das neue Spiel empfangen (ein
-    // neuer Spieler ohne Würfe ist dran, bis er aufgeholt hat). Ein hier selbst gewählter Spieler bleibt ausgewählt.
+    // neuer Spieler ohne Würfe ist dran, bis er aufgeholt hat, oder spielt reihum mit). Ein hier selbst gewählter Spieler bleibt ausgewählt.
     if (!chosen.current || activeId === null) setActiveId(whoseTurn(participants) ?? participants[0].playerId)
   }
 
@@ -337,7 +349,7 @@ export function GameEditorPage({ gameId }: Props) {
         playedOn: sent.playedOn,
         location: sent.location.trim() || null,
         notes: sent.notes.trim() || null,
-        entries: sent.participants.map((p) => ({ playerId: p.playerId, rolls: p.rolls })),
+        entries: sent.participants.map((p) => ({ playerId: p.playerId, rolls: p.rolls, framesBehind: p.framesBehind })),
         expectedUpdatedAtUtc: gameId === undefined ? null : basedOn,
       }
       const saved = gameId === undefined ? await api.games.create(request) : await api.games.update(gameId, request)
@@ -564,6 +576,7 @@ export function GameEditorPage({ gameId }: Props) {
         <AddParticipant
           available={available}
           lastLineup={draft.participants.length === 0 ? lastLineup : []}
+          framesBehind={framesBehindOnJoin(turnPlayers(draft.participants))}
           onAdd={addPlayers}
           onCreated={() => players.reload()}
         />
@@ -580,6 +593,7 @@ export function GameEditorPage({ gameId }: Props) {
                 name={nameOf(p)}
                 state={states.get(p.playerId)!}
                 active={!locked && p.playerId === activeId}
+                note={lateNote(p)}
                 onSelect={locked ? undefined : () => select(p.playerId)}
                 onRemove={locked ? undefined : () => removePlayer(p.playerId)}
                 highlights={highlights.data?.events.filter((h) => h.playerId === p.playerId)}
@@ -614,16 +628,23 @@ interface AddParticipantProps {
   available: Player[]
   /** Aufstellung des letzten Spiels zum Übernehmen mit einem Klick (leer = nicht anbieten) */
   lastLineup: { id: number; name: string }[]
-  onAdd: (players: { id: number; name: string }[]) => void
+  /** So viele Frames haben die anderen schon gespielt (0: Spiel hat noch nicht begonnen, keine Wahl nötig) */
+  framesBehind: number
+  /** `framesBehind`: Die Neuen spielen reihum mit (sonst 0: holen fehlende Frames sofort nach). */
+  onAdd: (players: { id: number; name: string }[], framesBehind?: number) => void
   onCreated: () => void
 }
 
 /** Bis zu so vielen Teams je eine Schaltfläche, darüber eine Auswahlliste */
 const MAX_TEAM_BUTTONS = 6
 
-function AddParticipant({ available, lastLineup, onAdd, onCreated }: AddParticipantProps) {
+function AddParticipant({ available, lastLineup, framesBehind, onAdd: add, onCreated }: AddParticipantProps) {
   const [newName, setNewName] = useState('')
   const [error, setError] = useState<string | null>(null)
+  // Wer mitten im Spiel dazukommt: fehlende Frames zuerst nachholen oder reihum mitspielen und den Rest am Ende
+  const [joinLater, setJoinLater] = useState(false)
+  const running = framesBehind > 0
+  const onAdd = (players: { id: number; name: string }[]) => add(players, running && joinLater ? framesBehind : 0)
 
   // Teams, von denen noch mindestens zwei Spieler fehlen: ganzes Team mit einem Klick
   const teams = [...new Map(available.filter((p) => p.teamId !== null).map((p) => [p.teamId!, p.teamName ?? 'Team'])).entries()]
@@ -654,6 +675,19 @@ function AddParticipant({ available, lastLineup, onAdd, onCreated }: AddParticip
 
   return (
     <div className="card stack stack--tight">
+      {running && (
+        <fieldset className="choice">
+          <legend>Wer jetzt dazukommt (die anderen sind in Frame {framesBehind + 1}) …</legend>
+          <label className="checkbox">
+            <input type="radio" name="late-join" checked={!joinLater} onChange={() => setJoinLater(false)} />
+            holt die fehlenden Frames zuerst nach
+          </label>
+          <label className="checkbox">
+            <input type="radio" name="late-join" checked={joinLater} onChange={() => setJoinLater(true)} />
+            spielt reihum mit, fehlende Frames am Ende
+          </label>
+        </fieldset>
+      )}
       {(lastLineup.length > 0 || teams.length > 0) && (
         <div className="row row--wrap">
           {lastLineup.length > 0 && (

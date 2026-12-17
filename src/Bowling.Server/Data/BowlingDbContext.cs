@@ -46,6 +46,13 @@ public sealed class GameEntry
     public int Position { get; set; }
     public List<int> Rolls { get; set; } = [];
 
+    /// <summary>
+    /// Mitten im Spiel dazugekommen und reihum mitgespielt: um so viele Frames liegt der Spieler hinter den anderen
+    /// (seine fehlenden Frames wirft er am Ende). 0: von Anfang an dabei oder fehlende Frames sofort nachgeholt. Wirkt
+    /// nur darauf, wer am Zug ist, nicht auf die Wertung.
+    /// </summary>
+    public int FramesBehind { get; set; }
+
     // Denormalisiert für Statistiken; wird beim Speichern aus den Würfen berechnet.
     public int Score { get; set; }
     public bool IsComplete { get; set; }
@@ -108,6 +115,9 @@ public sealed class BowlingDbContext : DbContext
         {
             e.HasOne(x => x.Player).WithMany(p => p.Entries).HasForeignKey(x => x.PlayerId).OnDelete(DeleteBehavior.Restrict);
             e.HasIndex(x => new { x.GameId, x.PlayerId }).IsUnique();
+            // Nachträglich angehängt (ALTER TABLE braucht für NOT NULL einen Standardwert); im Modell ebenso, damit es dem
+            // Schema aus den Migrationen entspricht.
+            e.Property(x => x.FramesBehind).HasDefaultValue(0);
             // Spiele eines Spielers ohne Zugriff auf die Zeilen (mit den Würfen): Über 20 Jahre braucht die Spielerliste
             // (Zahl der Spiele, zuletzt gespielt) sonst über eine halbe Sekunde. Ersetzt den Index auf PlayerId allein.
             e.HasIndex(x => new { x.PlayerId, x.GameId }).HasDatabaseName(PlayerGamesIndex);

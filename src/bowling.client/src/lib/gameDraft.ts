@@ -5,6 +5,8 @@ export interface Participant {
   playerId: number
   name: string
   rolls: number[]
+  /** Reihum mitgespielt nach dem Dazukommen: so viele Frames hinter den anderen (0: von Anfang an oder nachgeholt) */
+  framesBehind: number
 }
 
 /** Entwurf eines Spiels im Editor: was gerade angezeigt und als Nächstes gespeichert wird */
@@ -20,7 +22,7 @@ export function toDraft(game: Game): Draft {
     playedOn: game.playedOn,
     location: game.location ?? '',
     notes: game.notes ?? '',
-    participants: game.entries.map((e) => ({ playerId: e.playerId, name: e.playerName, rolls: [...e.rolls] })),
+    participants: game.entries.map((e) => ({ playerId: e.playerId, name: e.playerName, rolls: [...e.rolls], framesBehind: e.framesBehind })),
   }
 }
 
@@ -104,8 +106,9 @@ export function mergeDrafts(base: Draft, mine: Draft, theirs: Draft): Draft | nu
     const t = find(theirs, id)
     if (m && t) {
       const rolls = mergeRolls(b?.rolls ?? [], m.rolls, t.rolls)
-      if (rolls === CONFLICT) return null
-      participants.push({ ...t, rolls })
+      const framesBehind = mergeValue(b?.framesBehind ?? 0, m.framesBehind, t.framesBehind, (x, y) => x === y)
+      if (rolls === CONFLICT || framesBehind === CONFLICT) return null
+      participants.push({ ...t, rolls, framesBehind })
     } else if (m || t) {
       const kept = (m ?? t)!
       if (!b) participants.push(kept) // von einer Seite neu hinzugefügt

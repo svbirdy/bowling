@@ -324,6 +324,38 @@ public sealed class GameListApiTests : IAsyncLifetime
         Assert.Equal(all, paged);
     }
 
+    [Fact]
+    public async Task A_player_who_joins_later_keeps_how_many_frames_he_is_behind()
+    {
+        var anna = await CreatePlayerAsync("Anna");
+        var bert = await CreatePlayerAsync("Bert");
+        var game = await CreateGameAsync(new DateOnly(2026, 1, 1), null, (anna.Id, [3, 4, 3, 4, 3, 4]));
+        Assert.Equal(0, game.Entries[0].FramesBehind);
+
+        var joined = await PutAsync(game, new SaveGameEntryRequest(anna.Id, [3, 4, 3, 4, 3, 4]), new SaveGameEntryRequest(bert.Id, [], 3));
+        Assert.Equal([0, 3], joined.Entries.Select(e => e.FramesBehind));
+
+        // Ohne Angabe bleibt der Wert (etwa aus einem älteren Client)
+        var kept = await PutAsync(joined, new SaveGameEntryRequest(anna.Id, [3, 4, 3, 4, 3, 4, 3, 4]), new SaveGameEntryRequest(bert.Id, [5]));
+        Assert.Equal([0, 3], kept.Entries.Select(e => e.FramesBehind));
+        Assert.Equal(3, (await _client.GetFromJsonAsync<GameDto>($"/api/games/{game.Id}"))!.Entries[1].FramesBehind);
+
+        var tooFar = await _client.PutAsJsonAsync(
+            $"/api/games/{game.Id}",
+            new SaveGameRequest(kept.PlayedOn, null, null, [new SaveGameEntryRequest(anna.Id, []), new SaveGameEntryRequest(bert.Id, [], 10)]));
+        Assert.Equal(HttpStatusCode.BadRequest, tooFar.StatusCode);
+        Assert.Contains("entries[1].framesBehind", await tooFar.Content.ReadAsStringAsync());
+    }
+
+    private async Task<GameDto> PutAsync(GameDto game, params SaveGameEntryRequest[] entries)
+    {
+        var response = await _client.PutAsJsonAsync(
+            $"/api/games/{game.Id}",
+            new SaveGameRequest(game.PlayedOn, game.Location, game.Notes, entries, game.UpdatedAtUtc));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        return (await response.Content.ReadFromJsonAsync<GameDto>())!;
+    }
+
     private async Task<ScoreHistoryPageDto> GetHistoryAsync(string url) => (await _client.GetFromJsonAsync<ScoreHistoryPageDto>(url))!;
 
     private async Task<GamePageDto> GetPageAsync(string url) => (await _client.GetFromJsonAsync<GamePageDto>(url))!;

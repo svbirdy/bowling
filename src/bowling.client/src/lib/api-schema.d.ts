@@ -1052,6 +1052,12 @@ export interface components {
             strikes: number;
             /** Format: int32 */
             spares: number;
+            /**
+             * Format: int32
+             * @description Mitten im Spiel dazugekommen und reihum mitgespielt: um so viele Frames liegt der Spieler hinter den anderen (die
+             *     fehlenden wirft er am Ende). 0: von Anfang an dabei oder fehlende Frames sofort nachgeholt. Bestimmt nur, wer am Zug ist.
+             */
+            framesBehind: number;
         };
         /** @description Ein Monat mit Spielen, für den Sprung in der Spieleliste. */
         GameMonthDto: {
@@ -1267,6 +1273,12 @@ export interface components {
             /** Format: int32 */
             playerId: number;
             rolls: null | number[];
+            /**
+             * Format: int32
+             * @description Reihum mitgespielt nach dem Dazukommen: um so viele Frames liegt der Spieler hinter den anderen, 0 bis 9. Ohne Angabe
+             *     bleibt der bisherige Wert (neue Spieler: 0).
+             */
+            framesBehind?: null | number;
         };
         /** @description Spiel anlegen/ändern. */
         SaveGameRequest: {

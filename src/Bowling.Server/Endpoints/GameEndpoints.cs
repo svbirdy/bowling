@@ -267,7 +267,7 @@ public static class GameEndpoints
         g.UpdatedAtUtc,
         g.Entries
             .OrderBy(e => e.Position)
-            .Select(e => new GameEntryDto(e.PlayerId, e.Player.Name, e.Position, e.Rolls, e.Score, e.IsComplete, e.Strikes, e.Spares))
+            .Select(e => new GameEntryDto(e.PlayerId, e.Player.Name, e.Position, e.Rolls, e.Score, e.IsComplete, e.Strikes, e.Spares, e.FramesBehind))
             .ToList());
 
     /// <summary>Validiert die Anfrage und überträgt sie auf das Spiel. Liefert bei Fehlern ein ValidationProblem.</summary>
@@ -311,6 +311,11 @@ public static class GameEndpoints
         var scores = new List<ScoreResult>(entries.Count);
         for (var i = 0; i < entries.Count; i++)
         {
+            if (entries[i].FramesBehind is < 0 or > 9)
+            {
+                errors[$"entries[{i}].framesBehind"] = ["Ein Spieler kann höchstens 9 Frames zurückliegen."];
+            }
+
             try
             {
                 scores.Add(BowlingScorer.Score(entries[i].Rolls ?? []));
@@ -345,6 +350,7 @@ public static class GameEndpoints
 
             entry.Position = i;
             entry.Rolls = [.. item.Rolls ?? []];
+            entry.FramesBehind = item.FramesBehind ?? entry.FramesBehind;
             entry.Score = score.Total;
             entry.IsComplete = score.IsComplete;
             entry.Strikes = score.Strikes;
