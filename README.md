@@ -50,17 +50,19 @@ Weitere Tasks: `frontend: build (dist)`, `prod: publish (Release)`, `test: Backe
 
 Die TypeScript-Typen der API schreibt niemand von Hand: Der Server beschreibt seine Endpunkte und DTOs als OpenAPI-Dokument
 (`/openapi/v1.json`, XML-Kommentare der DTOs als Beschreibungen), daraus erzeugt
-[openapi-typescript](https://openapi-ts.dev) `src/bowling.client/src/lib/api-schema.d.ts`. `api.ts` ruft die API über
-[openapi-fetch](https://openapi-ts.dev/openapi-fetch/) auf, sodass der Compiler Pfade, Query-Parameter, Bodies und Antworten
+[openapi-typesafe](https://github.com/openapi-typesafe/openapi-typesafe) `src/bowling.client/src/lib/api-schema.d.ts`.
+`api.ts` ruft die API über `openapi-typesafe-fetch` auf, sodass der Compiler Pfade, Query-Parameter, Bodies und Antworten
 prüft. `types.ts` gibt den erzeugten Typen die Namen, die der Client verwendet.
 
 - Nach einer Änderung an Endpunkten oder DTOs in `src/bowling.client` **`npm run api:typen`** ausführen und
-  `openapi.json` sowie `src/lib/api-schema.d.ts` mit einchecken. Das Skript holt das Dokument über den Backend-Test
-  `OpenApiDocumentTests` (ohne laufenden Server) und erzeugt daraus die Typen.
+  `openapi.json` sowie `src/lib/api-schema.d.ts` mit einchecken. Das Skript (`scripts/api-typen.mjs`) holt das Dokument
+  über den Backend-Test `OpenApiDocumentTests` (ohne laufenden Server) und erzeugt daraus die Typen.
 - Vergessen fällt in der CI auf: `OpenApiDocumentTests` vergleicht `openapi.json` mit dem Server (Job „Backend (xUnit)“),
   `npm run api:pruefen` die Typen mit `openapi.json` (Job „Frontend (Vitest)“).
-- openapi-typescript braucht die Compiler-API von TypeScript 5, die es in TypeScript 7 nicht mehr gibt. Es liegt deshalb
-  mit eigenem `package.json` in `src/bowling.client/tools/api-typen`; das Skript installiert es dort bei Bedarf selbst.
+- openapi-typesafe ist der gepflegte Nachfolger von openapi-typescript und openapi-fetch (beide seit September 2026 ohne
+  Updates) und braucht anders als diese nicht die alte Compiler-API, die es in TypeScript 7 nicht mehr gibt. Beide
+  Pakete sind auf eine feste Version gesetzt, solange es nur Release-Kandidaten (1.0.0-rc) gibt. Beim Anheben
+  `npm run api:typen` ausführen und den Diff von `api-schema.d.ts` ansehen.
 
 **GitHub Actions** prüft bei jedem Push auf `main` und bei Pull Requests: „Tests“ (xUnit, Vitest), „Barrierefreiheit“
 (axe auf allen Seiten), „Build“ (`npm run lint` mit Warnungen als Fehler, `dotnet publish -c Release`, Abgleich von Regelsatz und Jobnamen)

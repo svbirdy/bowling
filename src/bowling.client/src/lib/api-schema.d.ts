@@ -1,6 +1,6 @@
 /**
- * Automatisch erzeugt aus openapi.json (npm run api:typen). Nicht von Hand ändern: Die Typen folgen den DTOs des
- * Servers. Verwendet werden sie über types.ts und api.ts.
+ * Automatisch erzeugt aus openapi.json (npm run api:typen, openapi-typesafe). Nicht von Hand ändern: Die Typen folgen
+ * den DTOs des Servers. Verwendet werden sie über types.ts und api.ts.
  */
 
 export interface paths {
@@ -266,6 +266,13 @@ export interface paths {
                     };
                     content: {
                         "text/event-stream": unknown;
+                    };
+                    itemContent: {
+                        "text/event-stream": {
+                            data: components["schemas"]["DataChangeDto"];
+                            event?: string;
+                            id?: string;
+                        };
                     };
                 };
             };

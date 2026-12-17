@@ -40,6 +40,9 @@
   `api-schema.d.ts` mit committen. Beschreibungen der Felder als XML-Kommentare (`<param>`) an die C#-Records schreiben,
   nicht in `types.ts`.
 - Neue Aufrufe in `api.ts` über `client.GET/POST/…` mit `send()`, nicht über eigenes `fetch`.
+- `openapi-typesafe` und `openapi-typesafe-fetch` stehen auf fester, gleicher Version (Release-Kandidaten). Beim Anheben
+  beide zusammen anheben, `npm run api:typen` ausführen und den Diff von `api-schema.d.ts` prüfen. Nicht zurück auf
+  `openapi-typescript`/`openapi-fetch`: Die werden nicht mehr gepflegt und laufen nicht mit TypeScript 7.
 
 ## Farben
 
