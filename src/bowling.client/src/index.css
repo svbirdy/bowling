@@ -1256,7 +1256,8 @@ label > textarea {
 /* Rekorde und Meilensteine */
 .records-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  /* Mindestbreite für Rang, Name, Wert und Datum nebeneinander; schmaler brechen Namen mitten im Wort um. */
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
   gap: 1rem;
 }
 
@@ -1283,7 +1284,9 @@ label > textarea {
 
 .record-list li {
   display: grid;
-  grid-template-columns: 1.4rem 1fr auto 3.9rem;
+  /* minmax(0, …): Ein sehr langer Name bricht notfalls im Wort um, statt die Karte und damit die Seite zu verbreitern
+     (Reflow). */
+  grid-template-columns: 1.4rem minmax(0, 1fr) auto minmax(3.9rem, max-content);
   align-items: baseline;
   gap: 0.5rem;
   padding: 0.35rem 0.5rem;
@@ -1297,6 +1300,10 @@ label > textarea {
 .record-list__first .record-list__name,
 .record-list__first .record-list__value {
   font-weight: 700;
+}
+
+.record-list__name {
+  overflow-wrap: break-word;
 }
 
 .record-list__rank {
@@ -1353,6 +1360,10 @@ label > textarea {
 
 .milestone-feed__text {
   flex: 1;
+  /* Darf schmaler werden als das längste Wort; das bricht dann um, statt die Seite zu verbreitern. */
+  min-width: 0;
+  overflow-wrap: break-word;
+  hyphens: auto;
 }
 
 .milestone-feed__date {
