@@ -1,5 +1,13 @@
 # Hinweise für Claude
 
+## Code verstehen (LSP)
+
+- Für TypeScript läuft der Sprachserver von TypeScript 7 über das Plugin im Repo (`.claude/plugins/typescript-7-lsp`,
+  README „Claude Code: Sprachserver für TypeScript“). Definitionen, Verweise und Typen über das LSP-Werkzeug
+  nachschlagen statt per Grep, und Typen aus `api-schema.d.ts` per Hover statt die Datei zu lesen.
+- Der Sprachserver meldet nur Typfehler, keine Lint-Warnungen. Nach Änderungen am Client in `src/bowling.client`
+  `npm run lint` ausführen (Oxlint, Warnungen gelten als Fehler wie in der CI) und Funde beheben.
+
 ## Barrierefreiheit (WCAG 2.2 AA)
 
 - Die Oberfläche muss WCAG 2.2 AA erfüllen. Geprüft wird das mit `npm run test:a11y` in `src/bowling.client`

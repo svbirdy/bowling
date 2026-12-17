@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "bowling": {
+      "source": {
+        "source": "directory",
+        "path": "./.claude/plugins"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "typescript-7-lsp@bowling": true
+  }
+}

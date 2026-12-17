@@ -1,0 +1,5 @@
+{
+  "name": "typescript-7-lsp",
+  "version": "1.0.0",
+  "description": "Sprachserver von TypeScript 7 (tsc --lsp) aus src/bowling.client/node_modules: Definitionen, Verweise, Typen und Fehler nach jeder Änderung"
+}

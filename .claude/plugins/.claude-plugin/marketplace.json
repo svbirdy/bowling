@@ -1,0 +1,14 @@
+{
+  "name": "bowling",
+  "description": "Plugins für Claude Code in diesem Repo",
+  "owner": {
+    "name": "Bowling"
+  },
+  "plugins": [
+    {
+      "name": "typescript-7-lsp",
+      "source": "./typescript-7-lsp",
+      "description": "Sprachserver von TypeScript 7 (tsc --lsp) für den Client"
+    }
+  ]
+}

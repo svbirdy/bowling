@@ -64,6 +64,19 @@ prüft. `types.ts` gibt den erzeugten Typen die Namen, die der Client verwendet.
   Pakete sind auf eine feste Version gesetzt, solange es nur Release-Kandidaten (1.0.0-rc) gibt. Beim Anheben
   `npm run api:typen` ausführen und den Diff von `api-schema.d.ts` ansehen.
 
+### Claude Code: Sprachserver für TypeScript
+
+Das Repo bringt ein Plugin für Claude Code mit (`.claude/plugins/typescript-7-lsp`, eingetragen in `.claude/settings.json`).
+Es startet den Sprachserver von TypeScript 7 (`tsc --lsp --stdio`) aus `src/bowling.client/node_modules`. Damit findet
+Claude Definitionen und Verweise genau, statt per Textsuche, und sieht Typfehler direkt nach jeder Änderung. Das
+offizielle Plugin `typescript-lsp` passt nicht: Es braucht `tsserver.js`, das es in TypeScript 7 nicht mehr gibt.
+
+- Voraussetzung: `npm install` in `src/bowling.client`.
+- Wer das Repo in Claude Code öffnet und dem Ordner vertraut, wird gefragt, ob das Plugin installiert werden soll.
+  Von Hand: `claude plugin install typescript-7-lsp@bowling --scope project`. Meldet das „hasn't been added“, einmal
+  eine Sitzung im Repo starten (oder `CLAUDE_CODE_SYNC_PLUGIN_INSTALL=1 claude -p /usage`), dann erneut installieren.
+- Nach Änderungen am Plugin: `claude plugin validate .claude/plugins` und `claude plugin marketplace update bowling`.
+
 **GitHub Actions** prüft bei jedem Push auf `main` und bei Pull Requests: „Tests“ (xUnit, Vitest), „Barrierefreiheit“
 (axe auf allen Seiten), „Build“ (`npm run lint` mit Warnungen als Fehler, `dotnet publish -c Release`, Abgleich von Regelsatz und Jobnamen)
 und „Handbuch“ (siehe [Anwenderhandbuch](#anwenderhandbuch)).
