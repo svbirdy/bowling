@@ -46,17 +46,21 @@ Tastenfeld mit seinem Namen, dem aktuellen Frame und wie viele Pins höchstens n
 
 ### Wenn jemand später dazukommt
 
-Ist das Spiel schon im Gange, fragt die App beim Hinzufügen, wie es für den Neuen weitergeht (**Wer jetzt dazukommt
-…**). Die Wahl gilt für alle, die ihr danach hinzufügt:
+Fügt ihr jemanden hinzu, während das Spiel schon läuft, fragt die App nach, wie es für ihn weitergeht (bei einem Team
+oder der Aufstellung einmal für alle Neuen):
 
-- **holt die fehlenden Frames zuerst nach**: Er ist sofort dran und wirft seine fehlenden Frames hintereinander, bis er
-  so weit ist wie die anderen. Danach geht es reihum weiter.
-- **spielt reihum mit, fehlende Frames am Ende**: Er reiht sich hinten ein und wirft in jeder Runde einen Frame mit,
-  ab der Runde, die gerade läuft. Seine fehlenden Frames wirft er, wenn die anderen fertig sind. Am Spielzettel steht,
-  ab welchem Frame der anderen er dabei ist (etwa **ab Frame 4 dabei**).
+![Rückfrage, wenn jemand in ein laufendes Spiel dazukommt](bilder/spieler-kommt-dazu.png)
+
+- **Fehlende Frames zuerst nachholen**: Er ist sofort dran und wirft seine fehlenden Frames hintereinander, bis er so
+  weit ist wie die anderen. Danach geht es reihum weiter.
+- **Reihum mitspielen**: Er reiht sich hinten ein und wirft in jeder Runde einen Frame mit, ab der Runde, die gerade
+  läuft. Seine fehlenden Frames wirft er, wenn die anderen fertig sind. Am Spielzettel steht, ab welchem Frame der
+  anderen er dabei ist (etwa **ab Frame 4 dabei**).
+- **Abbrechen** (oder `Esc`, oder neben die Rückfrage tippen) fügt niemanden hinzu.
 
 In beiden Fällen spielt er ein ganzes Spiel mit zehn Frames, Ergebnis und Statistik zählen wie bei allen anderen. Die
-Wahl gilt auf allen Geräten.
+Wahl gilt auf allen Geräten. Werfen andere weiter, während die Rückfrage offen ist, zählt der Stand beim Antippen. Hat
+ein anderes Gerät denselben Spieler inzwischen schon hinzugefügt, verschwindet die Rückfrage, und es gilt dessen Wahl.
 
 Mit der Tastatur geht es schneller: `0`–`9` für die Pins, `X` für Strike, `/` für Spare, `-` für keinen Pin,
 `Rücktaste` für Rückgängig und bei einem neuen Spiel `Strg`+`S` zum Anlegen.

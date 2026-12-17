@@ -60,6 +60,17 @@ const sheet = (page: Page, name: string) => page.locator('.sheet').filter({ has:
 const firstFrame = (page: Page, name: string) => sheet(page, name).locator('.frame').first().locator('.frame__rolls')
 const conflictAlert = (page: Page) => page.getByText('an derselben Stelle geändert')
 
+/** Einen Spieler über die Auswahl hinzufügen (bei vielen Spielern über die Suche). */
+async function pickPlayer(page: Page, name: string) {
+  const search = page.getByRole('searchbox', { name: 'Spieler suchen' })
+  if (await search.isVisible()) await search.fill(name)
+  await page.getByRole('button', { name: `+ ${name}`, exact: true }).click()
+}
+const catchUp = (page: Page) => page.getByRole('dialog').getByRole('button', { name: /^Fehlende Frames zuerst nachholen/ })
+const rotate = (page: Page) => page.getByRole('dialog').getByRole('button', { name: /^Reihum mitspielen/ })
+const framesBehindOnServer = async (request: APIRequestContext, gameId: number) =>
+  ((await (await request.get(`/api/games/${gameId}`)).json()) as { entries: { framesBehind: number }[] }).entries.map((e) => e.framesBehind)
+
 async function rollsOnServer(request: APIRequestContext, gameId: number) {
   const game = (await (await request.get(`/api/games/${gameId}`)).json()) as { entries: { rolls: number[] }[] }
   return game.entries.map((e) => e.rolls)
@@ -170,10 +181,10 @@ for (const dataset of Object.keys(DATASETS) as Dataset[]) {
       for (const key of ['3', '4', '5', '2']) await a.keyboard.press(key)
       await expect(sheet(b, first)).toContainText('am Zug')
 
-      // A nimmt mitten im Spiel einen dritten Spieler dazu (bei vielen Spielern über die Suche).
-      const search = a.getByRole('searchbox', { name: 'Spieler suchen' })
-      if (await search.isVisible()) await search.fill(third)
-      await a.getByRole('button', { name: `+ ${third}`, exact: true }).click()
+      // A nimmt mitten im Spiel einen dritten Spieler dazu, der seine fehlenden Frames zuerst nachholt.
+      await pickPlayer(a, third)
+      await catchUp(a).click()
+      await expect(a.getByRole('dialog')).toHaveCount(0)
 
       // Beide Geräte zeigen denselben Spieler am Zug: den neuen, er hat noch keinen Frame.
       for (const page of [a, b]) {
@@ -196,10 +207,8 @@ for (const dataset of Object.keys(DATASETS) as Dataset[]) {
       // Erster Frame für beide, dann nimmt A einen dritten Spieler dazu, der reihum mitspielt.
       for (const key of ['3', '4', '5', '2']) await a.keyboard.press(key)
       await expect(sheet(b, first)).toContainText('am Zug')
-      await a.getByRole('radio', { name: 'spielt reihum mit, fehlende Frames am Ende' }).check()
-      const search = a.getByRole('searchbox', { name: 'Spieler suchen' })
-      if (await search.isVisible()) await search.fill(third)
-      await a.getByRole('button', { name: `+ ${third}`, exact: true }).click()
+      await pickPlayer(a, third)
+      await rotate(a).click()
 
       // Er ist nicht sofort dran, sondern in dieser Runde als Letzter, auf beiden Geräten.
       for (const page of [a, b]) {
@@ -218,6 +227,52 @@ for (const dataset of Object.keys(DATASETS) as Dataset[]) {
       for (const key of ['7', '1']) await a.keyboard.press(key)
       for (const page of [a, b]) await expect(sheet(page, first)).toContainText('am Zug')
       await expect.poll(() => rollsOnServer(request, setup.gameId)).toEqual([[3, 4, 1, 2], [5, 2, 3, 4], [7, 1]])
+    })
+
+    test('Sync: Würfe von einem anderen Gerät, während die Rückfrage beim Hinzufügen offen ist, zählen mit', async ({ browser, request }) => {
+      const [, second] = setup.names
+      const players = (await (await request.get('/api/players')).json()) as { name: string }[]
+      const third = players[2].name
+      const a = await openDevice(browser, setup.gameId)
+      const b = await openDevice(browser, setup.gameId)
+
+      for (const key of ['3', '4', '5', '2']) await a.keyboard.press(key)
+      await expect(firstFrame(b, second)).toHaveText(/5\s*2/)
+
+      // A fragt, B trägt währenddessen Frame 2 für beide ein: Die Rückfrage zeigt den neuen Stand.
+      await pickPlayer(a, third)
+      await expect(a.getByRole('dialog')).toContainText('in Frame 2')
+      for (const key of ['1', '2', '3', '4']) await b.keyboard.press(key)
+      await expect(a.getByRole('dialog')).toContainText('in Frame 3')
+      // Tasten wirken nicht auf den Spielzettel, solange die Rückfrage offen ist.
+      await a.keyboard.press('7')
+      await rotate(a).click()
+
+      for (const page of [a, b]) await expect(sheet(page, third)).toContainText('ab Frame 3 dabei')
+      await expect.poll(() => framesBehindOnServer(request, setup.gameId)).toEqual([0, 0, 2])
+      await expect.poll(() => rollsOnServer(request, setup.gameId)).toEqual([[3, 4, 1, 2], [5, 2, 3, 4], []])
+    })
+
+    test('Sync: fügt ein anderes Gerät denselben Spieler hinzu, schließt die offene Rückfrage', async ({ browser, request }) => {
+      const players = (await (await request.get('/api/players')).json()) as { name: string }[]
+      const third = players[2].name
+      const a = await openDevice(browser, setup.gameId)
+      const b = await openDevice(browser, setup.gameId)
+
+      for (const key of ['3', '4', '5', '2']) await a.keyboard.press(key)
+      // B kennt den ersten Frame, fragt also beim Hinzufügen ebenso.
+      await expect(firstFrame(b, setup.names[1])).toHaveText(/5\s*2/)
+
+      await pickPlayer(a, third)
+      await expect(a.getByRole('dialog')).toBeVisible()
+      await pickPlayer(b, third)
+      await catchUp(b).click()
+
+      // Auf A ist die Rückfrage weg, der Spieler steht einmal im Spiel, so wie B ihn hinzugefügt hat.
+      await expect(a.getByRole('dialog')).toHaveCount(0)
+      await expect(sheet(a, third)).toContainText('am Zug')
+      await expect(sheet(a, third)).toHaveCount(1)
+      await expect.poll(() => framesBehindOnServer(request, setup.gameId)).toEqual([0, 0, 0])
     })
 
     test('Sync: allein offline eingetragen, nach dem Wiederverbinden von selbst gespeichert', async ({ browser, request }) => {

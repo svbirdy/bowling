@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { JoinDialog } from '../components/JoinDialog.tsx'
 import { PinPad } from '../components/PinPad.tsx'
 import { MilestoneLegend } from '../components/MilestoneLegend.tsx'
 import { PlayerFilter } from '../components/PlayerFilter.tsx'
@@ -83,6 +84,8 @@ export function GameEditorPage({ gameId }: Props) {
   // Spieler-IDs der zuletzt eingetragenen Würfe: Rückgängig nimmt immer den letzten Wurf zurück,
   // auch wenn danach automatisch zum nächsten Spieler gewechselt wurde.
   const [history, setHistory] = useState<number[]>([])
+  // Wer gerade dazukommen soll, solange die Rückfrage offen ist (nur bei einem laufenden Spiel)
+  const [joining, setJoining] = useState<{ id: number; name: string }[] | null>(null)
 
   // Meilensteine und Bestleistungen dieses Spiels (nach jedem Speichern neu geladen).
   // Ein neues Spiel hat vor dem Speichern noch keine – dann auch keine Legende.
@@ -306,11 +309,29 @@ export function GameEditorPage({ gameId }: Props) {
     setHistory([])
   }
 
+  /** Wer von `toAdd` noch nicht im Spiel ist (ohne Doppelte) */
+  const notYetIn = (toAdd: { id: number; name: string }[]) =>
+    toAdd.filter((x, i) => !draft.participants.some((p) => p.playerId === x.id) && toAdd.findIndex((y) => y.id === x.id) === i)
+  /** Um so viele Frames läge zurück, wer jetzt dazukommt und reihum mitspielt (0: Spiel hat noch nicht begonnen) */
+  const behindOnJoin = framesBehindOnJoin(turnPlayers(draft.participants))
+
+  /** Läuft das Spiel schon, erst fragen, wie die Neuen einsteigen; sonst gleich hinzufügen. */
+  const requestAdd = (toAdd: { id: number; name: string }[]) => {
+    const fresh = notYetIn(toAdd)
+    if (fresh.length === 0) return
+    if (behindOnJoin > 0) setJoining(fresh)
+    else addPlayers(fresh, 0)
+  }
+
+  // Rückfrage offen, aber ein anderes Gerät hat dieselben Spieler inzwischen hinzugefügt: Wer schon dabei ist, fällt
+  // aus der Rückfrage heraus; bleibt niemand übrig, schließt sie.
+  // (Beim Rendern zurückgesetzt, nicht in einem Effekt: Sonst käme sie wieder, sobald jemand den Spieler entfernt.)
+  const joiningFresh = joining ? notYetIn(joining) : []
+  if (joining !== null && joiningFresh.length === 0) setJoining(null)
+
   /** `framesBehind`: reihum mitspielen, so viele Frames hinter den anderen (0: fehlende Frames sofort nachholen) */
-  const addPlayers = (toAdd: { id: number; name: string }[], framesBehind = 0) => {
-    const fresh = toAdd.filter(
-      (x, i) => !draft.participants.some((p) => p.playerId === x.id) && toAdd.findIndex((y) => y.id === x.id) === i,
-    )
+  const addPlayers = (toAdd: { id: number; name: string }[], framesBehind: number) => {
+    const fresh = notYetIn(toAdd)
     if (fresh.length === 0) return
     const participants = [...draft.participants, ...fresh.map((x) => ({ playerId: x.id, name: x.name, rolls: [], framesBehind }))]
     setDraft((d) => ({ ...d, participants }))
@@ -421,6 +442,8 @@ export function GameEditorPage({ gameId }: Props) {
       }
       const target = e.target as HTMLElement | null
       if (target && ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return
+      // Solange die Rückfrage beim Hinzufügen offen ist, keine Würfe per Tastatur
+      if (joiningFresh.length > 0) return
       if (e.ctrlKey || e.metaKey || e.altKey || locked || !activeState) return
       if (e.key === 'Backspace') {
         e.preventDefault()
@@ -576,9 +599,19 @@ export function GameEditorPage({ gameId }: Props) {
         <AddParticipant
           available={available}
           lastLineup={draft.participants.length === 0 ? lastLineup : []}
-          framesBehind={framesBehindOnJoin(turnPlayers(draft.participants))}
-          onAdd={addPlayers}
+          onAdd={requestAdd}
           onCreated={() => players.reload()}
+        />
+      )}
+      {!locked && joiningFresh.length > 0 && (
+        <JoinDialog
+          names={joiningFresh.map((p) => p.name)}
+          framesBehind={behindOnJoin}
+          onClose={(choice) => {
+            // Der Versatz gilt ab dem Stand beim Bestätigen (auch mit Würfen, die andere Geräte inzwischen eingetragen haben).
+            if (choice) addPlayers(joiningFresh, choice === 'rotate' ? behindOnJoin : 0)
+            setJoining(null)
+          }}
         />
       )}
 
@@ -628,23 +661,17 @@ interface AddParticipantProps {
   available: Player[]
   /** Aufstellung des letzten Spiels zum Übernehmen mit einem Klick (leer = nicht anbieten) */
   lastLineup: { id: number; name: string }[]
-  /** So viele Frames haben die anderen schon gespielt (0: Spiel hat noch nicht begonnen, keine Wahl nötig) */
-  framesBehind: number
-  /** `framesBehind`: Die Neuen spielen reihum mit (sonst 0: holen fehlende Frames sofort nach). */
-  onAdd: (players: { id: number; name: string }[], framesBehind?: number) => void
+  /** Spieler hinzufügen (bei einem laufenden Spiel fragt der Editor erst, wie sie einsteigen) */
+  onAdd: (players: { id: number; name: string }[]) => void
   onCreated: () => void
 }
 
 /** Bis zu so vielen Teams je eine Schaltfläche, darüber eine Auswahlliste */
 const MAX_TEAM_BUTTONS = 6
 
-function AddParticipant({ available, lastLineup, framesBehind, onAdd: add, onCreated }: AddParticipantProps) {
+function AddParticipant({ available, lastLineup, onAdd, onCreated }: AddParticipantProps) {
   const [newName, setNewName] = useState('')
   const [error, setError] = useState<string | null>(null)
-  // Wer mitten im Spiel dazukommt: fehlende Frames zuerst nachholen oder reihum mitspielen und den Rest am Ende
-  const [joinLater, setJoinLater] = useState(false)
-  const running = framesBehind > 0
-  const onAdd = (players: { id: number; name: string }[]) => add(players, running && joinLater ? framesBehind : 0)
 
   // Teams, von denen noch mindestens zwei Spieler fehlen: ganzes Team mit einem Klick
   const teams = [...new Map(available.filter((p) => p.teamId !== null).map((p) => [p.teamId!, p.teamName ?? 'Team'])).entries()]
@@ -675,19 +702,6 @@ function AddParticipant({ available, lastLineup, framesBehind, onAdd: add, onCre
 
   return (
     <div className="card stack stack--tight">
-      {running && (
-        <fieldset className="choice">
-          <legend>Wer jetzt dazukommt (die anderen sind in Frame {framesBehind + 1}) …</legend>
-          <label className="checkbox">
-            <input type="radio" name="late-join" checked={!joinLater} onChange={() => setJoinLater(false)} />
-            holt die fehlenden Frames zuerst nach
-          </label>
-          <label className="checkbox">
-            <input type="radio" name="late-join" checked={joinLater} onChange={() => setJoinLater(true)} />
-            spielt reihum mit, fehlende Frames am Ende
-          </label>
-        </fieldset>
-      )}
       {(lastLineup.length > 0 || teams.length > 0) && (
         <div className="row row--wrap">
           {lastLineup.length > 0 && (

@@ -87,6 +87,16 @@ const bilder: Record<Route['name'], [Bild, ...Bild[]]> = {
         }),
     },
     { datei: 'spielzettel-abgeschlossen', seiten: ['Spiel-erfassen'], url: (r) => spiel(r, true) },
+    {
+      datei: 'spieler-kommt-dazu',
+      seiten: ['Spiel-erfassen'],
+      url: (r) => spiel(r, false),
+      // Nur die Rückfrage öffnen, nichts hinzufügen: Die Demodaten bleiben unverändert.
+      prepare: async (page) => {
+        await page.getByRole('group', { name: 'Spieler hinzufügen' }).getByRole('button').first().click()
+        await expect(page.getByRole('dialog')).toBeVisible()
+      },
+    },
   ],
   players: [{ datei: 'spielerliste', seiten: ['Spieler-und-Teams'], url: '/players' }],
   teams: [{ datei: 'teamliste', seiten: ['Spieler-und-Teams'], url: '/teams' }],
