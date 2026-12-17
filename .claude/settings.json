@@ -1,4 +1,23 @@
 {
+  "permissions": {
+    "allow": [
+      "Bash(npm run pruefen)",
+      "Bash(npm test)",
+      "Bash(npm run test)",
+      "Bash(npm run lint)",
+      "Bash(npm run api:pruefen)",
+      "Bash(npm run test:a11y *)",
+      "Bash(npx tsc -b *)",
+      "Bash(npx vitest run *)",
+      "Bash(npx oxlint *)",
+      "Bash(dotnet build *)",
+      "Bash(dotnet test *)",
+      "Bash(git status *)",
+      "Bash(git diff *)",
+      "Bash(git log *)",
+      "Bash(git show *)"
+    ]
+  },
   "extraKnownMarketplaces": {
     "bowling": {
       "source": {

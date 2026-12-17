@@ -10,6 +10,7 @@
     "lint": "oxlint --deny-warnings",
     "preview": "vite preview",
     "test": "vitest run",
+    "pruefen": "tsc -b && oxlint --deny-warnings && vitest run",
     "api:typen": "node scripts/api-typen.mjs",
     "api:pruefen": "node scripts/api-typen.mjs --pruefen",
     "test:a11y": "playwright test --project=desktop --project=handy --project=schmal",

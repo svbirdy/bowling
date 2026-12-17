@@ -32,6 +32,9 @@ Alternativ über **Ausführen und Debuggen (F5)**, ohne zusätzliche Erweiterung
 
 Stoppen (Umschalt+F5) beendet jeweils alles gemeinsam.
 
+Vor dem Commit: **`npm run pruefen`** in `src/bowling.client` (Typen, Oxlint, Vitest; wenige Sekunden) und
+`dotnet test tests/Bowling.Server.Tests`.
+
 ### Hot Reload im Debug-Modus
 
 - **Frontend**: Vite tauscht geänderte Komponenten per Fast Refresh aus, der Zustand (z. B. ein offener Spielzettel) bleibt erhalten.
@@ -81,6 +84,9 @@ offizielle Plugin `typescript-lsp` passt nicht: Es braucht `tsserver.js`, das es
   dieselben Regeln wie `npm run lint`). Funde bekommt Claude sofort zurück. Ansehen lässt er sich in Claude Code über
   `/hooks`. Wer ihn für sich nicht will, setzt `"disableAllHooks": true` in `.claude/settings.local.json` (schaltet alle
   Hooks ab).
+- Weitere Hilfen für Claude: eine Landkarte des Projekts in `CLAUDE.md`, Checklisten als Skills in `.claude/skills`
+  (`neue-seite`, `neuer-endpunkt`) und Freigaben für Prüfbefehle (`npm run pruefen`, `dotnet test`, `git diff` …) in
+  `.claude/settings.json`, damit sie ohne Rückfrage laufen.
 
 **GitHub Actions** prüft bei jedem Push auf `main` und bei Pull Requests: „Tests“ (xUnit, Vitest), „Barrierefreiheit“
 (axe auf allen Seiten), „Build“ (`npm run lint` mit Warnungen als Fehler, `dotnet publish -c Release`, Abgleich von Regelsatz und Jobnamen)

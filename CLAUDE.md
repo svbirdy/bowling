@@ -1,5 +1,34 @@
 # Hinweise für Claude
 
+## Landkarte
+
+Vereins-App für Bowling-Ergebnisse: ASP.NET Core (Minimal API, EF Core, SQLite) und React 19 (Vite, TypeScript 7).
+Fachbegriffe und Statistik-Definitionen stehen in `docs/handbuch/Begriffe.md`.
+
+- **Server** `src/Bowling.Server`: `Program.cs` verdrahtet alles. `Endpoints/` je Bereich (`Game…`, `Player…`, `Team…`,
+  `StatsEndpoints.cs`), DTOs in `Contracts.cs`, Zeitraum-Filter in `StatsFilter.cs`. `Domain/` rechnet ohne Datenbank:
+  `BowlingScorer` (Würfe → Frames/Punkte), `FrameStatistics`, `RecordBook` (Rekorde, Meilensteine). `Data/`:
+  `BowlingDbContext` (Player, Team, Game, GameEntry = Spielzettel) und `*Cache` (Auswertungen je Zeitraum, ungültig
+  per `DataVersion`). `Live/ChangeFeed` meldet Änderungen über `/api/events` (Server-Sent Events).
+- **Vertrag** Server → `npm run api:typen` → `src/lib/api-schema.d.ts` → `types.ts` (Namen) → `api.ts` (`api.*`,
+  einziger Weg zum Server; `changing()` meldet eigene Änderungen, die Auswertungen betreffen, damit Ansichten neu laden).
+- **Client** `src/bowling.client/src`: `App.tsx` wählt die Seite nach `lib/router.ts` (`Route`, `STATS_PATHS`).
+  `pages/` je Route, `StatsPage.tsx` mit einem Reiter je `StatsTab` (Komponenten in `components/`). `lib/` hält
+  reine, getestete Logik (`*.test.ts` daneben): Server liefert Spieler-, Frame-, Team-Statistik und Rekorde
+  (`/api/stats*`); Abende, Anwesenheit, Handicap, Duelle, Profil und Verteilung rechnet der Client aus der Historie
+  (`/api/stats/history`, `useScoreHistory`, `historyCache`). Live-Updates: `lib/liveUpdates.ts`.
+- **Namen** im Code englisch, Oberfläche und Doku deutsch: Abend = evening, Anwesenheit = attendance, Duelle =
+  headToHead, Rekorde = records/RecordBook, Zeitraum = range (`?zeitraum=`), Spielzettel = GameEntry.
+- **Tests**: `tests/Bowling.Server.Tests` (xUnit), Vitest neben dem Code, Playwright in `src/bowling.client/e2e`.
+  Demodaten: README „Daten“.
+
+## Prüfen
+
+- Client: `npm run pruefen` in `src/bowling.client` (Typen, Oxlint, Vitest; etwa 5 s). Server: `dotnet test
+  tests/Bowling.Server.Tests` (etwa 15 s). Beides vor jedem Commit, der Code ändert. `npm run test:a11y` siehe unten.
+- Für wiederkehrende Abläufe gibt es Skills in `.claude/skills`: `neue-seite` (Route oder Statistik-Reiter) und
+  `neuer-endpunkt` (Endpunkt oder DTO). Sie vor solchen Änderungen laden.
+
 ## Code verstehen (LSP)
 
 - Für TypeScript läuft der Sprachserver von TypeScript 7 über das Plugin im Repo (`.claude/plugins/typescript-7-lsp`,
@@ -7,7 +36,7 @@
   nachschlagen statt per Grep, und Typen aus `api-schema.d.ts` per Hover statt die Datei zu lesen.
 - Der Sprachserver meldet nur Typfehler, keine Lint-Warnungen. Die meldet ein Hook (`.claude/hooks/oxlint-datei.mjs`):
   Nach jedem Edit/Write an einer Datei des Clients läuft Oxlint auf diese Datei. Gemeldete Funde sofort beheben. Vor
-  dem Abschluss zusätzlich einmal `npm run lint` in `src/bowling.client` (erfasst auch Dateien, die per Bash entstehen).
+  dem Abschluss `npm run pruefen` (erfasst auch Dateien, die per Bash entstehen).
 
 ## Barrierefreiheit (WCAG 2.2 AA)
 
