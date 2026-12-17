@@ -87,7 +87,12 @@ if (!app.Environment.IsDevelopment())
 }
 
 // --- API ---
-app.MapOpenApi();
+// OpenAPI-Dokument nur in der Entwicklung (Quelle der Client-Typen, npm run api:typen); im Betrieb braucht es niemand.
+if (app.Environment.IsDevelopment())
+{
+    app.MapOpenApi();
+}
+
 var api = app.MapGroup("/api");
 api.MapInfoAndStatsEndpoints();
 api.MapPlayerEndpoints();

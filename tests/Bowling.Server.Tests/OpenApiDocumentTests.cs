@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
+using Microsoft.AspNetCore.Hosting;
 
 namespace Bowling.Server.Tests;
 
@@ -35,6 +36,18 @@ public sealed class OpenApiDocumentTests : IAsyncLifetime
         var expected = File.Exists(path) ? Normalize(await File.ReadAllTextAsync(path)) : "";
         Assert.True(expected == actual,
             "src/bowling.client/openapi.json passt nicht zum Server. In src/bowling.client 'npm run api:typen' ausführen und das Ergebnis einchecken.");
+    }
+
+    [Fact]
+    public async Task Production_does_not_serve_the_document()
+    {
+        using var production = _factory.WithWebHostBuilder(b => b.UseEnvironment("Production"));
+        using var client = production.CreateClient();
+
+        using var response = await client.GetAsync("/openapi/v1.json");
+
+        // Ohne Route landet die Anfrage im SPA-Fallback (index.html bzw. 503 ohne gebautes Frontend), nie beim Dokument.
+        Assert.DoesNotContain("\"openapi\"", await response.Content.ReadAsStringAsync());
     }
 
     /// <summary>

@@ -49,7 +49,7 @@ Weitere Tasks: `frontend: build (dist)`, `prod: publish (Release)`, `test: Backe
 ### API-Typen aus dem Server
 
 Die TypeScript-Typen der API schreibt niemand von Hand: Der Server beschreibt seine Endpunkte und DTOs als OpenAPI-Dokument
-(`/openapi/v1.json`, XML-Kommentare der DTOs als Beschreibungen), daraus erzeugt
+(`/openapi/v1.json`, nur im Debug-Modus; XML-Kommentare der DTOs als Beschreibungen), daraus erzeugt
 [openapi-typesafe](https://github.com/openapi-typesafe/openapi-typesafe) `src/bowling.client/src/lib/api-schema.d.ts`.
 `api.ts` ruft die API über `openapi-typesafe-fetch` auf, sodass der Compiler Pfade, Query-Parameter, Bodies und Antworten
 prüft. `types.ts` gibt den erzeugten Typen die Namen, die der Client verwendet.
