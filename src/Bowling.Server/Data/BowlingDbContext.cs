@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace Bowling.Server.Data;
 
@@ -101,32 +103,60 @@ public sealed class BowlingDbContext(DbContextOptions<BowlingDbContext> options)
         });
     }
 
-    /// <summary>Name des Index (PlayerId, GameId); in EnsureSchemaAsync ebenso geschrieben.</summary>
+    /// <summary>Name des Index (PlayerId, GameId); in <c>AdoptLegacyDatabaseAsync</c> ebenso geschrieben.</summary>
     public const string PlayerGamesIndex = "IX_GameEntries_PlayerId_GameId";
 
     /// <summary>
-    /// Legt die Datenbank an bzw. ergänzt in bestehenden Datenbanken (per <c>EnsureCreated</c> angelegt,
-    /// ohne Migrationen) die seither hinzugekommenen Tabellen, Spalten und Indizes.
+    /// Bringt die Datenbank per Migrationen (<c>Data/Migrations</c>) auf den Stand des Modells. Datenbanken aus der Zeit
+    /// vor den Migrationen (per <c>EnsureCreated</c> angelegt) werden vorher einmal übernommen.
     /// </summary>
     public async Task EnsureSchemaAsync(CancellationToken ct = default)
     {
-        if (await Database.EnsureCreatedAsync(ct)) return;
+        await AdoptLegacyDatabaseAsync(ct);
+
+        // Schneller Weg beim gewöhnlichen Start: Nur die Historie lesen. MigrateAsync vergliche zusätzlich das Modell
+        // mit dem Snapshot (das prüft SchemaMigrationTests) und nähme eine Sperre, auch wenn nichts zu tun ist.
+        if ((await Database.GetPendingMigrationsAsync(ct)).Any())
+        {
+            await Database.MigrateAsync(ct);
+        }
+    }
+
+    /// <summary>
+    /// Datenbank von vor den Migrationen: fehlende Tabellen, Spalten und Indizes nachrüsten, bis sie der ersten Migration
+    /// entspricht, und diese als angewendet eintragen. Alle späteren Änderungen kommen dann über Migrationen.
+    /// </summary>
+    private async Task AdoptLegacyDatabaseAsync(CancellationToken ct)
+    {
+        var history = this.GetService<IHistoryRepository>();
+        if (await history.ExistsAsync(ct)) return;
+
+        var hasPlayers = await Database
+            .SqlQueryRaw<int>("SELECT COUNT(*) AS \"Value\" FROM sqlite_master WHERE type = 'table' AND name = 'Players'")
+            .SingleAsync(ct) > 0;
+        if (!hasPlayers) return; // neue Datenbank: legt MigrateAsync vollständig an
+
+        await using var transaction = await Database.BeginTransactionAsync(ct);
 
         var hasTeamId = await Database
             .SqlQueryRaw<int>("SELECT COUNT(*) AS \"Value\" FROM pragma_table_info('Players') WHERE name = 'TeamId'")
             .SingleAsync(ct) > 0;
         if (!hasTeamId) await AddTeamsAsync(ct);
 
-        // Seit Dezember 2026: Index (PlayerId, GameId) statt PlayerId allein. Beim ersten Start einmal angelegt.
+        // Seit Dezember 2026: Index (PlayerId, GameId) statt PlayerId allein.
         await Database.ExecuteSqlRawAsync("""
             CREATE INDEX IF NOT EXISTS "IX_GameEntries_PlayerId_GameId" ON "GameEntries" ("PlayerId", "GameId");
             DROP INDEX IF EXISTS "IX_GameEntries_PlayerId";
             """, ct);
+
+        var initial = Database.GetMigrations().First();
+        await Database.ExecuteSqlRawAsync(history.GetCreateIfNotExistsScript(), ct);
+        await Database.ExecuteSqlRawAsync(history.GetInsertScript(new HistoryRow(initial, ProductInfo.GetVersion())), ct);
+        await transaction.CommitAsync(ct);
     }
 
     private async Task AddTeamsAsync(CancellationToken ct)
     {
-        await using var transaction = await Database.BeginTransactionAsync(ct);
         await Database.ExecuteSqlRawAsync("""
             CREATE TABLE IF NOT EXISTS "Teams" (
                 "Id" INTEGER NOT NULL CONSTRAINT "PK_Teams" PRIMARY KEY AUTOINCREMENT,
@@ -137,7 +167,6 @@ public sealed class BowlingDbContext(DbContextOptions<BowlingDbContext> options)
             ALTER TABLE "Players" ADD COLUMN "TeamId" INTEGER NULL CONSTRAINT "FK_Players_Teams_TeamId" REFERENCES "Teams" ("Id") ON DELETE SET NULL;
             CREATE INDEX IF NOT EXISTS "IX_Players_TeamId" ON "Players" ("TeamId");
             """, ct);
-        await transaction.CommitAsync(ct);
     }
 
     /// <summary>

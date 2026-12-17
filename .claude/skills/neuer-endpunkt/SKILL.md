@@ -16,8 +16,18 @@ description: Checkliste für einen neuen oder geänderten API-Endpunkt bzw. ein 
    `affectsResults: false` nur, wenn sich keine Auswertung ändert (z. B. neues, leeres Team).
 4. Statistik: Zeitraum mit `StatsFilter`; teure Auswertungen über einen `*Cache` in `Data/` (gültig per `DataVersion`).
    Rechenlogik ohne Datenbank gehört nach `Domain/`.
-5. Neue Tabelle oder Spalte: Bestehende Datenbanken haben keine Migrationen. `BowlingDbContext.EnsureSchemaAsync`
-   muss sie nachrüsten (Vorbild `AddTeamsAsync`), Test wie `SchemaUpgradeTests` in `TeamTests.cs`.
+5. Datenmodell geändert (Tabelle, Spalte, Index, Beziehung): Migration anlegen, nie `EnsureSchemaAsync` erweitern.
+   `dotnet ef migrations add <Name> --project src/Bowling.Server --output-dir Data/Migrations` (README „Datenmodell
+   ändern“; läuft ein Debug-Server: `--configuration Release` mit `SkipSpaBuild=true`). Erzeugte `Up`/`Down` lesen und
+   mit einchecken. `SchemaMigrationTests` schlägt fehl, wenn die Migration fehlt. Auf Performance achten:
+   - Für neue Abfragen passende Indizes ins Modell (`HasIndex`), Spaltenfolge wie in Filter/Sortierung; mit
+     `EXPLAIN QUERY PLAN` gegen die Massendaten (`DemoDataOptions` „large“) prüfen.
+   - Daten in der Migration mengenbasiert per `migrationBuilder.Sql("UPDATE …")` umschreiben, nicht Zeile für Zeile in
+     C#. Denormalisierte Felder (z. B. `Score`) ebenso nachziehen.
+   - SQLite baut eine Tabelle neu (kopiert alle Zeilen), wenn eine Spalte geändert, umbenannt oder entfernt wird oder
+     eine Fremdschlüssel-Einschränkung hinzukommt. Bei `GameEntries` (Hunderttausende Zeilen) möglichst nur ergänzen:
+     neue Spalte nullable oder mit Default.
+   - Mehrere Änderungen einer Aufgabe in einer Migration bündeln; ein Start wendet sie in einer Transaktion an.
 
 ## Vertrag und Client (`src/bowling.client`)
 

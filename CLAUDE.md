@@ -8,8 +8,9 @@ Fachbegriffe und Statistik-Definitionen stehen in `docs/handbuch/Begriffe.md`.
 - **Server** `src/Bowling.Server`: `Program.cs` verdrahtet alles. `Endpoints/` je Bereich (`Game…`, `Player…`, `Team…`,
   `StatsEndpoints.cs`), DTOs in `Contracts.cs`, Zeitraum-Filter in `StatsFilter.cs`. `Domain/` rechnet ohne Datenbank:
   `BowlingScorer` (Würfe → Frames/Punkte), `FrameStatistics`, `RecordBook` (Rekorde, Meilensteine). `Data/`:
-  `BowlingDbContext` (Player, Team, Game, GameEntry = Spielzettel) und `*Cache` (Auswertungen je Zeitraum, ungültig
-  per `DataVersion`). `Live/ChangeFeed` meldet Änderungen über `/api/events` (Server-Sent Events).
+  `BowlingDbContext` (Player, Team, Game, GameEntry = Spielzettel), `Migrations/` (EF Core) und `*Cache`
+  (Auswertungen je Zeitraum, ungültig per `DataVersion`). `Live/ChangeFeed` meldet Änderungen über `/api/events`
+  (Server-Sent Events).
 - **Vertrag** Server → `npm run api:typen` → `src/lib/api-schema.d.ts` → `types.ts` (Namen) → `api.ts` (`api.*`,
   einziger Weg zum Server; `changing()` meldet eigene Änderungen, die Auswertungen betreffen, damit Ansichten neu laden).
 - **Client** `src/bowling.client/src`: `App.tsx` wählt die Seite nach `lib/router.ts` (`Route`, `STATS_PATHS`).
@@ -28,6 +29,12 @@ Fachbegriffe und Statistik-Definitionen stehen in `docs/handbuch/Begriffe.md`.
   tests/Bowling.Server.Tests` (etwa 15 s). Beides vor jedem Commit, der Code ändert. `npm run test:a11y` siehe unten.
 - Für wiederkehrende Abläufe gibt es Skills in `.claude/skills`: `neue-seite` (Route oder Statistik-Reiter) und
   `neuer-endpunkt` (Endpunkt oder DTO). Sie vor solchen Änderungen laden.
+
+## Datenbank (Migrationen)
+
+- Jede Änderung am Datenmodell kommt als EF-Core-Migration nach `src/Bowling.Server/Data/Migrations` (Befehl und
+  Performance-Regeln: Skill `neuer-endpunkt`, Schritt 5). `EnsureSchemaAsync` nicht erweitern: Es übernimmt nur alte
+  Datenbanken von vor den Migrationen. `SchemaMigrationTests` prüft, dass Modell und Migrationen übereinstimmen.
 
 ## Code verstehen (LSP)
 

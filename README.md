@@ -148,7 +148,22 @@ Ports ändern: `Network:Port` / `Network:DevServerPort` in `appsettings.json` bz
 ## Daten
 
 SQLite: Debug → `src/Bowling.Server/App_Data/bowling.dev.db`, Produktiv (Task und F5) → `data/bowling.db` im Repository-Ordner (per `.gitignore` ausgeschlossen)
-(einstellbar über `Database:Path`). Das Schema wird beim Start automatisch angelegt.
+(einstellbar über `Database:Path`). Das Schema entsteht beim Start aus den EF-Core-Migrationen in
+`src/Bowling.Server/Data/Migrations` (noch nicht angewendete laufen automatisch). Ältere Datenbanken, die noch ohne
+Migrationen angelegt wurden, übernimmt der Server beim ersten Start von selbst.
+
+### Datenmodell ändern (Migrationen)
+
+Jede Änderung am Datenmodell (`BowlingDbContext`, Entitäten) braucht eine Migration. Das Werkzeug `dotnet-ef` steht
+im Tool-Manifest (`dotnet-tools.json`, einmalig `dotnet tool restore`):
+
+```sh
+dotnet ef migrations add <Name> --project src/Bowling.Server --output-dir Data/Migrations
+```
+
+Läuft gerade ein Debug-Server, sperrt er `bin/Debug`: dann mit `--configuration Release` (und Umgebungsvariable
+`SkipSpaBuild=true`, sonst baut Release auch das Frontend). Der Test `SchemaMigrationTests` schlägt fehl, wenn das
+Modell von der letzten Migration abweicht.
 
 ### Demodaten
 

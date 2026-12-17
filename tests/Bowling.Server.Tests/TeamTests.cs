@@ -153,6 +153,8 @@ public sealed class SchemaUpgradeTests
 
                 // Der Index (PlayerId, GameId) ersetzt den auf PlayerId allein.
                 Assert.Equal(["IX_GameEntries_PlayerId_GameId"], await GameEntryIndexesAsync(db, "IX_GameEntries_PlayerId%"));
+                // Danach geht es per Migrationen weiter: Die erste ist als angewendet eingetragen.
+                Assert.Empty(await db.Database.GetPendingMigrationsAsync());
 
                 var team = new Team { Name = "Neu" };
                 db.Teams.Add(team);
