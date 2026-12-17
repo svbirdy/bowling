@@ -1,5 +1,7 @@
-import { rangeQuery, type DateRange } from './dateRange.ts'
-import type { Game, GameMonth, GamePage,GameSuggestions, ScoreHistoryEntry, ScoreHistoryPage, ScoreHistoryWirePage, Info, Player, PlayerFrameStatsWithScores, PlayerStats, RecordBook, RunningGame, SaveGameRequest, ServerChange, Team, TeamStats } from './types.ts'
+import createClient from 'openapi-fetch'
+import type { paths } from './api-schema'
+import type { DateRange } from './dateRange.ts'
+import type { GameMonth, SaveGameRequest, ScoreHistoryEntry, ScoreHistoryPage, ScoreHistoryWirePage, ServerChange } from './types.ts'
 
 export class ApiError extends Error {
   readonly status: number
@@ -21,36 +23,42 @@ export class ApiError extends Error {
  */
 export const clientId = globalThis.crypto?.randomUUID?.() ?? `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}`
 
-async function request<T>(method: string, url: string, body?: unknown): Promise<T> {
-  let response: Response
-  try {
-    response = await fetch(url, {
-      method,
-      headers: body === undefined ? { 'X-Client-Id': clientId } : { 'X-Client-Id': clientId, 'Content-Type': 'application/json' },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    })
-  } catch {
-    throw new ApiError(0, 'Der Server ist nicht erreichbar. Läuft das Backend?')
+/**
+ * Typisierter Client aus dem OpenAPI-Dokument des Servers (api-schema.d.ts): Pfade, Query-Parameter, Bodies und
+ * Antworten prüft der Compiler. Die Adresse ist absolut, weil `new Request()` außerhalb des Browsers (Vitest) keine
+ * relativen URLs kennt. `fetch` wird erst beim Aufruf gesucht, damit Tests es ersetzen können.
+ */
+const client = createClient<paths>({
+  baseUrl: globalThis.location?.origin ?? 'http://localhost',
+  headers: { 'X-Client-Id': clientId },
+  fetch: (request) => globalThis.fetch(request),
+})
+
+client.use({
+  // Nur wenn fetch selbst scheitert (kein Netz, Backend aus), nicht bei Fehlerantworten.
+  onError: () => new ApiError(0, 'Der Server ist nicht erreichbar. Läuft das Backend?'),
+})
+
+/**
+ * Wartet auf eine Anfrage des Clients und liefert ihre Daten. Eine Fehlerantwort wird zum {@link ApiError}: Text (409
+ * bei doppelten Namen) als Meldung, ProblemDetails (400) mit der ersten Feldmeldung und allen Feldfehlern.
+ */
+async function send<T>(call: Promise<{ data?: T; error?: unknown; response: Response }>): Promise<T> {
+  const { data, error, response } = await call
+  if (response.ok) return data as T
+
+  if (typeof error === 'string' && error) throw new ApiError(response.status, error)
+  if (error && typeof error === 'object') {
+    const problem = error as { title?: string; detail?: string; errors?: Record<string, string[]> }
+    const errors = problem.errors ?? {}
+    const firstError = Object.values(errors).flat()[0]
+    throw new ApiError(response.status, firstError ?? problem.detail ?? problem.title ?? `Fehler ${response.status}`, errors, error)
   }
-
-  if (response.status === 204) return undefined as T
-
-  const text = await response.text()
-  const data: unknown = text ? safeJson(text) : undefined
-
-  if (!response.ok) {
-    if (typeof data === 'string') throw new ApiError(response.status, data)
-    if (data && typeof data === 'object') {
-      const problem = data as { title?: string; detail?: string; errors?: Record<string, string[]> }
-      const errors = problem.errors ?? {}
-      const firstError = Object.values(errors).flat()[0]
-      throw new ApiError(response.status, firstError ?? problem.detail ?? problem.title ?? `Fehler ${response.status}`, errors, data)
-    }
-    throw new ApiError(response.status, `Fehler ${response.status}: ${response.statusText}`)
-  }
-
-  return data as T
+  throw new ApiError(response.status, `Fehler ${response.status}: ${response.statusText}`)
 }
+
+/** Zeitraum als Query-Parameter; eine leere Grenze fällt weg (offen). */
+const rangeParams = ({ from, to }: DateRange) => ({ from: from || undefined, to: to || undefined })
 
 /** Die kompakte Seite der Historie als einzelne Ergebnisse (in derselben Reihenfolge). */
 export function expandHistoryPage(page: ScoreHistoryWirePage): ScoreHistoryPage {
@@ -74,7 +82,7 @@ let recentMonths: { promise: Promise<GameMonth[]>; at: number } | null = null
 function sharedMonths(): Promise<GameMonth[]> {
   const now = Date.now()
   if (recentMonths && now - recentMonths.at < MONTHS_REUSE_MS) return recentMonths.promise
-  const current = { promise: request<GameMonth[]>('GET', '/api/games/months'), at: now }
+  const current = { promise: send(client.GET('/api/games/months')), at: now }
   recentMonths = current
   current.promise.catch(() => {
     if (recentMonths === current) recentMonths = null
@@ -89,62 +97,46 @@ export interface RecordEventFilter {
   events?: number
 }
 
-/** Baut einen Query-String; leere Werte (undefined, null, '') werden weggelassen. */
-export function query(params: Record<string, string | number | null | undefined>): string {
-  const search = new URLSearchParams()
-  for (const [key, value] of Object.entries(params)) {
-    if (value !== undefined && value !== null && value !== '') search.set(key, String(value))
-  }
-  const q = search.toString()
-  return q ? `?${q}` : ''
-}
-
-function safeJson(text: string): unknown {
-  try {
-    return JSON.parse(text)
-  } catch {
-    return text
-  }
-}
-
 export const api = {
-  info: () => request<Info>('GET', '/api/info'),
+  info: () => send(client.GET('/api/info')),
   // Statistik: optional auf einen Zeitraum (Spieldatum) beschränkt.
-  stats: (range: DateRange = {}) => request<PlayerStats[]>('GET', `/api/stats${rangeQuery(range)}`),
+  stats: (range: DateRange = {}) => send(client.GET('/api/stats', { params: { query: rangeParams(range) } })),
   // Ergebnis-Historie seitenweise nach ganzen Spielen; `after` ist das next der vorigen Seite.
   scoreHistoryPage: (range: DateRange = {}, after?: string | null, games?: number) =>
-    request<ScoreHistoryWirePage>('GET', `/api/stats/history${query({ ...range, after, games })}`).then(expandHistoryPage),
-  frameStats: (range: DateRange = {}) => request<PlayerFrameStatsWithScores[]>('GET', `/api/stats/frames${rangeQuery(range)}`),
-  teamStats: (range: DateRange = {}) => request<TeamStats[]>('GET', `/api/stats/teams${rangeQuery(range)}`),
+    send(client.GET('/api/stats/history', { params: { query: { ...rangeParams(range), after: after ?? undefined, games } } })).then(expandHistoryPage),
+  frameStats: (range: DateRange = {}) => send(client.GET('/api/stats/frames', { params: { query: rangeParams(range) } })),
+  teamStats: (range: DateRange = {}) => send(client.GET('/api/stats/teams', { params: { query: rangeParams(range) } })),
   // Rekorde; die Meilenstein-Ereignisse lassen sich auf ein Spiel/einen Spieler und die neuesten N beschränken.
   records: (range: DateRange = {}, events: RecordEventFilter = {}) =>
-    request<RecordBook>('GET', `/api/stats/records${query({ ...range, ...events })}`),
+    send(client.GET('/api/stats/records', { params: { query: { ...rangeParams(range), ...events } } })),
   players: {
-    list: () => request<Player[]>('GET', '/api/players'),
-    create: (name: string, teamId: number | null = null) => request<Player>('POST', '/api/players', { name, teamId }),
+    list: () => send(client.GET('/api/players')),
+    create: (name: string, teamId: number | null = null) => send(client.POST('/api/players', { body: { name, teamId } })),
     // Umbenennen und Löschen ändern auch Auswertungen (Spielernamen in der Historie).
     update: (id: number, name: string, teamId: number | null) =>
-      changing(request<Player>('PUT', `/api/players/${id}`, { name, teamId })),
-    remove: (id: number) => changing(request<void>('DELETE', `/api/players/${id}`)),
+      changing(send(client.PUT('/api/players/{id}', { params: { path: { id } }, body: { name, teamId } }))),
+    remove: (id: number) => changing(send(client.DELETE('/api/players/{id}', { params: { path: { id } } }))),
   },
   teams: {
-    list: () => request<Team[]>('GET', '/api/teams'),
-    create: (name: string) => request<Team>('POST', '/api/teams', { name }),
-    update: (id: number, name: string) => request<Team>('PUT', `/api/teams/${id}`, { name }),
-    remove: (id: number) => request<void>('DELETE', `/api/teams/${id}`),
+    list: () => send(client.GET('/api/teams')),
+    create: (name: string) => send(client.POST('/api/teams', { body: { name } })),
+    update: (id: number, name: string) => send(client.PUT('/api/teams/{id}', { params: { path: { id } }, body: { name } })),
+    remove: (id: number) => send(client.DELETE('/api/teams/{id}', { params: { path: { id } } })),
   },
   games: {
     // Seitenweise nach Spieltagen; `before` ist das nextBefore der vorigen Seite.
-    page: (options: { playerId?: number; before?: string | null; days?: number } = {}) =>
-      request<GamePage>('GET', `/api/games${query(options)}`),
+    page: ({ before, ...options }: { playerId?: number; before?: string | null; days?: number } = {}) =>
+      send(client.GET('/api/games', { params: { query: { ...options, before: before ?? undefined } } })),
     // Monate mit Spielen, der neueste zuerst
-    months: (playerId?: number) => (playerId === undefined ? sharedMonths() : request<GameMonth[]>('GET', `/api/games/months${query({ playerId })}`)),
-    running: (playerId?: number) => request<RunningGame[]>('GET', `/api/games/running${query({ playerId })}`),
-    suggestions: (excludeGameId?: number) => request<GameSuggestions>('GET', `/api/games/suggestions${query({ excludeGameId })}`),
-    get: (id: number) => request<Game>('GET', `/api/games/${id}`),
-    create: (game: SaveGameRequest) => changing(request<Game>('POST', '/api/games', game)),
-    update: (id: number, game: SaveGameRequest) => changing(request<Game>('PUT', `/api/games/${id}`, game)),
-    remove: (id: number) => changing(request<void>('DELETE', `/api/games/${id}`)),
+    months: (playerId?: number) =>
+      playerId === undefined ? sharedMonths() : send(client.GET('/api/games/months', { params: { query: { playerId } } })),
+    running: (playerId?: number) => send(client.GET('/api/games/running', { params: { query: { playerId } } })),
+    suggestions: (excludeGameId?: number) => send(client.GET('/api/games/suggestions', { params: { query: { excludeGameId } } })),
+    get: (id: number) => send(client.GET('/api/games/{id}', { params: { path: { id } } })),
+    create: (game: SaveGameRequest) => changing(send(client.POST('/api/games', { body: game }))),
+    update: (id: number, game: SaveGameRequest) =>
+      changing(send(client.PUT('/api/games/{id}', { params: { path: { id } }, body: game }))),
+    remove: (id: number) => changing(send(client.DELETE('/api/games/{id}', { params: { path: { id } } }))),
   },
 }
 

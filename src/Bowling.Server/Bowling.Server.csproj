@@ -3,12 +3,17 @@
   <PropertyGroup>
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
+    <!-- XML-Kommentare landen als Beschreibungen im OpenAPI-Dokument und damit als JSDoc in den TypeScript-Typen.
+         Nicht verlangt: Kommentare an jedem öffentlichen Typ (CS1591) und an jedem Parameter (CS1573). -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591;CS1573</NoWarn>
     <ImplicitUsings>enable</ImplicitUsings>
     <!-- Pfad zur React/Vite-Anwendung -->
     <SpaRoot>$(MSBuildProjectDirectory)\..\bowling.client\</SpaRoot>
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="11.0.1" />
     <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="11.0.1" />
     <PackageReference Include="SQLite" Version="3.55.0" />
   </ItemGroup>

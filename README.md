@@ -46,6 +46,22 @@ C#-Erweiterung (`ms-dotnettools.csharp`) benötigt; sie ist nicht Voraussetzung.
 
 Weitere Tasks: `frontend: build (dist)`, `prod: publish (Release)`, `test: Backend`, `netzwerk: Firewall freigeben (Admin)`.
 
+### API-Typen aus dem Server
+
+Die TypeScript-Typen der API schreibt niemand von Hand: Der Server beschreibt seine Endpunkte und DTOs als OpenAPI-Dokument
+(`/openapi/v1.json`, XML-Kommentare der DTOs als Beschreibungen), daraus erzeugt
+[openapi-typescript](https://openapi-ts.dev) `src/bowling.client/src/lib/api-schema.d.ts`. `api.ts` ruft die API über
+[openapi-fetch](https://openapi-ts.dev/openapi-fetch/) auf, sodass der Compiler Pfade, Query-Parameter, Bodies und Antworten
+prüft. `types.ts` gibt den erzeugten Typen die Namen, die der Client verwendet.
+
+- Nach einer Änderung an Endpunkten oder DTOs in `src/bowling.client` **`npm run api:typen`** ausführen und
+  `openapi.json` sowie `src/lib/api-schema.d.ts` mit einchecken. Das Skript holt das Dokument über den Backend-Test
+  `OpenApiDocumentTests` (ohne laufenden Server) und erzeugt daraus die Typen.
+- Vergessen fällt in der CI auf: `OpenApiDocumentTests` vergleicht `openapi.json` mit dem Server (Job „Backend (xUnit)“),
+  `npm run api:pruefen` die Typen mit `openapi.json` (Job „Frontend (Vitest)“).
+- openapi-typescript braucht die Compiler-API von TypeScript 5, die es in TypeScript 7 nicht mehr gibt. Es liegt deshalb
+  mit eigenem `package.json` in `src/bowling.client/tools/api-typen`; das Skript installiert es dort bei Bedarf selbst.
+
 **GitHub Actions** prüft bei jedem Push auf `main` und bei Pull Requests: „Tests“ (xUnit, Vitest), „Barrierefreiheit“
 (axe auf allen Seiten), „Build“ (`npm run lint` mit Warnungen als Fehler, `dotnet publish -c Release`, Abgleich von Regelsatz und Jobnamen)
 und „Handbuch“ (siehe [Anwenderhandbuch](#anwenderhandbuch)).

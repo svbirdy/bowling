@@ -83,6 +83,9 @@ public sealed class RecordHistory
     internal IReadOnlyList<MilestoneEvent> Events { get; }
 }
 
+/// <summary>Rekorde und Meilensteine, wie <c>GET /api/stats/records</c> sie liefert.</summary>
+/// <param name="Players">Stand je Meilenstein und Spieler, immer über die ganze Geschichte.</param>
+/// <param name="Events">Alle Meilenstein-Ereignisse, chronologisch.</param>
 public sealed record RecordBookResult(
     IReadOnlyList<RecordCategory> Categories,
     IReadOnlyList<MilestoneDefinition> Definitions,

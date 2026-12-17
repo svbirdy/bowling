@@ -32,6 +32,15 @@
 - Seiten verlinken einander als `Name.md` (im Wiki wird daraus `Name`), Bilder als `bilder/name.png`. Eine neue Seite
   gehört in `_Sidebar.md` und in den Typ `Seite` in `e2e/handbuch.e2e.ts`.
 
+## API-Typen (OpenAPI → TypeScript)
+
+- Typen der API nie von Hand in `types.ts` schreiben: Sie kommen aus `src/lib/api-schema.d.ts`, erzeugt aus dem
+  OpenAPI-Dokument des Servers. `types.ts` vergibt nur die Namen im Client (und hält reine Client-Typen).
+- Nach Änderungen an Endpunkten oder DTOs in `src/bowling.client` `npm run api:typen` ausführen und `openapi.json` und
+  `api-schema.d.ts` mit committen. Beschreibungen der Felder als XML-Kommentare (`<param>`) an die C#-Records schreiben,
+  nicht in `types.ts`.
+- Neue Aufrufe in `api.ts` über `client.GET/POST/…` mit `send()`, nicht über eigenes `fetch`.
+
 ## Farben
 
 - Alle Farbwerte stehen in `src/bowling.client/src/lib/colors.ts`. Komponenten und CSS verwenden nur diese Tokens

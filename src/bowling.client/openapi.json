@@ -1,0 +1,2178 @@
+{
+  "openapi": "3.2.0",
+  "info": {
+    "title": "Bowling.Server | v1",
+    "version": "1.0.0"
+  },
+  "paths": {
+    "/api/info": {
+      "get": {
+        "tags": [
+          "Info"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InfoDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stats": {
+      "get": {
+        "tags": [
+          "Statistik"
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlayerStatsDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stats/history": {
+      "get": {
+        "tags": [
+          "Statistik"
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "games",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ScoreHistoryPageDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stats/records": {
+      "get": {
+        "tags": [
+          "Statistik"
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "gameId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "playerId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "events",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RecordBookResult"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stats/teams": {
+      "get": {
+        "tags": [
+          "Statistik"
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TeamStatsDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/stats/frames": {
+      "get": {
+        "tags": [
+          "Statistik"
+        ],
+        "parameters": [
+          {
+            "name": "from",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlayerFrameStatsDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/events": {
+      "get": {
+        "tags": [
+          "Live"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "text/event-stream": {
+                "itemSchema": {
+                  "required": [
+                    "data"
+                  ],
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "$ref": "#/components/schemas/DataChangeDto"
+                    },
+                    "event": {
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/players": {
+      "get": {
+        "tags": [
+          "Spieler"
+        ],
+        "parameters": [
+          {
+            "name": "teamId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PlayerDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Spieler"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePlayerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/players/{id}": {
+      "put": {
+        "tags": [
+          "Spieler"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePlayerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PlayerDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Spieler"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/teams": {
+      "get": {
+        "tags": [
+          "Teams"
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TeamDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Teams"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveTeamRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/teams/{id}": {
+      "get": {
+        "tags": [
+          "Teams"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Teams"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveTeamRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TeamDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Teams"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    },
+    "/api/games": {
+      "get": {
+        "tags": [
+          "Spiele"
+        ],
+        "parameters": [
+          {
+            "name": "playerId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "format": "date"
+            }
+          },
+          {
+            "name": "days",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GamePageDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "Spiele"
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveGameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Created",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/games/months": {
+      "get": {
+        "tags": [
+          "Spiele"
+        ],
+        "parameters": [
+          {
+            "name": "playerId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/GameMonthDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/games/running": {
+      "get": {
+        "tags": [
+          "Spiele"
+        ],
+        "parameters": [
+          {
+            "name": "playerId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/RunningGameDto"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/games/suggestions": {
+      "get": {
+        "tags": [
+          "Spiele"
+        ],
+        "parameters": [
+          {
+            "name": "excludeGameId",
+            "in": "query",
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameSuggestionsDto"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/games/{id}": {
+      "get": {
+        "tags": [
+          "Spiele"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameDto"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "Spiele"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveGameRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "OK",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameDto"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Bad Request",
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HttpValidationProblemDetails"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Not Found"
+          },
+          "409": {
+            "description": "Conflict",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameDto"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "Spiele"
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "No Content"
+          },
+          "404": {
+            "description": "Not Found"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "DataChangeDto": {
+        "required": [
+          "entity",
+          "action",
+          "id",
+          "updatedAtUtc",
+          "origin"
+        ],
+        "type": "object",
+        "properties": {
+          "entity": {
+            "type": "string",
+            "description": "`game`, `player` oder `team`."
+          },
+          "action": {
+            "type": "string",
+            "description": "`created`, `updated` oder `deleted`."
+          },
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "updatedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Neuer Stand eines Spiels (sonst `null`).",
+            "format": "date-time"
+          },
+          "origin": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Kennung des Browser-Tabs, der die Änderung ausgelöst hat (Header `X-Client-Id`)."
+          },
+          "affectsResults": {
+            "type": "boolean",
+            "description": "Ändert die Auswertungen: abgeschlossene Ergebnisse (Spieler, Punkte, Datum), Namen oder Teams. Ein weiterer Wurf in\neinem laufenden Spiel tut das nicht – Statistikseiten müssen dann nicht neu laden.",
+            "default": true
+          }
+        },
+        "description": "Eine Änderung an Spielen, Spielern oder Teams, wie sie an verbundene Geräte gemeldet wird."
+      },
+      "FrameTotals": {
+        "required": [
+          "number",
+          "scoreSum",
+          "strikes",
+          "spares",
+          "open"
+        ],
+        "type": "object",
+        "properties": {
+          "number": {
+            "type": "integer",
+            "description": "Frame-Nummer 1–10.",
+            "format": "int32"
+          },
+          "scoreSum": {
+            "type": "integer",
+            "description": "Summe der Frame-Punkte inkl. Bonus.",
+            "format": "int32"
+          },
+          "strikes": {
+            "type": "integer",
+            "description": "Frames, die mit einem Strike begonnen wurden.",
+            "format": "int32"
+          },
+          "spares": {
+            "type": "integer",
+            "description": "Frames, in denen mit dem zweiten Wurf abgeräumt wurde.",
+            "format": "int32"
+          },
+          "open": {
+            "type": "integer",
+            "description": "Frames, in denen nach zwei Würfen Pins stehen blieben.",
+            "format": "int32"
+          }
+        },
+        "description": "Summen für eine Frame-Nummer (1–10) über mehrere Spiele."
+      },
+      "GameDto": {
+        "required": [
+          "id",
+          "playedOn",
+          "location",
+          "notes",
+          "createdAtUtc",
+          "updatedAtUtc",
+          "entries"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "playedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "location": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "updatedAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "entries": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GameEntryDto"
+            }
+          }
+        }
+      },
+      "GameEntryDto": {
+        "required": [
+          "playerId",
+          "playerName",
+          "position",
+          "rolls",
+          "score",
+          "isComplete",
+          "strikes",
+          "spares"
+        ],
+        "type": "object",
+        "properties": {
+          "playerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "playerName": {
+            "type": "string"
+          },
+          "position": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rolls": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          },
+          "score": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "isComplete": {
+            "type": "boolean"
+          },
+          "strikes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "spares": {
+            "type": "integer",
+            "format": "int32"
+          }
+        }
+      },
+      "GameMonthDto": {
+        "required": [
+          "month",
+          "days",
+          "games"
+        ],
+        "type": "object",
+        "properties": {
+          "month": {
+            "type": "string",
+            "description": "Monat als `yyyy-MM`"
+          },
+          "days": {
+            "type": "integer",
+            "description": "Anzahl der Spieltage im Monat",
+            "format": "int32"
+          },
+          "games": {
+            "type": "integer",
+            "description": "Anzahl der Spiele im Monat",
+            "format": "int32"
+          }
+        },
+        "description": "Ein Monat mit Spielen, für den Sprung in der Spieleliste."
+      },
+      "GamePageDto": {
+        "required": [
+          "items",
+          "nextBefore"
+        ],
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/GameDto"
+            }
+          },
+          "nextBefore": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Für die nächste Seite als `before` übergeben; `null`, wenn es keine älteren Spiele gibt.",
+            "format": "date"
+          }
+        },
+        "description": "Eine Seite der Spieleliste: ganze Spieltage, der neueste zuerst."
+      },
+      "GameSuggestionsDto": {
+        "required": [
+          "locations",
+          "lastLineup"
+        ],
+        "type": "object",
+        "properties": {
+          "locations": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "lastLineup": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamMemberDto"
+            }
+          }
+        },
+        "description": "Vorschläge für ein Spiel: zuletzt verwendete Orte (neueste zuerst) und die Aufstellung des letzten Spiels."
+      },
+      "HttpValidationProblemDetails": {
+        "type": "object",
+        "properties": {
+          "type": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "title": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "status": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "detail": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "instance": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "errors": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      },
+      "InfoDto": {
+        "required": [
+          "hostName",
+          "fullyQualifiedHostName",
+          "port",
+          "url",
+          "devServerUrl",
+          "ipAddresses",
+          "environment",
+          "framework"
+        ],
+        "type": "object",
+        "properties": {
+          "hostName": {
+            "type": "string"
+          },
+          "fullyQualifiedHostName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "port": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "url": {
+            "type": "string"
+          },
+          "devServerUrl": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "ipAddresses": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "environment": {
+            "type": "string"
+          },
+          "framework": {
+            "type": "string"
+          }
+        }
+      },
+      "MilestoneDefinition": {
+        "required": [
+          "key",
+          "title",
+          "description"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          }
+        }
+      },
+      "MilestoneEvent": {
+        "required": [
+          "key",
+          "title",
+          "playerId",
+          "playerName",
+          "gameId",
+          "playedOn",
+          "score",
+          "detail"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "playerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "playerName": {
+            "type": "string"
+          },
+          "gameId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "playedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "score": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "detail": {
+            "type": "string"
+          }
+        },
+        "description": "Ein erreichter Meilenstein in einem bestimmten Spiel."
+      },
+      "PlayerDto": {
+        "required": [
+          "id",
+          "name",
+          "teamId",
+          "teamName",
+          "createdAtUtc",
+          "gamesPlayed",
+          "lastPlayedOn"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "teamId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "teamName": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "createdAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "gamesPlayed": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastPlayedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Datum des letzten Spiels (auch laufende); `null`, wenn der Spieler noch nie gespielt hat.",
+            "format": "date"
+          }
+        }
+      },
+      "PlayerFrameStatsDto": {
+        "required": [
+          "playerId",
+          "playerName",
+          "games",
+          "frames",
+          "firstBallCounts",
+          "strikes",
+          "strikeChances",
+          "spares",
+          "spareChances",
+          "scores"
+        ],
+        "type": "object",
+        "properties": {
+          "playerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "playerName": {
+            "type": "string"
+          },
+          "games": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "frames": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/FrameTotals"
+            }
+          },
+          "firstBallCounts": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "Häufigkeit des ersten Wurfs je Frame, Index = umgeworfene Pins (0–10)."
+          },
+          "strikes": {
+            "type": "integer",
+            "description": "Alle Strikes inkl. Bonuswürfe im 10. Frame.",
+            "format": "int32"
+          },
+          "strikeChances": {
+            "type": "integer",
+            "description": "Würfe auf ein volles Pin-Bild inkl. Bonuswürfe im 10. Frame (10–12 je Spiel).",
+            "format": "int32"
+          },
+          "spares": {
+            "type": "integer",
+            "description": "Alle Spares inkl. 10. Frame (auch X 7 /).",
+            "format": "int32"
+          },
+          "spareChances": {
+            "type": "integer",
+            "description": "Würfe auf Restpins inkl. 3. Wurf im 10. Frame nach Strike + Restwurf.",
+            "format": "int32"
+          },
+          "scores": {
+            "$ref": "#/components/schemas/ScoreTotalsDto"
+          }
+        },
+        "description": "Auswertung auf Frame-Ebene für einen Spieler (Rohsummen; Quoten berechnet der Client)."
+      },
+      "PlayerMilestone": {
+        "required": [
+          "key",
+          "firstOn",
+          "firstGameId",
+          "count",
+          "lastOn",
+          "lastGameId",
+          "lastDetail"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "firstOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "firstGameId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "count": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "lastGameId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastDetail": {
+            "type": "string"
+          }
+        },
+        "description": "Stand eines Meilensteins für einen Spieler: wann zuerst und zuletzt erreicht, mit welchem Wert zuletzt, und wie oft\ninsgesamt. Gilt immer für die ganze Geschichte, unabhängig vom Zeitraum."
+      },
+      "PlayerMilestones": {
+        "required": [
+          "playerId",
+          "playerName",
+          "games",
+          "milestones"
+        ],
+        "type": "object",
+        "properties": {
+          "playerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "playerName": {
+            "type": "string"
+          },
+          "games": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "milestones": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlayerMilestone"
+            }
+          }
+        }
+      },
+      "PlayerStatsDto": {
+        "required": [
+          "playerId",
+          "playerName",
+          "gamesCompleted",
+          "average",
+          "best",
+          "worst",
+          "strikes",
+          "spares",
+          "strikesPerGame",
+          "sparesPerGame",
+          "wins",
+          "lastPlayedOn",
+          "recentScores"
+        ],
+        "type": "object",
+        "properties": {
+          "playerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "playerName": {
+            "type": "string"
+          },
+          "gamesCompleted": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "average": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "best": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "worst": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "strikes": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "spares": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "strikesPerGame": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "sparesPerGame": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "wins": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "lastPlayedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "recentScores": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        }
+      },
+      "RecordBookResult": {
+        "required": [
+          "categories",
+          "definitions",
+          "players",
+          "events"
+        ],
+        "type": "object",
+        "properties": {
+          "categories": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordCategory"
+            }
+          },
+          "definitions": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MilestoneDefinition"
+            }
+          },
+          "players": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/PlayerMilestones"
+            },
+            "description": "Stand je Meilenstein und Spieler, immer über die ganze Geschichte."
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/MilestoneEvent"
+            },
+            "description": "Alle Meilenstein-Ereignisse, chronologisch."
+          }
+        },
+        "description": "Rekorde und Meilensteine, wie `GET /api/stats/records` sie liefert."
+      },
+      "RecordCategory": {
+        "required": [
+          "key",
+          "title",
+          "description",
+          "unit",
+          "top"
+        ],
+        "type": "object",
+        "properties": {
+          "key": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "description": {
+            "type": "string"
+          },
+          "unit": {
+            "type": "string"
+          },
+          "top": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/RecordEntry"
+            }
+          }
+        },
+        "description": "Bestenliste einer Kategorie: je Spieler sein bester Wert, die besten zuerst."
+      },
+      "RecordEntry": {
+        "required": [
+          "playerId",
+          "playerName",
+          "gameId",
+          "playedOn",
+          "value"
+        ],
+        "type": "object",
+        "properties": {
+          "playerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "playerName": {
+            "type": "string"
+          },
+          "gameId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "playedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "value": {
+            "type": "number",
+            "format": "double"
+          }
+        },
+        "description": "Ein Eintrag in einer Bestenliste."
+      },
+      "RunningGameDto": {
+        "required": [
+          "game",
+          "number"
+        ],
+        "type": "object",
+        "properties": {
+          "game": {
+            "$ref": "#/components/schemas/GameDto"
+          },
+          "number": {
+            "type": "integer",
+            "description": "Nummer ab 1 unter den Spielen desselben Tages (nach Id), wie in der Spieleliste; mit Spielerfilter unter dessen Spielen.",
+            "format": "int32"
+          }
+        },
+        "description": "Ein laufendes Spiel mit seiner Nummer am Spieltag."
+      },
+      "SaveGameEntryRequest": {
+        "required": [
+          "playerId",
+          "rolls"
+        ],
+        "type": "object",
+        "properties": {
+          "playerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "rolls": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            }
+          }
+        }
+      },
+      "SaveGameRequest": {
+        "required": [
+          "playedOn",
+          "location",
+          "notes",
+          "entries"
+        ],
+        "type": "object",
+        "properties": {
+          "playedOn": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "format": "date"
+          },
+          "location": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "notes": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "entries": {
+            "type": [
+              "null",
+              "array"
+            ],
+            "items": {
+              "$ref": "#/components/schemas/SaveGameEntryRequest"
+            }
+          },
+          "expectedUpdatedAtUtc": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Beim Ändern: der Stand (DateTime GameDto.UpdatedAtUtc), auf dem die Änderung beruht. Wurde das Spiel inzwischen\nanderweitig geändert, antwortet der Server mit 409 und dem aktuellen Spiel. Ohne Angabe wird nicht geprüft.",
+            "format": "date-time"
+          }
+        },
+        "description": "Spiel anlegen/ändern."
+      },
+      "SavePlayerRequest": {
+        "required": [
+          "name",
+          "teamId"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "teamId": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          }
+        },
+        "description": "Spieler anlegen/ändern. `TeamId = null` bedeutet: keinem Team zugeordnet."
+      },
+      "SaveTeamRequest": {
+        "required": [
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": [
+              "null",
+              "string"
+            ]
+          }
+        }
+      },
+      "ScoreHistoryGameDto": {
+        "required": [
+          "gameId",
+          "playedOn",
+          "scores"
+        ],
+        "type": "object",
+        "properties": {
+          "gameId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "playedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "scores": {
+            "type": "array",
+            "items": {
+              "type": "integer",
+              "format": "int32"
+            },
+            "description": "Abwechselnd Spieler-ID und Ergebnis, nach Spielername sortiert."
+          }
+        },
+        "description": "Ein Spiel der Ergebnis-Historie."
+      },
+      "ScoreHistoryPageDto": {
+        "required": [
+          "players",
+          "games",
+          "next"
+        ],
+        "type": "object",
+        "properties": {
+          "players": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            },
+            "description": "Namen der vorkommenden Spieler nach ID."
+          },
+          "games": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/ScoreHistoryGameDto"
+            }
+          },
+          "next": {
+            "type": [
+              "null",
+              "string"
+            ],
+            "description": "Für die nächste Seite als `after` übergeben; `null`, wenn es keine weiteren Spiele gibt."
+          }
+        },
+        "description": "Eine Seite der Ergebnis-Historie: alle Ergebnisse ganzer Spiele, chronologisch. Kompakt, weil über viele Jahre\nHunderttausende Ergebnisse übertragen werden: Datum je Spiel und Name je Spieler nur einmal (halb so viel nach der\nKompression wie mit beidem an jedem Ergebnis)."
+      },
+      "ScoreTotalsDto": {
+        "required": [
+          "sum",
+          "sumOfSquares",
+          "gamesWithOpponents",
+          "wins"
+        ],
+        "type": "object",
+        "properties": {
+          "sum": {
+            "type": "integer",
+            "description": "Summe der Punkte aller Spiele.",
+            "format": "int64"
+          },
+          "sumOfSquares": {
+            "type": "integer",
+            "description": "Summe der quadrierten Punkte (für die Standardabweichung).",
+            "format": "int64"
+          },
+          "gamesWithOpponents": {
+            "type": "integer",
+            "description": "Spiele mit mindestens einem weiteren abgeschlossenen Spielzettel.",
+            "format": "int32"
+          },
+          "wins": {
+            "type": "integer",
+            "description": "Davon gewonnen; bei Gleichstand zählt das Spiel für alle Besten.",
+            "format": "int32"
+          }
+        },
+        "description": "Summen der Ergebnisse, aus denen das Spielerprofil Schnitt, Schwankung und Siegquote rechnet."
+      },
+      "TeamDayDto": {
+        "required": [
+          "playedOn",
+          "average",
+          "gamesCompleted"
+        ],
+        "type": "object",
+        "properties": {
+          "playedOn": {
+            "type": "string",
+            "format": "date"
+          },
+          "average": {
+            "type": "number",
+            "format": "double"
+          },
+          "gamesCompleted": {
+            "type": "integer",
+            "format": "int32"
+          }
+        },
+        "description": "Teamschnitt an einem Spieltag (alle abgeschlossenen Spiele der Mitglieder an diesem Datum)."
+      },
+      "TeamDto": {
+        "required": [
+          "id",
+          "name",
+          "createdAtUtc",
+          "players"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          },
+          "createdAtUtc": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "players": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamMemberDto"
+            }
+          }
+        }
+      },
+      "TeamMemberDto": {
+        "required": [
+          "id",
+          "name"
+        ],
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "TeamMemberStatsDto": {
+        "required": [
+          "playerId",
+          "playerName",
+          "gamesCompleted",
+          "average"
+        ],
+        "type": "object",
+        "properties": {
+          "playerId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "playerName": {
+            "type": "string"
+          },
+          "gamesCompleted": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "average": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          }
+        }
+      },
+      "TeamStatsDto": {
+        "required": [
+          "teamId",
+          "teamName",
+          "members",
+          "gamesCompleted",
+          "average",
+          "best",
+          "bestBy",
+          "strikesPerGame",
+          "sparesPerGame",
+          "duelsPlayed",
+          "duelsWon",
+          "history"
+        ],
+        "type": "object",
+        "properties": {
+          "teamId": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "teamName": {
+            "type": "string"
+          },
+          "members": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamMemberStatsDto"
+            }
+          },
+          "gamesCompleted": {
+            "type": "integer",
+            "format": "int32"
+          },
+          "average": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "best": {
+            "type": [
+              "null",
+              "integer"
+            ],
+            "format": "int32"
+          },
+          "bestBy": {
+            "type": [
+              "null",
+              "string"
+            ]
+          },
+          "strikesPerGame": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "sparesPerGame": {
+            "type": [
+              "null",
+              "number"
+            ],
+            "format": "double"
+          },
+          "duelsPlayed": {
+            "type": "integer",
+            "description": "Spiele, an denen mindestens ein weiteres Team teilgenommen hat.",
+            "format": "int32"
+          },
+          "duelsWon": {
+            "type": "integer",
+            "description": "Davon mit dem höchsten Teamschnitt (Gleichstand zählt für alle Besten).",
+            "format": "int32"
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/TeamDayDto"
+            }
+          }
+        },
+        "description": "Statistik eines Teams nach aktueller Teamzugehörigkeit der Spieler.\nEin Duell ist ein Spiel, an dem mindestens zwei Teams teilgenommen haben; gewonnen hat das Team mit dem höheren Schnitt\n(bei Gleichstand alle besten)."
+      }
+    }
+  },
+  "tags": [
+    {
+      "name": "Info"
+    },
+    {
+      "name": "Live"
+    },
+    {
+      "name": "Spiele"
+    },
+    {
+      "name": "Spieler"
+    },
+    {
+      "name": "Statistik"
+    },
+    {
+      "name": "Teams"
+    }
+  ]
+}

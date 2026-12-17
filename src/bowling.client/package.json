@@ -10,11 +10,14 @@
     "lint": "oxlint --deny-warnings",
     "preview": "vite preview",
     "test": "vitest run",
+    "api:typen": "node tools/api-typen/erzeugen.mjs",
+    "api:pruefen": "node tools/api-typen/erzeugen.mjs --pruefen",
     "test:a11y": "playwright test --project=desktop --project=handy --project=schmal",
     "handbuch:bilder": "playwright test --project=handbuch"
   },
   "dependencies": {
     "chart.js": "^4.6.3",
+    "openapi-fetch": "^0.17.0",
     "react": "^19.3.1",
     "react-chartjs-2": "^6.0.0",
     "react-dom": "^19.3.1"

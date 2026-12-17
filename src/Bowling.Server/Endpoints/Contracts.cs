@@ -121,6 +121,11 @@ public sealed record ScoreHistoryPageDto(IReadOnlyDictionary<int, string> Player
 }
 
 /// <summary>Auswertung auf Frame-Ebene für einen Spieler (Rohsummen; Quoten berechnet der Client).</summary>
+/// <param name="FirstBallCounts">Häufigkeit des ersten Wurfs je Frame, Index = umgeworfene Pins (0–10).</param>
+/// <param name="Strikes">Alle Strikes inkl. Bonuswürfe im 10. Frame.</param>
+/// <param name="StrikeChances">Würfe auf ein volles Pin-Bild inkl. Bonuswürfe im 10. Frame (10–12 je Spiel).</param>
+/// <param name="Spares">Alle Spares inkl. 10. Frame (auch X 7 /).</param>
+/// <param name="SpareChances">Würfe auf Restpins inkl. 3. Wurf im 10. Frame nach Strike + Restwurf.</param>
 public sealed record PlayerFrameStatsDto(
     int PlayerId,
     string PlayerName,
@@ -150,6 +155,8 @@ public sealed record TeamDayDto(DateOnly PlayedOn, double Average, int GamesComp
 /// Ein Duell ist ein Spiel, an dem mindestens zwei Teams teilgenommen haben; gewonnen hat das Team mit dem höheren Schnitt
 /// (bei Gleichstand alle besten).
 /// </summary>
+/// <param name="DuelsPlayed">Spiele, an denen mindestens ein weiteres Team teilgenommen hat.</param>
+/// <param name="DuelsWon">Davon mit dem höchsten Teamschnitt (Gleichstand zählt für alle Besten).</param>
 public sealed record TeamStatsDto(
     int TeamId,
     string TeamName,
