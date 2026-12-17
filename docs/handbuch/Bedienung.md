@@ -34,8 +34,9 @@ steht unter [Spiel erfassen](Spiel-erfassen.md#gleichzeitig-auf-mehreren-geräte
 ## Auf dem Handy
 
 Die App passt sich der Bildschirmbreite an. Unten auf jeder Seite steht die Adresse, unter der sie im Netz erreichbar
-ist (etwa `http://bowlingrechner:5080`); diese Adresse im Browser des Handys öffnen. Breite Tabellen lassen sich
-seitlich wischen.
+ist (etwa `http://bowlingrechner:5080`); diese Adresse im Browser des Handys öffnen. Die vier Bereiche stehen auf dem
+Handy in einer eigenen Zeile unter dem Logo. Breite Tabellen und die Reiter der Statistik lassen sich seitlich wischen.
+Tipp: Auf dem iPhone legt *Teilen → Zum Home-Bildschirm* die App wie ein eigenes Symbol auf den Startbildschirm.
 
 ![Die Spieleliste auf dem Handy](bilder/spieleliste-handy.png)
 

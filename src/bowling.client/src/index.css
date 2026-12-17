@@ -31,6 +31,9 @@
   background: var(--bg);
   line-height: 1.45;
   -webkit-font-smoothing: antialiased;
+  /* iOS vergrößert Text sonst eigenmächtig, wenn man das Handy quer dreht; Zoomen per Geste bleibt möglich. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 /* Dunkles Schema: Spiegel von UI_DARK in src/lib/colors.ts. data-theme setzt index.html schon vor dem ersten Zeichnen
@@ -78,6 +81,8 @@ a {
 /* Layout */
 .app {
   min-height: 100vh;
+  /* Auf dem Handy die tatsächlich sichtbare Höhe (ohne ein- und ausfahrende Adressleiste) */
+  min-height: 100dvh;
   display: flex;
   flex-direction: column;
 }
@@ -233,16 +238,16 @@ a {
   }
 }
 
-/* Handy: Platz für die Navigation; 24 px bleiben als Mindestgröße für Tippziele (WCAG 2.5.8). */
+/* Handy: Die Navigation hat eine eigene Zeile (siehe unten), daneben bleibt Platz für fingergerechte Schalter. */
 @media (max-width: 520px) {
-  .theme-switch {
-    gap: 0;
-    padding: 2px;
+  .theme-switch__option {
+    width: 34px;
+    height: 34px;
   }
 
-  .theme-switch__option {
-    width: 24px;
-    height: 24px;
+  .theme-switch__icon {
+    width: 18px;
+    height: 18px;
   }
 }
 
@@ -291,10 +296,30 @@ a {
   }
 }
 
+/* Handy: Logo, Live-Anzeige und Farbschema oben, darunter die Navigation über die ganze Breite. In einer Zeile blieben
+   für die Navigation kaum zwei Einträge sichtbar, und dass sich der Rest seitlich wischen lässt, sieht man nicht. Erst
+   unter etwa 340 px reicht auch die eigene Zeile nicht ganz, dann wischt man wie oben. */
 @media (max-width: 520px) {
-  /* Auf dem Handy reicht das Logo; der Platz geht an die Navigation. */
+  .topbar {
+    flex-wrap: wrap;
+    row-gap: 0.35rem;
+    padding: 0.4rem 0.75rem;
+  }
+
   .brand__text {
     display: none;
+  }
+
+  .nav {
+    order: 3;
+    flex: 1 1 100%;
+    gap: 0.15rem;
+  }
+
+  .nav__link {
+    flex: 1 0 auto;
+    text-align: center;
+    padding: 0.5rem 0.6rem;
   }
 }
 
@@ -2060,4 +2085,13 @@ a.attendance__mark:hover {
 
 .row--center {
   justify-content: center;
+}
+
+/* Finger statt Maus: Unter 16 px Schrift zoomt iOS Safari beim Antippen eines Feldes in die Seite (und bleibt dort).
+   Felder übernehmen sonst die Schrift ihrer Umgebung oder sind bewusst kleiner gesetzt (Zeitraum, Abend, Handicap).
+   Steht am Ende und mit :root, damit es auch diese Regeln überstimmt. */
+@media (pointer: coarse) {
+  :root :is(input, select, textarea) {
+    font-size: max(1rem, 16px);
+  }
 }
