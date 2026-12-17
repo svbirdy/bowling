@@ -1,0 +1,5 @@
+{
+  "name": "csharp-lsp",
+  "version": "1.0.0",
+  "description": "Sprachserver csharp-ls als lokales dotnet-Tool (dotnet-tools.json) für den Server: Definitionen, Verweise, Typen und Compilerfehler nach jeder Änderung"
+}

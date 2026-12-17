@@ -67,17 +67,25 @@ prüft. `types.ts` gibt den erzeugten Typen die Namen, die der Client verwendet.
   Pakete sind auf eine feste Version gesetzt, solange es nur Release-Kandidaten (1.0.0-rc) gibt. Beim Anheben
   `npm run api:typen` ausführen und den Diff von `api-schema.d.ts` ansehen.
 
-### Claude Code: Sprachserver für TypeScript
+### Claude Code: Sprachserver für TypeScript und C#
 
-Das Repo bringt ein Plugin für Claude Code mit (`.claude/plugins/typescript-7-lsp`, eingetragen in `.claude/settings.json`).
-Es startet den Sprachserver von TypeScript 7 (`tsc --lsp --stdio`) aus `src/bowling.client/node_modules`. Damit findet
-Claude Definitionen und Verweise genau, statt per Textsuche, und sieht Typfehler direkt nach jeder Änderung. Das
-offizielle Plugin `typescript-lsp` passt nicht: Es braucht `tsserver.js`, das es in TypeScript 7 nicht mehr gibt.
+Das Repo bringt zwei Plugins für Claude Code mit (`.claude/plugins`, eingetragen in `.claude/settings.json`). Damit
+findet Claude Definitionen und Verweise genau, statt per Textsuche, und sieht Typ- und Compilerfehler direkt nach jeder
+Änderung.
 
-- Voraussetzung: `npm install` in `src/bowling.client`.
-- Wer das Repo in Claude Code öffnet und dem Ordner vertraut, wird gefragt, ob das Plugin installiert werden soll.
-  Von Hand: `claude plugin install typescript-7-lsp@bowling --scope project`. Meldet das „hasn't been added“, einmal
-  eine Sitzung im Repo starten (oder `CLAUDE_CODE_SYNC_PLUGIN_INSTALL=1 claude -p /usage`), dann erneut installieren.
+- `typescript-7-lsp` startet den Sprachserver von TypeScript 7 (`tsc --lsp --stdio`) aus `src/bowling.client/node_modules`.
+  Das offizielle Plugin `typescript-lsp` passt nicht: Es braucht `tsserver.js`, das es in TypeScript 7 nicht mehr gibt.
+  Voraussetzung: `npm install` in `src/bowling.client`.
+- `csharp-lsp` startet [csharp-ls](https://github.com/razzmatazz/csharp-language-server) als lokales dotnet-Tool mit
+  fester Version aus `dotnet-tools.json` und lädt `Bowling.slnx` (Server und Tests). Das offizielle Plugin
+  `csharp-lsp` bräuchte `csharp-ls` global installiert. Das Laden der Solution dauert beim Start einige Sekunden.
+  Bereitgestellt wird das Tool von selbst: Ein SessionStart-Hook (`.claude/hooks/dotnet-tools.mjs`) führt zu Beginn
+  jeder Sitzung `dotnet tool restore` aus (unter einer Sekunde, wenn alles da ist). Bei Erfolg bleibt er still; schlägt
+  er fehl (offline, kein .NET SDK), erfährt Claude, dass der C#-Sprachserver fehlt, und die Sitzung startet trotzdem.
+- Wer das Repo in Claude Code öffnet und dem Ordner vertraut, wird gefragt, ob die Plugins installiert werden sollen.
+  Von Hand: `claude plugin install typescript-7-lsp@bowling --scope project` (ebenso `csharp-lsp@bowling`). Meldet das
+  „hasn't been added“, einmal eine Sitzung im Repo starten (oder `CLAUDE_CODE_SYNC_PLUGIN_INSTALL=1 claude -p /usage`),
+  dann erneut installieren.
 - Nach Änderungen am Plugin: `claude plugin validate .claude/plugins` und `claude plugin marketplace update bowling`.
 - Lint-Warnungen kennt der Sprachserver nicht. Dafür steht in `.claude/settings.json` ein Hook: Nach jeder Änderung von
   Claude an einer Datei unter `src/bowling.client` läuft Oxlint auf diese eine Datei (`.claude/hooks/oxlint-datei.mjs`,

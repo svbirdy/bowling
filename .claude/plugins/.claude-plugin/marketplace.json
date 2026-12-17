@@ -9,6 +9,11 @@
       "name": "typescript-7-lsp",
       "source": "./typescript-7-lsp",
       "description": "Sprachserver von TypeScript 7 (tsc --lsp) für den Client"
+    },
+    {
+      "name": "csharp-lsp",
+      "source": "./csharp-lsp",
+      "description": "Sprachserver csharp-ls (lokales dotnet-Tool) für den Server"
     }
   ]
 }

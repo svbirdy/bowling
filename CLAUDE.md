@@ -44,6 +44,10 @@ Fachbegriffe und Statistik-Definitionen stehen in `docs/handbuch/Begriffe.md`.
 - Der Sprachserver meldet nur Typfehler, keine Lint-Warnungen. Die meldet ein Hook (`.claude/hooks/oxlint-datei.mjs`):
   Nach jedem Edit/Write an einer Datei des Clients läuft Oxlint auf diese Datei. Gemeldete Funde sofort beheben. Vor
   dem Abschluss `npm run pruefen` (erfasst auch Dateien, die per Bash entstehen).
+- Für C# läuft `csharp-ls` über das Plugin `.claude/plugins/csharp-lsp` (lokales dotnet-Tool; ein SessionStart-Hook,
+  `.claude/hooks/dotnet-tools.mjs`, führt `dotnet tool restore` aus).
+  Auch dort Definitionen, Verweise und Typen über das LSP-Werkzeug statt per Grep. Kommt kurz nach dem Start nichts
+  zurück, lädt die Solution noch: erneut fragen. Vor dem Commit trotzdem `dotnet test`.
 
 ## Barrierefreiheit (WCAG 2.2 AA)
 

@@ -1,0 +1,17 @@
+{
+  "csharp": {
+    "command": "dotnet",
+    "args": [
+      "tool",
+      "run",
+      "csharp-ls",
+      "server",
+      "--stdio",
+      "--solution",
+      "${CLAUDE_PROJECT_DIR}/Bowling.slnx"
+    ],
+    "extensionToLanguage": {
+      ".cs": "csharp"
+    }
+  }
+}

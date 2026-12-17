@@ -27,9 +27,23 @@
     }
   },
   "enabledPlugins": {
-    "typescript-7-lsp@bowling": true
+    "typescript-7-lsp@bowling": true,
+    "csharp-lsp@bowling": true
   },
   "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/dotnet-tools.mjs"],
+            "timeout": 120,
+            "statusMessage": "dotnet-Tools bereitstellen"
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "matcher": "Edit|Write|MultiEdit",
