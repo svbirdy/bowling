@@ -1,7 +1,8 @@
 # Schaltet bei Pull Requests von Dependabot mit Patch- oder Minor-Updates „Auto-Merge“ ein: GitHub mergt sie dann von
 # selbst, sobald alle Pflichtprüfungen des Regelsatzes grün sind (Tests, Barrierefreiheit, Build, Handbuch …). Schlägt
 # eine fehl, bleibt der Pull Request offen. Major-Updates und openapi-typesafe (Diff der erzeugten Typen ansehen, siehe
-# CLAUDE.md) merged immer ein Mensch: Sie bekommen das Label „von Hand prüfen“, werden dem Besitzer des Repos
+# CLAUDE.md) merged immer ein Mensch, ebenso jede Änderung an global.json (Mindestversion des .NET SDK; eigentlich
+# in .github/dependabot.yml ausgeschlossen): Sie bekommen das Label „von Hand prüfen“, werden dem Besitzer des Repos
 # zugewiesen (Benachrichtigung von GitHub, Liste „Assigned to you“) und erhalten einen Kommentar mit dem Vorgehen.
 # /werkzeuge-aktualisieren in Claude Code listet sie außerdem auf.
 #
@@ -34,11 +35,20 @@ jobs:
         with:
           github-token: ${{ github.token }}
 
+      - name: Geänderte Dateien prüfen
+        id: dateien
+        run: |
+          if gh pr diff "$PR" --name-only | grep -qx 'global.json'; then echo "sdk=true" >> "$GITHUB_OUTPUT"; else echo "sdk=false" >> "$GITHUB_OUTPUT"; fi
+        env:
+          PR: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ github.token }}
+
       - name: Auto-Merge einschalten
         if: >-
           (steps.meta.outputs.update-type == 'version-update:semver-patch' ||
            steps.meta.outputs.update-type == 'version-update:semver-minor') &&
-          !contains(steps.meta.outputs.dependency-names, 'openapi-typesafe')
+          !contains(steps.meta.outputs.dependency-names, 'openapi-typesafe') &&
+          steps.dateien.outputs.sdk != 'true'
         run: gh pr merge --auto --squash "$PR"
         env:
           PR: ${{ github.event.pull_request.html_url }}
@@ -49,7 +59,8 @@ jobs:
         if: >-
           github.event.action == 'opened' &&
           (steps.meta.outputs.update-type == 'version-update:semver-major' ||
-           contains(steps.meta.outputs.dependency-names, 'openapi-typesafe'))
+           contains(steps.meta.outputs.dependency-names, 'openapi-typesafe') ||
+           steps.dateien.outputs.sdk == 'true')
         run: |
           gh label create "von Hand prüfen" --color D93F0B --force \
             --description "Update von Dependabot, das nicht automatisch gemergt wird"
@@ -61,6 +72,7 @@ jobs:
           2. Alle Pflichtprüfungen grün? Sonst lokal nachziehen: Branch auschecken, \`/werkzeuge-aktualisieren\`
              bzw. \`node scripts/einrichten.mjs\`, Fehler beheben und auf diesen Branch pushen.
           3. Bei openapi-typesafe: \`npm run api:typen\` und den Diff von \`api-schema.d.ts\` ansehen (CLAUDE.md).
+             Bei global.json: Nach dem Mergen braucht jeder Rechner dieses .NET SDK (\`/werkzeuge-aktualisieren system\`).
           4. Mergen, danach \`/werkzeuge-aktualisieren\`. Soll die Version warten: \`@dependabot ignore this major version\`.
           TEXT
         env:

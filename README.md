@@ -188,7 +188,9 @@ bisher mit Sprachserver und Textsuche.
 
 Backend (NuGet), Frontend (npm), dotnet-Tools, .NET SDK und GitHub Actions halten sich weitgehend selbst aktuell:
 
-- **Dependabot** (`.github/dependabot.yml`) schlägt montags neue Versionen als Pull Request vor: Patch- und
+- **Dependabot** (`.github/dependabot.yml`) schlägt montags neue Versionen als Pull Request vor, nicht aber für das
+  .NET SDK in `global.json` (nur Mindestversion; SDK-Patches: `/werkzeuge-aktualisieren system`, die CI nimmt das
+  neueste 11.0.x): Patch- und
   Minor-Updates gesammelt je Bereich, Major-Updates je Paket einzeln. Neue Versionen erst nach einer Wartezeit
   (Patch 3, Minor 7, Major 14 Tage): Manipulierte Pakete fallen meist in den ersten Tagen auf.
 - **Sicherheitsupdates** kommen ohne Wartezeit sofort als Pull Request (Repo-Einstellungen: Dependabot alerts und

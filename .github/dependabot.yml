@@ -53,8 +53,10 @@ updates:
     commit-message:
       prefix: 'Client'
 
-  # NuGet-Pakete von Server und Tests (samt packages.lock.json), die dotnet-Tools in .config/dotnet-tools.json
-  # (csharp-ls, dotnet-ef) und das .NET SDK in global.json.
+  # NuGet-Pakete von Server und Tests (samt packages.lock.json) und die dotnet-Tools in .config/dotnet-tools.json
+  # (csharp-ls, dotnet-ef). Nicht global.json: Dort steht nur die Mindestversion des .NET SDK. Höbe Dependabot sie an,
+  # schlüge jeder dotnet-Befehl auf Rechnern ohne das neue SDK fehl. SDK-Patches holt sich jeder selbst
+  # (/werkzeuge-aktualisieren system), die CI nimmt ohnehin das neueste 11.0.x.
   - package-ecosystem: nuget
     directories:
       - /
@@ -74,5 +76,7 @@ updates:
       nuget:
         patterns: ['*']
         update-types: [minor, patch]
+    exclude-paths:
+      - global.json
     commit-message:
       prefix: 'Server'
