@@ -19,8 +19,9 @@ const errors = []
 function jobNames(file) {
   const lines = readFileSync(join(workflowDir, file), 'utf8').split(/\r?\n/)
   const triggers = lines.join('\n')
-  // Nur Workflows, die bei Pull Requests laufen, liefern Prüfungen für den Regelsatz.
-  if (!/^on:[\s\S]*?^\s+pull_request:/m.test(triggers) && !/^on:\s*\[?[^\n]*pull_request/m.test(triggers)) return []
+  // Nur Workflows, die bei Pull Requests laufen, liefern Prüfungen für den Regelsatz. pull_request_target zählt nicht:
+  // Solche Jobs laufen im Kontext von main und gehören nicht zu den Prüfungen des Pull Requests.
+  if (!/^on:[\s\S]*?^\s+pull_request:/m.test(triggers) && !/^on:[ \t]*\[?[^\n]*\bpull_request(?!\w)/m.test(triggers)) return []
 
   const start = lines.findIndex((l) => l === 'jobs:')
   if (start < 0) {

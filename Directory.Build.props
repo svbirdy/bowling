@@ -1,0 +1,10 @@
+<Project>
+  <!-- Gilt für alle Projekte im Repo (Server und Tests). -->
+  <PropertyGroup>
+    <!-- packages.lock.json je Projekt: hält alle NuGet-Pakete samt indirekter mit Version und Prüfsumme fest. Ein neues
+         oder angehobenes Paket ändert die Datei beim nächsten dotnet restore/build; sie wird mit eingecheckt. Die CI
+         stellt mit RestoreLockedMode=true (Umgebungsvariable in den Workflows) genau diesen Stand her und scheitert,
+         wenn Projekt und Lockfile nicht zusammenpassen oder ein Paket eine andere Prüfsumme hat. -->
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+  </PropertyGroup>
+</Project>

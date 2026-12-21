@@ -146,8 +146,7 @@ Diese sieben Jobs sind Pflichtprüfungen des Regelsatzes „main schützen“ (`
 `main` nur per Pull Request mit grüner CI, kein Force-Push; Admins dürfen umgehen. Nach Änderungen an der Datei oder
 an Jobnamen `scripts/regelsatz-anwenden.ps1` ausführen (`-Pruefen` vergleicht nur). Der Job „Regelsatz (Jobnamen)“
 (`scripts/regelsatz-pruefen.mjs`) prüft, dass Datei und Jobnamen übereinstimmen und auf GitHub derselbe Regelsatz gilt.
-Neue Versionen der Actions, der npm-Pakete des Clients und der NuGet-Pakete samt dotnet-Tools schlägt Dependabot
-montags als Pull Request vor (`.github/dependabot.yml`, je Bereich einer).
+Neue Versionen der Abhängigkeiten schlägt Dependabot vor, siehe [Abhängigkeiten aktuell halten](#abhängigkeiten-aktuell-halten).
 
 ### Claude Code: Code-Graph (Graphify)
 
@@ -171,6 +170,29 @@ bisher mit Sprachserver und Textsuche.
   Umgebungsvariable `BOWLING_GRAPHIFY_HINWEIS=aus`).
 - Ein weiterer Hook (`.claude/hooks/suche-lenken.mjs`) gibt Claude nach einer Textsuche nach einem Bezeichner
   (`formatNumber`, `BowlingScorer.Score`) einen Hinweis auf Sprachserver und Code-Graph, höchstens dreimal pro Sitzung.
+
+## Abhängigkeiten aktuell halten
+
+Backend (NuGet), Frontend (npm), dotnet-Tools, .NET SDK und GitHub Actions halten sich weitgehend selbst aktuell:
+
+- **Dependabot** (`.github/dependabot.yml`) schlägt montags neue Versionen als Pull Request vor: Patch- und
+  Minor-Updates gesammelt je Bereich, Major-Updates je Paket einzeln. Neue Versionen erst nach einer Wartezeit
+  (Patch 3, Minor 7, Major 14 Tage): Manipulierte Pakete fallen meist in den ersten Tagen auf.
+- **Sicherheitsupdates** kommen ohne Wartezeit sofort als Pull Request (Repo-Einstellungen: Dependabot alerts und
+  security updates). Secret Scanning mit Push Protection weist Pushes mit Schlüsseln oder Passwörtern ab.
+- **Automatisch gemergt** werden Patch- und Minor-Updates, sobald alle Pflichtprüfungen grün sind
+  (`.github/workflows/dependabot-automerge.yml`): Tests, Barrierefreiheit auf allen Seiten, Build, Handbuch. Schlägt
+  eine fehl, bleibt der Pull Request offen. **Von Hand** (ansehen, mergen): Major-Updates und `openapi-typesafe`
+  (Diff von `api-schema.d.ts` prüfen, siehe [API-Typen](#api-typen-aus-dem-server)). Solche Merges starten auf
+  `main` selbst keine Workflows; deshalb laufen Tests, Build und Barrierefreiheit zusätzlich dienstags früh auf `main`.
+  Schlägt das fehl, kommt die übliche Mail von GitHub.
+- **Lockfiles mit Prüfsummen:** `src/bowling.client/package-lock.json` und `packages.lock.json` je .NET-Projekt
+  (`Directory.Build.props`). Die CI installiert genau diesen Stand (`npm ci`, Umgebungsvariable `RestoreLockedMode`)
+  und scheitert, wenn Projekt und Lockfile auseinanderlaufen. Wer ein Paket hinzufügt oder anhebt, checkt das geänderte
+  Lockfile mit ein (entsteht beim nächsten `dotnet build` bzw. `npm install`).
+- **npm:** `src/bowling.client/.npmrc` schaltet Installationsskripte von Paketen ab (`ignore-scripts`), der Job
+  „Lint (oxlint)“ prüft die Signaturen der Pakete (`npm audit signatures`).
+- Danach den eigenen Klon nachziehen: `/werkzeuge-aktualisieren` in Claude Code oder `node scripts/einrichten.mjs`.
 
 ## Anwenderhandbuch
 

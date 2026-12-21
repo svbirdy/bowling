@@ -10,6 +10,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+# NuGet-Pakete genau nach packages.lock.json (Directory.Build.props): Weicht etwas ab, scheitert der Restore.
+env:
+  RestoreLockedMode: true
+
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true

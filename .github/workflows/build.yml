@@ -6,6 +6,14 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+  # Dienstags auf main: Von Dependabot automatisch gemergte Updates starten selbst keine Workflows auf main
+  # (Merge über das Token von GitHub Actions); so wird ihr Zusammenspiel spätestens hier geprüft.
+  schedule:
+    - cron: '0 5 * * 2'
+
+# NuGet-Pakete genau nach packages.lock.json (Directory.Build.props): Weicht etwas ab, scheitert der Restore.
+env:
+  RestoreLockedMode: true
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -36,6 +44,10 @@ jobs:
 
       - name: npm-Pakete installieren
         run: npm ci
+
+      # Herkunft der installierten Pakete: Signaturen der Registry (und Herkunftsnachweise, wo vorhanden) prüfen.
+      - name: npm-Pakete signiert
+        run: npm audit signatures
 
       # Warnungen gelten als Fehler (siehe Skript in package.json).
       - name: oxlint

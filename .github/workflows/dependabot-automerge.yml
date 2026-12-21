@@ -1,0 +1,47 @@
+# Schaltet bei Pull Requests von Dependabot mit Patch- oder Minor-Updates „Auto-Merge“ ein: GitHub mergt sie dann von
+# selbst, sobald alle Pflichtprüfungen des Regelsatzes grün sind (Tests, Barrierefreiheit, Build, Handbuch …). Schlägt
+# eine fehl, bleibt der Pull Request offen. Major-Updates und openapi-typesafe (Diff der erzeugten Typen ansehen, siehe
+# CLAUDE.md) merged immer ein Mensch.
+#
+# pull_request_target statt pull_request: läuft mit dem Stand von main und checkt den Code des Pull Requests nie aus;
+# es liest nur dessen Metadaten. Damit ist der Job auch keine Pflichtprüfung (scripts/regelsatz-pruefen.mjs).
+name: Dependabot Auto-Merge
+
+on:
+  pull_request_target:
+    types: [opened, reopened, synchronize]
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  automerge:
+    name: Auto-Merge (Patch/Minor)
+    if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'svbirdy/bowling'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Prüft auch, dass Pull Request und Commits wirklich von Dependabot stammen.
+      - name: Art des Updates lesen
+        id: meta
+        uses: dependabot/fetch-metadata@v3
+        with:
+          github-token: ${{ github.token }}
+
+      - name: Auto-Merge einschalten
+        if: >-
+          (steps.meta.outputs.update-type == 'version-update:semver-patch' ||
+           steps.meta.outputs.update-type == 'version-update:semver-minor') &&
+          !contains(steps.meta.outputs.dependency-names, 'openapi-typesafe')
+        run: gh pr merge --auto --squash "$PR"
+        env:
+          PR: ${{ github.event.pull_request.html_url }}
+          GH_TOKEN: ${{ github.token }}
+
+      - name: Für einen Menschen liegen lassen
+        if: steps.meta.outputs.update-type == 'version-update:semver-major' || contains(steps.meta.outputs.dependency-names, 'openapi-typesafe')
+        run: echo "::notice::$PAKETE ($ART) bitte von Hand prüfen und mergen."
+        env:
+          PAKETE: ${{ steps.meta.outputs.dependency-names }}
+          ART: ${{ steps.meta.outputs.update-type }}

@@ -1,7 +1,14 @@
 # Dependabot schlägt montags neue Versionen als Pull Request vor. Wie jeder Pull Request auf main muss er die
-# Pflichtprüfungen des Regelsatzes bestehen (.github/rulesets/main.json). Je Ökosystem ein gesammelter Pull Request,
-# damit zusammengehörige Pakete (z. B. openapi-typesafe und openapi-typesafe-fetch) gemeinsam steigen.
-# Nach dem Mergen holen sich alle den neuen Stand mit node scripts/einrichten.mjs (der SessionStart-Hook erinnert daran).
+# Pflichtprüfungen des Regelsatzes bestehen (.github/rulesets/main.json).
+#
+# Absicherung:
+# - cooldown: Neue Versionen erst nach einigen Tagen vorschlagen. Manipulierte Pakete fallen meist in den ersten
+#   Tagen auf und werden zurückgezogen. Sicherheitsupdates (Repo-Einstellung „Dependabot security updates“) kommen
+#   ohne Wartezeit sofort.
+# - Patch- und Minor-Updates gesammelt je Bereich, Major-Updates je Paket einzeln.
+# - Patch und Minor mergen von selbst, sobald alle Pflichtprüfungen grün sind; Major-Updates und openapi-typesafe
+#   bleiben für einen Menschen liegen (.github/workflows/dependabot-automerge.yml).
+# Nach dem Mergen holen sich alle den neuen Stand mit /werkzeuge-aktualisieren bzw. node scripts/einrichten.mjs.
 version: 2
 updates:
   # GitHub Actions in .github/workflows
@@ -12,9 +19,12 @@ updates:
       day: monday
       time: '06:00'
       timezone: Europe/Berlin
+    cooldown:
+      default-days: 7
     groups:
       actions:
         patterns: ['*']
+        update-types: [minor, patch]
     commit-message:
       prefix: 'CI'
 
@@ -28,16 +38,23 @@ updates:
       day: monday
       time: '06:00'
       timezone: Europe/Berlin
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+      semver-minor-days: 7
+      semver-patch-days: 3
     groups:
       openapi-typesafe:
         patterns: ['openapi-typesafe*']
       npm:
         patterns: ['*']
         exclude-patterns: ['openapi-typesafe*']
+        update-types: [minor, patch]
     commit-message:
       prefix: 'Client'
 
-  # NuGet-Pakete von Server und Tests sowie die dotnet-Tools in .config/dotnet-tools.json (csharp-ls, dotnet-ef).
+  # NuGet-Pakete von Server und Tests (samt packages.lock.json), die dotnet-Tools in .config/dotnet-tools.json
+  # (csharp-ls, dotnet-ef) und das .NET SDK in global.json.
   - package-ecosystem: nuget
     directories:
       - /
@@ -48,8 +65,14 @@ updates:
       day: monday
       time: '06:00'
       timezone: Europe/Berlin
+    cooldown:
+      default-days: 7
+      semver-major-days: 14
+      semver-minor-days: 7
+      semver-patch-days: 3
     groups:
       nuget:
         patterns: ['*']
+        update-types: [minor, patch]
     commit-message:
       prefix: 'Server'

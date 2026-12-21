@@ -31,6 +31,12 @@ Fachbegriffe und Statistik-Definitionen stehen in `docs/handbuch/Begriffe.md`.
   `neuer-endpunkt` (Endpunkt oder DTO). Sie vor solchen Änderungen laden. `/werkzeuge-aktualisieren` ruft nur der
   Mensch auf.
 
+## Abhängigkeiten
+
+- Pakete hinzufügen oder anheben: Lockfile mit committen (`package-lock.json`, `packages.lock.json` je .NET-Projekt).
+  Die CI restauriert im Locked Mode und scheitert sonst. Kein `npm install --ignore-scripts=false`: `.npmrc` schaltet
+  Installationsskripte bewusst ab. Ablauf mit Dependabot und Auto-Merge: README „Abhängigkeiten aktuell halten“.
+
 ## Datenbank (Migrationen)
 
 - Jede Änderung am Datenmodell kommt als EF-Core-Migration nach `src/Bowling.Server/Data/Migrations` (Befehl und
