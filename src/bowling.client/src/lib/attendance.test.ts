@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { attendanceCell, buildAttendance, type AttendanceCell } from './attendance.ts'
+import { attendanceCell, attendanceWindow, attendanceYears, attendanceTableRows, buildAttendance, presentPerEvening, teamMembers, teamOptions, type AttendanceCell } from './attendance.ts'
 import type { ScoreHistoryEntry } from './types.ts'
 
 /**
@@ -83,5 +83,85 @@ describe('buildAttendance', () => {
   it('sortiert nach Quote, die treuesten zuerst', () => {
     const rates = calendar.rows.map((r) => r.rate)
     expect(rates).toEqual([...rates].sort((a, b) => b - a))
+  })
+})
+
+describe('Ausschnitt nach Jahr', () => {
+  const evenings = ['2023-11-02', '2023-12-07', '2024-01-04', '2024-06-06', '2024-12-05', '2025-01-02'].map((date, i) => ({
+    date,
+    players: 1,
+    games: 1,
+    firstGameId: i + 1,
+  }))
+
+  it('listet die Jahre mit Abenden, das älteste zuerst', () => {
+    expect(attendanceYears(evenings)).toEqual(['2023', '2024', '2025'])
+  })
+
+  it('zeigt die Abende eines Jahres', () => {
+    expect(attendanceWindow(evenings, '2024', 4)).toEqual({ start: 2, end: 5, year: '2024' })
+    expect(attendanceWindow(evenings, '2025', 4)).toEqual({ start: 5, end: 6, year: '2025' })
+  })
+
+  it('zeigt ohne Jahr oder bei einem Jahr ohne Abende die neuesten', () => {
+    expect(attendanceWindow(evenings, undefined, 4)).toEqual({ start: 2, end: 6 })
+    expect(attendanceWindow(evenings, '2019', 4)).toEqual({ start: 2, end: 6 })
+    expect(attendanceWindow(evenings, undefined, 10)).toEqual({ start: 0, end: 6 })
+  })
+})
+
+describe('Team-Filter', () => {
+  const players = [
+    { id: 1, teamId: 2, teamName: 'Strike Kings' },
+    { id: 2, teamId: 1, teamName: 'Alle Neune' },
+    { id: 3, teamId: 2, teamName: 'Strike Kings' },
+    { id: 4, teamId: null, teamName: null },
+  ]
+
+  it('bietet die Teams mit Mitgliedern nach Name an und merkt, ob es Spieler ohne Team gibt', () => {
+    expect(teamOptions(players)).toEqual({
+      teams: [
+        { id: 1, name: 'Alle Neune' },
+        { id: 2, name: 'Strike Kings' },
+      ],
+      unassigned: true,
+    })
+    expect(teamOptions(players.slice(0, 3)).unassigned).toBe(false)
+  })
+
+  it('findet die Mitglieder eines Teams und die Spieler ohne Team', () => {
+    expect([...teamMembers(players, 2)]).toEqual([1, 3])
+    expect([...teamMembers(players, 'none')]).toEqual([4])
+    expect(teamMembers(players, 9).size).toBe(0)
+  })
+
+  it('zählt die Anwesenden je Abend nur unter den gezeigten Spielern', () => {
+    const calendar = buildAttendance(sampleHistory())
+    const team = calendar.rows.filter((r) => r.id === 1 || r.id === 6)
+    const counts = presentPerEvening(team, calendar.evenings.length)
+    calendar.evenings.forEach((_, i) => {
+      expect(counts[i]).toBe(team.filter((r) => r.visits.has(i)).length)
+    })
+    // Alle Spieler zusammen: dieselbe Zahl wie der Abend selbst
+    expect(presentPerEvening(calendar.rows, calendar.evenings.length)).toEqual(calendar.evenings.map((e) => e.players))
+  })
+})
+
+describe('Zeilen der Tabelle', () => {
+  const rows = buildAttendance(sampleHistory()).rows
+
+  it('zeigt ohne Auswahl die ersten, mit showAll alle', () => {
+    expect(attendanceTableRows(rows, new Set(), false, 3)).toEqual({ rows: rows.slice(0, 3), hidden: rows.length - 3 })
+    expect(attendanceTableRows(rows, new Set(), true, 3)).toEqual({ rows, hidden: 0 })
+    expect(attendanceTableRows(rows, new Set(), false, 100)).toEqual({ rows, hidden: 0 })
+  })
+
+  it('zeigt mit Auswahl genau die ausgewählten, in der Reihenfolge der Quote', () => {
+    const ids = new Set([rows[4].id, rows[1].id])
+    expect(attendanceTableRows(rows, ids, false, 3).rows.map((r) => r.id)).toEqual([rows[1].id, rows[4].id])
+  })
+
+  it('übergeht Ausgewählte, die nicht (mehr) in den Zeilen stehen, etwa nach einem Teamwechsel', () => {
+    expect(attendanceTableRows(rows, new Set([999]), false, 3).rows).toEqual(rows.slice(0, 3))
   })
 })

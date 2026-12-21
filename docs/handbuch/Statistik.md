@@ -49,7 +49,25 @@ zeigt den Rest, über das Suchfeld **Spieler suchen** findet ihr einzelne.
 Eine Tabelle mit einer Spalte je Spielabend: Wer war wann da, mit wie vielen Spielen und welchem Schnitt (Details
 beim Darauftippen). Dazu je Spieler die Quote der Abende, an denen er dabei war, die aktuelle Serie (Abende in Folge
 bis zum letzten Abend) und die längste Serie. Abende vor dem ersten Spiel eines Spielers zählen nicht als Fehlen.
-Bei vielen Abenden blättert ihr mit **Ältere Abende** zurück.
+Bei mehr als 52 Abenden zeigt die Tabelle zunächst die neuesten (**Zuletzt**). Über die Jahresleiste darüber wählt ihr
+ein einzelnes Jahr oder geht mit **‹ Früher** und **Später ›** ein Jahr zurück oder vor. **« Erstes** springt zum
+ersten Jahr, **Zuletzt »** zurück zu den neuesten Abenden. Das Jahr steht in der Adresse der Seite:
+Ein Lesezeichen oder ein geteilter Link öffnet dasselbe Jahr, und die Zurück-Taste des Browsers führt zum vorigen.
+
+Über der Tabelle wählt ihr Spieler wie bei der Formkurve aus: Antippen eines Namens nimmt ihn in die Auswahl auf
+oder wieder heraus, bei vielen Spielern findet ihr weitere über **Spieler suchen** (die Eingabetaste übernimmt den
+ersten Treffer). Mit Auswahl zeigt die Tabelle genau diese Spieler, **Auswahl aufheben** zeigt wieder alle. Ohne
+Auswahl stehen zunächst die 30 treuesten in der Tabelle, **Alle … Spieler in der Tabelle zeigen** zeigt den Rest.
+
+Mit **Team** zeigt die Tabelle nur die Mitglieder eines Teams oder mit **Ohne Team** die Spieler ohne Team;
+**Alle Spieler** hebt den Filter auf. Wie im Reiter [Teams](#teams) zählt die **aktuelle** Teamzugehörigkeit. Die
+Abende bleiben die des ganzen Vereins, Quote und Serien eines Spielers ändern sich also nicht. Die letzte Zeile zählt
+nur die anwesenden Teammitglieder (**Aus dem Team da**), die Gesamtzahl steht beim Darauftippen. Auch das Team steht
+in der Adresse der Seite.
+
+Mit der Tastatur ist die Tabelle ein einziger Schritt der Tab-Taste. Darin wechselt ihr mit den Pfeiltasten von Feld
+zu Feld. **Pos1** und **Ende** springen an Anfang und Ende der Zeile, zusammen mit **Strg** an Anfang und Ende der
+Tabelle. Die Eingabetaste öffnet das Spiel bzw. den Spieler.
 
 ## Frames
 

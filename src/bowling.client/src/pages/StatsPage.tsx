@@ -18,7 +18,7 @@ import { DEFAULT_RANGE, resolveRange, type DateRange, type RangeKey } from '../l
 import { formatDate, formatNumber } from '../lib/format.ts'
 import { FORM_WINDOW, formByPlayer } from '../lib/form.ts'
 import { buildProfiles, MIN_GAMES } from '../lib/playerProfile.ts'
-import { playerHref, statsHref, type StatsTab } from '../lib/router.ts'
+import { playerHref, statsHref, type AttendanceParams, type StatsTab } from '../lib/router.ts'
 import { useAsync } from '../lib/useAsync.ts'
 import { useScoreHistory } from '../lib/useScoreHistory.ts'
 import { HistoryProgress } from '../components/HistoryProgress.tsx'
@@ -38,7 +38,7 @@ const TABS: { tab: StatsTab; label: string }[] = [
   { tab: 'handicap', label: 'Handicap' },
 ]
 
-export function StatsPage({ tab, range }: { tab: StatsTab; range: RangeKey }) {
+export function StatsPage({ tab, range, year, team }: { tab: StatsTab; range: RangeKey } & AttendanceParams) {
   const dates = useMemo(() => resolveRange(range), [range])
 
   return (
@@ -54,16 +54,18 @@ export function StatsPage({ tab, range }: { tab: StatsTab; range: RangeKey }) {
             ))}
           </nav>
         </div>
-        <RangeFilter value={range} dates={dates} hrefFor={(r) => statsHref(tab, r)} />
+        {/* Das Team bleibt bei einem anderen Zeitraum, das Jahr nicht (es liegt vielleicht nicht darin). */}
+        <RangeFilter value={range} dates={dates} hrefFor={(r) => statsHref(tab, r, { team })} />
       </div>
 
       {/* key: beim Wechsel des Zeitraums Auswahlen in den Diagrammen zurücksetzen */}
-      <TabContent key={range} tab={tab} range={dates} rangeKey={range} isFiltered={range !== DEFAULT_RANGE} />
+      <TabContent key={range} tab={tab} range={dates} rangeKey={range} isFiltered={range !== DEFAULT_RANGE} year={year} team={team} />
     </section>
   )
 }
 
-interface TabProps {
+/** AttendanceParams: nur im Reiter Anwesenheit (Jahr und Team aus der URL) */
+interface TabProps extends AttendanceParams {
   range: DateRange
   rangeKey: RangeKey
   isFiltered: boolean
@@ -280,14 +282,14 @@ function EveningsTab({ range, rangeKey, isFiltered }: TabProps) {
   )
 }
 
-function AttendanceTab({ range, rangeKey, isFiltered }: TabProps) {
+function AttendanceTab({ range, rangeKey, isFiltered, year, team }: TabProps) {
   const history = useScoreHistory(range)
   return (
     <>
       <HistoryProgress history={history} />
       {history.error && <div className="alert">{history.error.message}</div>}
       {history.data?.length === 0 && <div className="empty">{emptyText(isFiltered)}</div>}
-      {!!history.data?.length && <AttendanceView history={history.data} range={rangeKey} />}
+      {!!history.data?.length && <AttendanceView history={history.data} range={rangeKey} year={year} team={team} />}
     </>
   )
 }

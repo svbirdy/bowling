@@ -121,3 +121,82 @@ export function attendanceCell(row: AttendanceRow, index: number): AttendanceCel
   if (!visit) return { games: 0, average: null, firstGameId: null, beforeFirst: index < row.first }
   return { games: visit.games, average: Math.round((visit.total / visit.games) * 10) / 10, firstGameId: visit.firstGameId, beforeFirst: false }
 }
+
+/** Jahre mit Abenden (YYYY), das älteste zuerst */
+export function attendanceYears(evenings: readonly AttendanceEvening[]): string[] {
+  return [...new Set(evenings.map((e) => e.date.slice(0, 4)))]
+}
+
+/** Ausschnitt des Kalenders: Stellen in AttendanceCalendar.evenings, end ausschließlich */
+export interface AttendanceWindow {
+  start: number
+  end: number
+  /** gezeigtes Jahr; fehlt bei den neuesten Abenden */
+  year?: string
+}
+
+/**
+ * Welche Abende der Kalender zeigt: die eines Jahres oder ohne (gültiges) Jahr die neuesten `size`. Ein Jahr ohne
+ * Abende im Zeitraum (etwa ein alter Link) zeigt ebenfalls die neuesten.
+ */
+export function attendanceWindow(evenings: readonly AttendanceEvening[], year: string | undefined, size: number): AttendanceWindow {
+  const start = year === undefined ? -1 : evenings.findIndex((e) => e.date.startsWith(year))
+  if (start < 0) return { start: Math.max(0, evenings.length - size), end: evenings.length }
+  let end = start
+  while (end < evenings.length && evenings[end].date.startsWith(year!)) end++
+  return { start, end, year }
+}
+
+/** Team zur Auswahl im Filter */
+export interface TeamOption {
+  id: number
+  name: string
+}
+
+interface TeamMembership {
+  id: number
+  teamId: number | null
+  teamName: string | null
+}
+
+/** Teams mit Mitgliedern (nach Name) und ob es Spieler ohne Team gibt, nach der aktuellen Zuordnung der Spieler. */
+export function teamOptions(players: readonly TeamMembership[]): { teams: TeamOption[]; unassigned: boolean } {
+  const teams = new Map<number, string>()
+  let unassigned = false
+  for (const p of players) {
+    if (p.teamId === null) unassigned = true
+    else teams.set(p.teamId, p.teamName ?? '')
+  }
+  return {
+    teams: [...teams].map(([id, name]) => ({ id, name })).sort((a, b) => a.name.localeCompare(b.name, 'de')),
+    unassigned,
+  }
+}
+
+/** Ids der Spieler im Team, bei 'none' der Spieler ohne Team (aktuelle Zuordnung, wie im Reiter Teams). */
+export function teamMembers(players: readonly TeamMembership[], team: number | 'none'): Set<number> {
+  return new Set(players.filter((p) => p.teamId === (team === 'none' ? null : team)).map((p) => p.id))
+}
+
+/** Anwesende je Abend unter den gegebenen Zeilen (Stelle wie in AttendanceCalendar.evenings) */
+export function presentPerEvening(rows: readonly AttendanceRow[], evenings: number): number[] {
+  const counts = Array.from({ length: evenings }, () => 0)
+  for (const r of rows) for (const index of r.visits.keys()) counts[index]++
+  return counts
+}
+
+/**
+ * Zeilen der Tabelle: mit Auswahl genau die ausgewählten (in der Reihenfolge der Quote), sonst die ersten `limit`
+ * oder mit showAll alle. hidden: so viele fehlen ohne showAll.
+ */
+export function attendanceTableRows(
+  rows: readonly AttendanceRow[],
+  selected: ReadonlySet<number>,
+  showAll: boolean,
+  limit: number,
+): { rows: AttendanceRow[]; hidden: number } {
+  const picked = rows.filter((r) => selected.has(r.id))
+  if (picked.length > 0) return { rows: picked, hidden: 0 }
+  if (showAll || rows.length <= limit) return { rows: [...rows], hidden: 0 }
+  return { rows: rows.slice(0, limit), hidden: rows.length - limit }
+}

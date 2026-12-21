@@ -200,15 +200,21 @@ const pages: Record<Route['name'], PageUnderTest[]> = {
       },
     },
     {
-      name: 'Statistik: attendance, ältere Abende',
+      name: 'Statistik: attendance, früheres Jahr',
       url: STATS_PATHS.attendance,
       only: 'large',
       prepare: async (page) => {
-        const range = page.getByText(/^.* – .* · Abende \d+–\d+ von \d+$/)
-        const before = await range.textContent()
-        await page.getByRole('button', { name: /Ältere Abende/ }).click()
-        await expect(range).not.toHaveText(before ?? '')
+        // Schritt zurück: von „Zuletzt“ ins neueste Jahr, dann ins Jahr davor (anderer Ausschnitt, Jahr in der URL)
+        const years = page.getByRole('navigation', { name: 'Abende nach Jahr' })
+        await years.getByRole('link', { name: /^‹/ }).click()
+        await years.getByRole('link', { name: /^‹/ }).click()
+        await expect(page).toHaveURL(/jahr=\d{4}/)
+        await expect(years.locator('[aria-current="page"]')).toHaveText(/^\d{4}$/)
       },
+    },
+    {
+      name: 'Statistik: attendance, ein Team',
+      url: async (request) => `${STATS_PATHS.attendance}?team=${(await (await request.get('/api/teams')).json())[0].id}`,
     },
     {
       name: 'Statistik: duels, Matrix aus der Suche ergänzt',

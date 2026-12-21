@@ -17,6 +17,17 @@ export const STATS_PATHS: Record<StatsTab, string> = {
   handicap: '/stats/handicap',
 }
 
+/** Team im Filter der Anwesenheit: Id oder Spieler ohne Team */
+export type TeamFilter = number | 'none'
+
+/** Zusätze des Reiters Anwesenheit in der URL (?jahr=2024&team=3 bzw. team=ohne) */
+export interface AttendanceParams {
+  /** gezeigtes Jahr (YYYY); ohne die neuesten Abende */
+  year?: string
+  /** nur die Mitglieder dieses Teams; ohne alle Spieler */
+  team?: TeamFilter
+}
+
 export type Route =
   | { name: 'games'; playerId?: number; period?: Period }
   | { name: 'new-game' }
@@ -24,7 +35,7 @@ export type Route =
   | { name: 'players' }
   | { name: 'teams' }
   | { name: 'player'; id: number; range: RangeKey }
-  | { name: 'stats'; tab: StatsTab; range: RangeKey }
+  | ({ name: 'stats'; tab: StatsTab; range: RangeKey } & AttendanceParams)
 
 /**
  * Seite zu einer Adresse (Pfad und Query, etwa „/players/3?zeitraum=2019“). Ein abschließender Schrägstrich zählt
@@ -44,7 +55,7 @@ export function parseRoute(url: string): Route {
   const player = /^\/players\/(\d+)$/.exec(path)
   if (player) return { name: 'player', id: Number(player[1]), range }
   const tab = (Object.keys(STATS_PATHS) as StatsTab[]).find((t) => STATS_PATHS[t] === path)
-  if (tab) return { name: 'stats', tab, range }
+  if (tab) return { name: 'stats', tab, range, ...(tab === 'attendance' && parseAttendanceParams(params)) }
   const rawPlayer = Number(params.get('spieler'))
   const rawPeriod = params.get('ab')
   return {
@@ -73,9 +84,29 @@ export function useRoute(): Route {
   return parseRoute(url)
 }
 
-/** Link zu einem Statistik-Reiter; der Zeitraum bleibt erhalten (Standard wird weggelassen). */
-export function statsHref(tab: StatsTab, range: RangeKey): string {
-  return `${STATS_PATHS[tab]}${rangeSuffix(range)}`
+/**
+ * Link zu einem Statistik-Reiter; der Zeitraum bleibt erhalten (Standard wird weggelassen). attendance gilt nur im
+ * Reiter Anwesenheit (Jahr und Team).
+ */
+export function statsHref(tab: StatsTab, range: RangeKey, attendance: AttendanceParams = {}): string {
+  const params = new URLSearchParams()
+  if (range !== DEFAULT_RANGE) params.set('zeitraum', range)
+  if (tab === 'attendance') {
+    if (attendance.year !== undefined) params.set('jahr', attendance.year)
+    if (attendance.team !== undefined) params.set('team', attendance.team === 'none' ? 'ohne' : String(attendance.team))
+  }
+  const q = params.toString()
+  return q ? `${STATS_PATHS[tab]}?${q}` : STATS_PATHS[tab]
+}
+
+function parseAttendanceParams(params: URLSearchParams): AttendanceParams {
+  const year = params.get('jahr')
+  const team = params.get('team')
+  return {
+    ...(year && /^\d{4}$/.test(year) && { year }),
+    ...(team === 'ohne' && { team: 'none' as const }),
+    ...(team && /^[1-9]\d*$/.test(team) && { team: Number(team) }),
+  }
 }
 
 /** Link zur Detailseite eines Spielers; der Zeitraum bleibt erhalten. */

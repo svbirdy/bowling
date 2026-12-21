@@ -153,6 +153,12 @@ a {
   padding: 1.5rem;
 }
 
+/* Anwesenheit: Der Kalender (52 Abende à 24 px, WCAG 2.5.8) braucht mit Namen und Kennzahlen gut 1.500 px. Auf großen
+   Bildschirmen die volle Breite nutzen statt seitlich zu scrollen; andere Seiten bleiben lesbar schmal. */
+.content:has(.attendance) {
+  max-width: 2000px;
+}
+
 .topbar__live {
   margin-left: auto;
   display: flex;
@@ -1733,6 +1739,8 @@ label > textarea {
 }
 
 .range-filter select {
+  /* lange Teamnamen: nicht über den Rand (Reflow bei 320 px) */
+  max-width: 100%;
   font: inherit;
   font-size: 0.9rem;
   padding: 0.3rem 0.5rem;
@@ -1964,9 +1972,28 @@ label > textarea {
   min-width: 1.5rem;
 }
 
+/* Kennzahlen rechts: schmal halten, damit der Kalender auf großen Bildschirmen ohne seitliches Scrollen passt */
 .attendance__stat {
-  padding-left: 0.9rem !important;
+  padding-left: 0.6rem !important;
   text-align: right !important;
+}
+
+/* Köpfe „In Folge“ usw. dürfen zweizeilig werden (die Zahlen darunter sind schmaler als das Wort) */
+th.attendance__stat {
+  white-space: normal;
+  line-height: 1.15;
+}
+
+/* Quote: Bruch (dabei/möglich) klein unter der Prozentzahl statt daneben, so knapp, dass die Zeile nicht höher wird
+   als die Kästchen */
+td.attendance__quote {
+  line-height: 1;
+  padding-block: 0 !important;
+}
+
+.attendance__fraction {
+  display: block;
+  font-size: 0.7rem;
 }
 
 .attendance__mark {
@@ -2228,4 +2255,25 @@ a.attendance__mark:hover {
   :root :is(input, select, textarea) {
     font-size: max(1rem, 16px);
   }
+}
+
+/* Jahresleiste der Anwesenheit: Schritte links und rechts, dazwischen die Jahre. Leiste und Jahre brechen um, damit
+   auch bei 320 px nichts über den Rand ragt (Reflow). */
+.attendance-years {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.attendance-years > .button {
+  flex: none;
+}
+
+.segmented--wrap {
+  flex-wrap: wrap;
+  overflow-x: visible;
+  min-width: 0;
 }

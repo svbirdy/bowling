@@ -40,7 +40,7 @@ function Page({ route }: { route: Route }) {
       // Der Spielabend wird am Abend selbst verfolgt: dort neue Ergebnisse sofort zeigen.
       return (
         <LiveRefresh auto={route.tab === 'evenings'}>
-          <StatsPage tab={route.tab} range={route.range} />
+          <StatsPage tab={route.tab} range={route.range} year={route.year} team={route.team} />
         </LiveRefresh>
       )
     default:
