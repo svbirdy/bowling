@@ -6,15 +6,18 @@
 //   node scripts/einrichten.mjs --graphify   # zusätzlich Graphify installieren (Code-Graph, freiwillig, braucht uv)
 //   node scripts/einrichten.mjs --neu        # node_modules ganz neu (npm ci), auch wenn es zum Lockfile passt
 //
-// npm-Pakete: Fehlt node_modules, läuft npm ci; ist es veraltet, npm install (tauscht nur, was abweicht). Unter Windows
-// bricht das Skript vorher ab, wenn Programme aus node_modules laufen (Sprachserver, Vite): Sie sperren ihre Dateien.
+// npm-Pakete: Fehlt node_modules, läuft npm ci; ist es veraltet, npm install (tauscht nur, was abweicht). Laufen unter
+// Windows Programme aus node_modules (Sprachserver von Claude Code oder VS Code, Vite), sperren sie ihre Dateien, und
+// npm ließe node_modules halb gelöscht zurück. Dann stellt das Skript node_modules nach .node_modules-alt beiseite und
+// installiert neu; die Programme laufen bis zum Neustart mit der alten Kopie. So geht es auch aus Claude Code heraus
+// (Befehl /werkzeuge-aktualisieren).
 //
 // Versionen stehen jeweils an einer Stelle: Node in .nvmrc, .NET SDK in global.json, csharp-ls und dotnet-ef in
 // .config/dotnet-tools.json, npm-Pakete (TypeScript, Oxlint …) in src/bowling.client/package-lock.json, Graphify in
 // scripts/graph.mjs (GRAPHIFY_VERSION). Ist Graphify schon installiert, aber in anderer Version, hebt das Skript es an.
 // Der SessionStart-Hook .claude/hooks/werkzeuge-pruefen.mjs nutzt nodeModulesPruefen() von hier.
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, rmdirSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { GRAPHIFY_INSTALLIEREN, GRAPHIFY_VERSION, PROJEKT, UV_INSTALLIEREN, graphifyFinden } from './graph.mjs'
@@ -94,6 +97,48 @@ function sperrendeProzesse() {
     .map((p) => `${p.Name} (PID ${p.ProcessId})`)
 }
 
+/** Ablage für node_modules, das wegen laufender Programme nicht gelöscht werden kann (in .gitignore). */
+const ALT = path.join(PROJEKT, '.node_modules-alt')
+
+/**
+ * Benennt src/bowling.client/node_modules nach .node_modules-alt/<Zeit> um. Unter Windows geht das auch, während
+ * Programme daraus laufen (nur Löschen scheitert); sie arbeiten bis zu ihrem Neustart mit der alten Kopie weiter.
+ * Außerhalb des Clients, damit Vitest, Oxlint und Vite sie nicht einlesen.
+ */
+function beiseiteStellen() {
+  mkdirSync(ALT, { recursive: true })
+  const ziel = path.join(ALT, new Date().toISOString().replace(/[:.]/g, '-'))
+  renameSync(path.join(CLIENT, 'node_modules'), ziel)
+  return ziel
+}
+
+/** Löscht beiseite gestellte Kopien, soweit nichts mehr daraus läuft; der Rest bleibt für den nächsten Lauf. */
+function altesAufraeumen() {
+  if (!existsSync(ALT)) return
+  // Je Paket einzeln: rmSync bricht beim ersten gesperrten Eintrag ab, der Rest soll trotzdem weg.
+  const loeschen = (ordner) => {
+    try {
+      rmSync(ordner, { recursive: true, force: true })
+    } catch {
+      // noch in Benutzung
+    }
+  }
+  for (const kopie of readdirSync(ALT)) {
+    const ordner = path.join(ALT, kopie)
+    for (const paket of readdirSync(ordner)) {
+      const pfad = path.join(ordner, paket)
+      if (paket.startsWith('@') && statSync(pfad).isDirectory()) for (const teil of readdirSync(pfad)) loeschen(path.join(pfad, teil))
+      loeschen(pfad)
+    }
+    loeschen(ordner)
+  }
+  try {
+    rmdirSync(ALT)
+  } catch {
+    // nicht leer
+  }
+}
+
 function ausfuehren(programm, argumente, optionen = {}) {
   // npm und npx sind unter Windows .cmd-Dateien und starten nur über die Shell, dann als eine Befehlszeile (die
   // Argumente sind feste Werte aus diesem Skript, nichts von außen).
@@ -145,30 +190,43 @@ function hauptprogramm(argumente) {
   }
 
   // 4. npm-Pakete (darin auch TypeScript-Sprachserver und Oxlint)
+  altesAufraeumen()
   const stand = nodeModulesPruefen()
   if (stand.zustand === 'aktuell' && !argumente.includes('--neu')) {
     ok('npm-Pakete passen zu package-lock.json')
   } else {
+    const grund = stand.zustand === 'veraltet' ? `veraltet: ${abweichungKurz(stand.abweichend) || 'Lockfile unlesbar'}` : stand.zustand
     const sperrend = stand.zustand === 'fehlt' ? [] : sperrendeProzesse()
+    let beiseite
     if (sperrend.length > 0) {
-      fehlgeschlagen(
-        `npm-Pakete nicht erneuert${stand.zustand === 'aktuell' ? '' : ` (veraltet: ${abweichungKurz(stand.abweichend)})`}: ` +
-          'Programme aus src/bowling.client/node_modules laufen und sperren Dateien darin:\n' +
-          sperrend.map((p) => `      ${p}\n`).join('') +
-          '    Das sind meist Sprachserver von Claude Code oder VS Code (tsc --lsp, oxlint --lsp) oder Vite. Claude Code ' +
-          'und das VS-Code-Fenster des Repos schließen, laufende Server beenden, dann dieses Skript in einem eigenen ' +
-          'Terminal erneut ausführen.',
-      )
-    } else if (stand.zustand === 'fehlt' || argumente.includes('--neu')) {
+      try {
+        beiseite = beiseiteStellen()
+      } catch (fehler) {
+        fehlgeschlagen(
+          `npm-Pakete nicht erneuert (${grund}): node_modules ist gesperrt (${fehler.code ?? fehler.message}) von ` +
+            `${sperrend.join(', ')}. Claude Code, VS Code und Vite beenden, dann erneut.`,
+        )
+      }
+    }
+    if (sperrend.length > 0 && !beiseite) {
+      // gemeldet
+    } else if (stand.zustand === 'fehlt' || beiseite || argumente.includes('--neu')) {
       // npm ci löscht node_modules und installiert genau nach package-lock.json.
-      schritt('npm ci in src/bowling.client')
-      if (ausfuehren('npm', ['ci', '--no-audit', '--no-fund'], { cwd: CLIENT })) ok('npm-Pakete neu installiert')
-      else fehlgeschlagen('npm ci ist fehlgeschlagen')
+      schritt(`npm ci in src/bowling.client (${beiseite ? 'altes node_modules beiseite gestellt' : grund})`)
+      if (!ausfuehren('npm', ['ci', '--no-audit', '--no-fund'], { cwd: CLIENT })) fehlgeschlagen('npm ci ist fehlgeschlagen')
+      else if (beiseite) {
+        ok(`npm-Pakete neu installiert (${grund})`)
+        hinweis(
+          `Neustart nötig: ${sperrend.join(', ')} laufen bis dahin mit den alten Paketen (Sprachserver von Claude Code ` +
+            'oder VS Code, Vite). Claude Code und VS Code neu starten bzw. Server neu starten; die alte Kopie in ' +
+            '.node_modules-alt räumt der nächste Lauf weg.',
+        )
+      } else ok('npm-Pakete neu installiert')
     } else {
       // npm install tauscht nur die abweichenden Pakete aus; --no-save lässt package.json und Lockfile unverändert.
-      schritt(`npm install in src/bowling.client (${abweichungKurz(stand.abweichend) || 'veraltet'})`)
+      schritt(`npm install in src/bowling.client (${grund})`)
       const lauf = ausfuehren('npm', ['install', '--no-save', '--no-audit', '--no-fund'], { cwd: CLIENT })
-      if (lauf && nodeModulesPruefen().zustand === 'aktuell') ok('npm-Pakete auf den Stand von package-lock.json gebracht')
+      if (lauf && nodeModulesPruefen().zustand === 'aktuell') ok(`npm-Pakete aktualisiert (${grund})`)
       else fehlgeschlagen('npm install hat node_modules nicht auf den Stand gebracht: node scripts/einrichten.mjs --neu')
     }
   }
@@ -198,8 +256,8 @@ function hauptprogramm(argumente) {
     hinweis('Graphify (Code-Graph für Claude, freiwillig) ist nicht installiert: node scripts/einrichten.mjs --graphify')
   }
 
-  // 7. Claude Code
-  hinweis(
+  // 7. Claude Code (nur bei der ersten Einrichtung)
+  if (stand.zustand === 'fehlt') hinweis(
     'Claude Code: Beim ersten Start im Repo dem Ordner vertrauen und die Plugins typescript-7-lsp und csharp-lsp ' +
       'installieren (README „Claude Code: Sprachserver für TypeScript und C#“).',
   )

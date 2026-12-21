@@ -497,3 +497,6 @@ graphify-out/
 
 # Bildschirmfotos des Handbuchs: erzeugt npm run handbuch:bilder (src/bowling.client), die CI fürs Wiki
 docs/handbuch/bilder/
+
+# Beiseite gestelltes node_modules (scripts/einrichten.mjs), solange Sprachserver noch daraus laufen
+.node_modules-alt/

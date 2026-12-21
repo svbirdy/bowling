@@ -28,7 +28,8 @@ Fachbegriffe und Statistik-Definitionen stehen in `docs/handbuch/Begriffe.md`.
 - Client: `npm run pruefen` in `src/bowling.client` (Typen, Oxlint, Vitest; etwa 5 s). Server: `dotnet test
   tests/Bowling.Server.Tests` (etwa 15 s). Beides vor jedem Commit, der Code ändert. `npm run test:a11y` siehe unten.
 - Für wiederkehrende Abläufe gibt es Skills in `.claude/skills`: `neue-seite` (Route oder Statistik-Reiter) und
-  `neuer-endpunkt` (Endpunkt oder DTO). Sie vor solchen Änderungen laden.
+  `neuer-endpunkt` (Endpunkt oder DTO). Sie vor solchen Änderungen laden. `/werkzeuge-aktualisieren` ruft nur der
+  Mensch auf.
 
 ## Datenbank (Migrationen)
 
@@ -61,9 +62,10 @@ Fachbegriffe und Statistik-Definitionen stehen in `docs/handbuch/Begriffe.md`.
   zurück, lädt die Solution noch: erneut fragen. Vor dem Commit trotzdem `dotnet test`.
 - Fehlen `src/bowling.client/node_modules` (TS-Sprachserver, Oxlint-Hook) oder Graphify oder sind die npm-Pakete
   veraltet, sagt das der SessionStart-Hook `.claude/hooks/werkzeuge-pruefen.mjs`. Abhilfe ist immer
-  `node scripts/einrichten.mjs` (README „Erste Schritte“, dort auch, wo welche Werkzeug-Version steht). Sind die
-  npm-Pakete nur veraltet, nicht selbst ausführen: Der Sprachserver der Sitzung sperrt `node_modules`, `npm ci` ließe es
-  halb gelöscht zurück. Den Menschen bitten, Claude Code zu beenden und das Skript im Terminal auszuführen.
+  der Befehl `/werkzeuge-aktualisieren` (Skill, ruft `node scripts/einrichten.mjs` auf; README „Erste Schritte“, dort
+  auch, wo welche Werkzeug-Version steht). Den Menschen bitten, ihn aufzurufen. Nie selbst `npm ci` oder `npm install`
+  im Client, solange Sprachserver laufen: Unter Windows bliebe `node_modules` halb gelöscht zurück; das Skript stellt es
+  stattdessen nach `.node_modules-alt` beiseite.
 - Ändert sich etwas unter `.claude/plugins/<plugin>/`, im selben Commit `version` in dessen `.claude-plugin/plugin.json`
   anheben (sonst behalten andere die alte Kopie im Plugin-Cache). `node scripts/claude-pruefen.mjs` prüft das samt
   Hooks und Skripten (CI: Job „Lint (oxlint)“). `graphify-out/` ist lokal und nie einzuchecken; `graphify` nicht direkt

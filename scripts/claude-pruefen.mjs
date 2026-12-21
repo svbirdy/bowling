@@ -5,6 +5,7 @@
 //   Plugins, die es gibt.
 // - Jede Datei, die ein Hook in settings.json aufruft, gibt es, und alle Skripte in .claude/hooks und scripts sind
 //   gültiges JavaScript (node --check).
+// - Jeder Skill in .claude/skills hat ein SKILL.md mit name (gleich dem Ordner) und description.
 // - Ändert sich etwas an einem Plugin, steigt dessen Version in plugin.json. Claude Code legt Plugins nach Version in
 //   einem Cache ab (~/.claude/plugins/cache/bowling/<plugin>/<version>); ohne neue Version bekämen andere die
 //   Änderung nicht.
@@ -64,6 +65,21 @@ for (const datei of hookDateien) {
   if (!existsSync(path.join(PROJEKT, datei))) funde.push(`settings.json: Hook ruft ${datei} auf, die Datei fehlt`)
 }
 
+// Skills
+const SKILLS = '.claude/skills'
+const skills = existsSync(path.join(PROJEKT, SKILLS)) ? readdirSync(path.join(PROJEKT, SKILLS)) : []
+for (const skill of skills) {
+  const datei = `${SKILLS}/${skill}/SKILL.md`
+  if (!existsSync(path.join(PROJEKT, datei))) {
+    funde.push(`${datei} fehlt`)
+    continue
+  }
+  const kopf = /^---\r?\n([\s\S]*?)\r?\n---/.exec(readFileSync(path.join(PROJEKT, datei), 'utf8'))?.[1] ?? ''
+  const name = /^name:\s*(.+?)\s*$/m.exec(kopf)?.[1]
+  if (name !== skill) funde.push(`${datei}: name im Kopf („${name ?? 'fehlt'}“) muss „${skill}“ heißen`)
+  if (!/^description:\s*\S/m.test(kopf)) funde.push(`${datei}: description im Kopf fehlt`)
+}
+
 // Skripte
 const skripte = ['.claude/hooks', 'scripts'].flatMap((ordner) =>
   readdirSync(path.join(PROJEKT, ordner))
@@ -117,4 +133,4 @@ if (funde.length > 0) {
   console.error(`Einrichtung für Claude Code fehlerhaft:\n${funde.map((f) => `  - ${f}`).join('\n')}`)
   process.exit(1)
 }
-console.log(`Einrichtung für Claude Code in Ordnung (${plugins.size} Plugins, ${hookDateien.length} Hooks, ${skripte.length} Skripte).`)
+console.log(`Einrichtung für Claude Code in Ordnung (${plugins.size} Plugins, ${skills.length} Skills, ${hookDateien.length} Hooks, ${skripte.length} Skripte).`)

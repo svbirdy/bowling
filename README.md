@@ -27,9 +27,14 @@ und bringt nach einem Pull alles auf den Stand des Repos: Was schon passt, über
 zusätzlich den freiwilligen Code-Graphen für Claude (siehe [unten](#claude-code-code-graph-graphify)), `--neu` legt
 `node_modules` ganz neu an.
 
+**Aktualisieren aus Claude Code:** `/werkzeuge-aktualisieren` holt den neuesten Stand von `main` (nur auf `main` ohne
+offene Änderungen, per `git pull --ff-only`), führt das Skript aus, aktualisiert geänderte Plugins und sagt, ob ein
+Neustart von Claude Code nötig ist. `/werkzeuge-aktualisieren graphify` installiert Graphify dazu.
+
 Unter Windows sperren laufende Sprachserver (Claude Code, VS Code) und Vite ihre Dateien in `node_modules`. Müssen dort
-Pakete getauscht werden, bricht das Skript dann ab und nennt die Programme: Claude Code und das VS-Code-Fenster des
-Repos schließen und das Skript in einem eigenen Terminal ausführen.
+Pakete getauscht werden, stellt das Skript `node_modules` nach `.node_modules-alt` beiseite und installiert neu. Die
+laufenden Programme arbeiten bis zu ihrem Neustart mit der alten Kopie; danach Claude Code und VS Code („Developer:
+Reload Window“) neu starten. Die alte Kopie räumt der nächste Lauf weg.
 
 Wo welche Version steht (jeweils nur dort ändern; Dependabot schlägt montags neue Versionen vor, außer für Node, .NET
 SDK und Graphify):
@@ -129,9 +134,9 @@ findet Claude Definitionen und Verweise genau, statt per Textsuche, und sieht Ty
 - Ein zweiter SessionStart-Hook (`.claude/hooks/werkzeuge-pruefen.mjs`) meldet, wenn `src/bowling.client/node_modules`
   fehlt (dann laufen TypeScript-Sprachserver und Oxlint-Hook nicht), nicht zu `package-lock.json` passt (nach einem
   Pull: alte Versionen von TypeScript oder Oxlint) oder Graphify fehlt (siehe unten). Abhilfe jeweils
-  `node scripts/einrichten.mjs`. Ist alles da, bleibt er still.
+  `/werkzeuge-aktualisieren` bzw. `node scripts/einrichten.mjs`. Ist alles da, bleibt er still.
 - Weitere Hilfen für Claude: eine Landkarte des Projekts in `CLAUDE.md`, Checklisten als Skills in `.claude/skills`
-  (`neue-seite`, `neuer-endpunkt`) und Freigaben für Prüfbefehle (`npm run pruefen`, `dotnet test`, `git diff` …) in
+  (`neue-seite`, `neuer-endpunkt`; `werkzeuge-aktualisieren` nur per Aufruf) und Freigaben für Prüfbefehle (`npm run pruefen`, `dotnet test`, `git diff` …) in
   `.claude/settings.json`, damit sie ohne Rückfrage laufen.
 
 **GitHub Actions** prüft bei jedem Push auf `main` und bei Pull Requests: „Tests“ (xUnit, Vitest), „Barrierefreiheit“

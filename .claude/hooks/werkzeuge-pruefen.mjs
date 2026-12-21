@@ -46,22 +46,20 @@ const pakete = nodeModulesPruefen()
 if (pakete.zustand === 'fehlt' || !existsSync(path.join(PROJEKT, 'src', 'bowling.client', 'node_modules', 'typescript', 'bin', 'tsc'))) {
   fuerClaude.push(
     'src/bowling.client/node_modules fehlt: TypeScript-Sprachserver und Oxlint-Hook laufen in dieser Sitzung nicht. ' +
-      'Vor Arbeiten am Client den Menschen fragen, ob `node scripts/einrichten.mjs` laufen soll.',
+      'Vor Arbeiten am Client den Menschen bitten, /werkzeuge-aktualisieren aufzurufen.',
   )
   fuerMenschen.push(
-    'src/bowling.client/node_modules fehlt: Ohne `node scripts/einrichten.mjs` laufen der TypeScript-Sprachserver und ' +
+    'src/bowling.client/node_modules fehlt: Ohne /werkzeuge-aktualisieren (oder node scripts/einrichten.mjs) laufen der TypeScript-Sprachserver und ' +
       'der Oxlint-Hook für Claude nicht.',
   )
 } else if (pakete.zustand === 'veraltet') {
   const was = abweichungKurz(pakete.abweichend) || 'Lockfile unlesbar'
   fuerClaude.push(
     `src/bowling.client/node_modules passt nicht zu package-lock.json (${was}): Sprachserver, Oxlint und Tests laufen ` +
-      'womöglich mit anderen Versionen als die CI. Nicht selbst beheben (der Sprachserver dieser Sitzung sperrt ' +
-      'node_modules): Den Menschen bitten, Claude Code zu beenden, `node scripts/einrichten.mjs` in einem eigenen ' +
-      'Terminal auszuführen und die Sitzung neu zu starten.',
+      'womöglich mit anderen Versionen als die CI. Den Menschen bitten, /werkzeuge-aktualisieren aufzurufen.',
   )
   fuerMenschen.push(
-    `npm-Pakete veraltet (${was}): Claude Code beenden, node scripts/einrichten.mjs ausführen, neu starten.`,
+    `npm-Pakete veraltet (${was}): /werkzeuge-aktualisieren aufrufen.`,
   )
 }
 
