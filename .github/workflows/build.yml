@@ -1,4 +1,4 @@
-# Lint des Frontends und Produktiv-Build wie im Task „Bowling: Produktiv starten“ (Release, React nach publish/wwwroot).
+# Lint des Frontends samt Einrichtung für Claude Code und Produktiv-Build wie im Task „Bowling: Produktiv starten“ (Release, React nach publish/wwwroot).
 name: Build
 
 on:
@@ -24,10 +24,13 @@ jobs:
         working-directory: src/bowling.client
     steps:
       - uses: actions/checkout@v7
+        with:
+          # Für den Vergleich der Plugin-Versionen mit dem Stand vor der Änderung.
+          fetch-depth: 0
 
       - uses: actions/setup-node@v7
         with:
-          node-version: '26'
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: src/bowling.client/package-lock.json
 
@@ -37,6 +40,13 @@ jobs:
       # Warnungen gelten als Fehler (siehe Skript in package.json).
       - name: oxlint
         run: npm run lint
+
+      # Hooks, Plugins und Skripte in .claude und scripts; geänderte Plugins brauchen eine neue Version.
+      - name: Einrichtung für Claude Code
+        working-directory: .
+        run: node scripts/claude-pruefen.mjs --basis "$BASIS"
+        env:
+          BASIS: ${{ github.event.pull_request.base.sha || github.event.before }}
 
   # Pflichtprüfungen in .github/rulesets/main.json = Jobnamen der Workflows, und auf GitHub gilt dieser Regelsatz.
   ruleset:
@@ -48,7 +58,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: '26'
+          node-version-file: .nvmrc
 
       - name: Regelsatz und Workflows vergleichen
         run: node scripts/regelsatz-pruefen.mjs --github
@@ -68,7 +78,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: '26'
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: src/bowling.client/package-lock.json
 

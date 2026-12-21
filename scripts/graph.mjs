@@ -15,7 +15,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
-/** Version, die das Repo erwartet. Beim Anheben README und Installationsbefehl unten mit prüfen. */
+/** Version, die das Repo erwartet (einzige Stelle; scripts/einrichten.mjs installiert genau diese). */
 export const GRAPHIFY_VERSION = '0.9.132'
 
 /** Python 3.13 fest: Für neuere Versionen fehlen teils fertige Pakete von tree-sitter (dann bräuchte es einen C-Compiler). */

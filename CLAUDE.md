@@ -59,8 +59,14 @@ Fachbegriffe und Statistik-Definitionen stehen in `docs/handbuch/Begriffe.md`.
   `.claude/hooks/dotnet-tools.mjs`, führt `dotnet tool restore` aus).
   Auch dort Definitionen, Verweise und Typen über das LSP-Werkzeug statt per Grep. Kommt kurz nach dem Start nichts
   zurück, lädt die Solution noch: erneut fragen. Vor dem Commit trotzdem `dotnet test`.
-- Fehlen `src/bowling.client/node_modules` (TS-Sprachserver, Oxlint-Hook) oder Graphify, sagt das der SessionStart-Hook
-  `.claude/hooks/werkzeuge-pruefen.mjs`. `graphify-out/` ist lokal und nie einzuchecken; `graphify` nicht direkt
+- Fehlen `src/bowling.client/node_modules` (TS-Sprachserver, Oxlint-Hook) oder Graphify oder sind die npm-Pakete
+  veraltet, sagt das der SessionStart-Hook `.claude/hooks/werkzeuge-pruefen.mjs`. Abhilfe ist immer
+  `node scripts/einrichten.mjs` (README „Erste Schritte“, dort auch, wo welche Werkzeug-Version steht). Sind die
+  npm-Pakete nur veraltet, nicht selbst ausführen: Der Sprachserver der Sitzung sperrt `node_modules`, `npm ci` ließe es
+  halb gelöscht zurück. Den Menschen bitten, Claude Code zu beenden und das Skript im Terminal auszuführen.
+- Ändert sich etwas unter `.claude/plugins/<plugin>/`, im selben Commit `version` in dessen `.claude-plugin/plugin.json`
+  anheben (sonst behalten andere die alte Kopie im Plugin-Cache). `node scripts/claude-pruefen.mjs` prüft das samt
+  Hooks und Skripten (CI: Job „Lint (oxlint)“). `graphify-out/` ist lokal und nie einzuchecken; `graphify` nicht direkt
   aufrufen (schreibt ins aktuelle Verzeichnis) und nicht `graphify claude install` ausführen (schreibt eigene Hooks mit
   absoluten Pfaden), sondern `scripts/graph.mjs`.
 

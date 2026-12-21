@@ -12,6 +12,37 @@ erfassen (mit Live-Wertung inkl. Strike/Spare-Bonus und 10. Frame) und Statistik
 | Backend   | ASP.NET Core / .NET 11, EF Core 11 + SQLite (`src/Bowling.Server`) |
 | Tests     | xUnit (`tests/Bowling.Server.Tests`) – Wertungslogik; Vitest (`npm test` in `src/bowling.client`) – Handicap, Quoten, Farbkontraste (beide in GitHub Actions, Workflow „Tests“); Playwright + axe (`npm run test:a11y`) – WCAG 2.2 AA auf allen Seiten, läuft samt Kontrasttest bei jedem Push in GitHub Actions |
 
+## Erste Schritte
+
+Voraussetzungen: [.NET SDK 11](https://dotnet.microsoft.com/download) (ab der Version in `global.json`) und
+[Node.js](https://nodejs.org) (ab der Version in `.nvmrc`). Danach im Repo:
+
+```sh
+node scripts/einrichten.mjs
+```
+
+Das Skript prüft Node und .NET SDK, stellt die dotnet-Tools bereit (`dotnet tool restore`: `dotnet-ef`, C#-Sprachserver
+`csharp-ls`), installiert die npm-Pakete des Clients und Chromium für die Browsertests. Es ist beliebig oft ausführbar
+und bringt nach einem Pull alles auf den Stand des Repos: Was schon passt, überspringt es. `--graphify` installiert
+zusätzlich den freiwilligen Code-Graphen für Claude (siehe [unten](#claude-code-code-graph-graphify)), `--neu` legt
+`node_modules` ganz neu an.
+
+Unter Windows sperren laufende Sprachserver (Claude Code, VS Code) und Vite ihre Dateien in `node_modules`. Müssen dort
+Pakete getauscht werden, bricht das Skript dann ab und nennt die Programme: Claude Code und das VS-Code-Fenster des
+Repos schließen und das Skript in einem eigenen Terminal ausführen.
+
+Wo welche Version steht (jeweils nur dort ändern; Dependabot schlägt montags neue Versionen vor, außer für Node, .NET
+SDK und Graphify):
+
+| Werkzeug | Version in |
+|----------|------------|
+| Node.js (lokal und in der CI) | `.nvmrc` |
+| .NET SDK | `global.json` (Mindestversion, neuere 11er gehen auch), CI: neuestes 11.0.x |
+| `csharp-ls`, `dotnet-ef` | `.config/dotnet-tools.json` |
+| TypeScript (auch Sprachserver), Oxlint, Vite, Playwright … | `src/bowling.client/package.json` und `package-lock.json` |
+| Graphify | `scripts/graph.mjs` (`GRAPHIFY_VERSION`) |
+| Plugins für Claude Code | `.claude/plugins/*/.claude-plugin/plugin.json` (`version`) |
+
 ## Entwickeln in VS Code
 
 `Strg+Umschalt+P` → **Tasks: Run Task**:
@@ -75,9 +106,9 @@ findet Claude Definitionen und Verweise genau, statt per Textsuche, und sieht Ty
 
 - `typescript-7-lsp` startet den Sprachserver von TypeScript 7 (`tsc --lsp --stdio`) aus `src/bowling.client/node_modules`.
   Das offizielle Plugin `typescript-lsp` passt nicht: Es braucht `tsserver.js`, das es in TypeScript 7 nicht mehr gibt.
-  Voraussetzung: `npm install` in `src/bowling.client`.
+  Voraussetzung: `node scripts/einrichten.mjs` (installiert die npm-Pakete).
 - `csharp-lsp` startet [csharp-ls](https://github.com/razzmatazz/csharp-language-server) als lokales dotnet-Tool mit
-  fester Version aus `dotnet-tools.json` und lädt `Bowling.slnx` (Server und Tests). Das offizielle Plugin
+  fester Version aus `.config/dotnet-tools.json` und lädt `Bowling.slnx` (Server und Tests). Das offizielle Plugin
   `csharp-lsp` bräuchte `csharp-ls` global installiert. Das Laden der Solution dauert beim Start einige Sekunden.
   Bereitgestellt wird das Tool von selbst: Ein SessionStart-Hook (`.claude/hooks/dotnet-tools.mjs`) führt zu Beginn
   jeder Sitzung `dotnet tool restore` aus (unter einer Sekunde, wenn alles da ist). Bei Erfolg bleibt er still; schlägt
@@ -86,15 +117,19 @@ findet Claude Definitionen und Verweise genau, statt per Textsuche, und sieht Ty
   Von Hand: `claude plugin install typescript-7-lsp@bowling --scope project` (ebenso `csharp-lsp@bowling`). Meldet das
   „hasn't been added“, einmal eine Sitzung im Repo starten (oder `CLAUDE_CODE_SYNC_PLUGIN_INSTALL=1 claude -p /usage`),
   dann erneut installieren.
-- Nach Änderungen am Plugin: `claude plugin validate .claude/plugins` und `claude plugin marketplace update bowling`.
+- Nach Änderungen an einem Plugin dessen `version` in `.claude-plugin/plugin.json` anheben: Claude Code legt Plugins je
+  Version in einem Cache ab (`~/.claude/plugins/cache/bowling/<plugin>/<version>`), ohne neue Version bliebe bei anderen
+  die alte Kopie. Prüfen: `claude plugin validate .claude/plugins`, übernehmen: `claude plugin marketplace update bowling`.
+  `node scripts/claude-pruefen.mjs` prüft Hooks, Plugins und Skripte samt der Version (in der CI im Job „Lint (oxlint)“).
 - Lint-Warnungen kennt der Sprachserver nicht. Dafür steht in `.claude/settings.json` ein Hook: Nach jeder Änderung von
   Claude an einer Datei unter `src/bowling.client` läuft Oxlint auf diese eine Datei (`.claude/hooks/oxlint-datei.mjs`,
   dieselben Regeln wie `npm run lint`). Funde bekommt Claude sofort zurück. Ansehen lässt er sich in Claude Code über
   `/hooks`. Wer ihn für sich nicht will, setzt `"disableAllHooks": true` in `.claude/settings.local.json` (schaltet alle
   Hooks ab).
 - Ein zweiter SessionStart-Hook (`.claude/hooks/werkzeuge-pruefen.mjs`) meldet, wenn `src/bowling.client/node_modules`
-  fehlt (dann laufen TypeScript-Sprachserver und Oxlint-Hook nicht) oder Graphify (siehe unten). Ist alles da, bleibt
-  er still.
+  fehlt (dann laufen TypeScript-Sprachserver und Oxlint-Hook nicht), nicht zu `package-lock.json` passt (nach einem
+  Pull: alte Versionen von TypeScript oder Oxlint) oder Graphify fehlt (siehe unten). Abhilfe jeweils
+  `node scripts/einrichten.mjs`. Ist alles da, bleibt er still.
 - Weitere Hilfen für Claude: eine Landkarte des Projekts in `CLAUDE.md`, Checklisten als Skills in `.claude/skills`
   (`neue-seite`, `neuer-endpunkt`) und Freigaben für Prüfbefehle (`npm run pruefen`, `dotnet test`, `git diff` …) in
   `.claude/settings.json`, damit sie ohne Rückfrage laufen.
@@ -106,7 +141,8 @@ Diese sieben Jobs sind Pflichtprüfungen des Regelsatzes „main schützen“ (`
 `main` nur per Pull Request mit grüner CI, kein Force-Push; Admins dürfen umgehen. Nach Änderungen an der Datei oder
 an Jobnamen `scripts/regelsatz-anwenden.ps1` ausführen (`-Pruefen` vergleicht nur). Der Job „Regelsatz (Jobnamen)“
 (`scripts/regelsatz-pruefen.mjs`) prüft, dass Datei und Jobnamen übereinstimmen und auf GitHub derselbe Regelsatz gilt.
-Neue Versionen der Actions schlägt Dependabot montags als Pull Request vor (`.github/dependabot.yml`).
+Neue Versionen der Actions, der npm-Pakete des Clients und der NuGet-Pakete samt dotnet-Tools schlägt Dependabot
+montags als Pull Request vor (`.github/dependabot.yml`, je Bereich einer).
 
 ### Claude Code: Code-Graph (Graphify)
 
@@ -116,10 +152,10 @@ Importe; lokal per Tree-sitter, ohne Sprachmodell, ohne API-Schlüssel). Damit f
 bisher mit Sprachserver und Textsuche.
 
 - Installieren (kein eigenes Python nötig, uv lädt es selbst): unter Windows `winget install astral-sh.uv`, unter Linux
-  und macOS `curl -LsSf https://astral.sh/uv/install.sh | sh`; danach überall
-  `uv tool install --python 3.13 --reinstall graphifyy==0.9.132` (dieselbe Zeile hebt die Version an). Python 3.13 steht
-  fest, weil es für neuere Versionen teils noch keine fertigen Pakete von tree-sitter gibt. Die erwartete Version steht
-  in `scripts/graph.mjs` (`GRAPHIFY_VERSION`).
+  und macOS `curl -LsSf https://astral.sh/uv/install.sh | sh`; danach in einem neuen Terminal
+  `node scripts/einrichten.mjs --graphify`. Die Version steht nur in `scripts/graph.mjs` (`GRAPHIFY_VERSION`, dort auch
+  der Befehl für uv). Ist Graphify installiert, hebt `node scripts/einrichten.mjs` es auf diese Version an. Python 3.13
+  steht fest, weil es für neuere Versionen teils noch keine fertigen Pakete von tree-sitter gibt.
 - Aufruf: `node scripts/graph.mjs <befehl>`, z. B. `affected "BowlingScorer.Score"`, `callers formatNumber`,
   `importers src/bowling.client/src/lib/api.ts`, `god-nodes`. Das Skript baut den Graphen beim ersten Mal (wenige
   Sekunden) und aktualisiert ihn, sobald sich Dateien geändert haben. Was nicht hinein soll: `.graphifyignore`.
@@ -189,7 +225,7 @@ Migrationen angelegt wurden, übernimmt der Server beim ersten Start von selbst.
 ### Datenmodell ändern (Migrationen)
 
 Jede Änderung am Datenmodell (`BowlingDbContext`, Entitäten) braucht eine Migration. Das Werkzeug `dotnet-ef` steht
-im Tool-Manifest (`dotnet-tools.json`, einmalig `dotnet tool restore`):
+im Tool-Manifest (`.config/dotnet-tools.json`, bereitgestellt von `node scripts/einrichten.mjs`):
 
 ```sh
 dotnet ef migrations add <Name> --project src/Bowling.Server --output-dir Data/Migrations

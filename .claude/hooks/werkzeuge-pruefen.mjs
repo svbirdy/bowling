@@ -1,6 +1,7 @@
 // SessionStart-Hook für Claude Code (eingetragen in .claude/settings.json):
-// Prüft die Werkzeuge, die nicht über dotnet-tools.json kommen (dafür: dotnet-tools.mjs):
-// - src/bowling.client/node_modules: ohne sie laufen weder der TypeScript-Sprachserver noch der Oxlint-Hook.
+// Prüft die Werkzeuge, die nicht über .config/dotnet-tools.json kommen (dafür: dotnet-tools.mjs):
+// - src/bowling.client/node_modules: ohne sie laufen weder der TypeScript-Sprachserver noch der Oxlint-Hook; passen sie
+//   nicht zu package-lock.json (nach einem Pull), laufen beide mit alten Versionen.
 // - Graphify (freiwillig, Code-Graph über scripts/graph.mjs): fehlt es oder passt die Version nicht.
 // Ist alles da, bleibt der Hook still. Sonst bekommt Claude eine Zeile Kontext (additionalContext) und der Mensch einen
 // Hinweis (systemMessage). Der Hinweis auf Graphify kommt höchstens alle 7 Tage je Klon (Merker im Git-Verzeichnis);
@@ -8,7 +9,8 @@
 import { spawnSync } from 'node:child_process'
 import { existsSync, statSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { GRAPHIFY_INSTALLIEREN, GRAPHIFY_VERSION, PROJEKT, UV_INSTALLIEREN, graphifyFinden } from '../../scripts/graph.mjs'
+import { abweichungKurz, nodeModulesPruefen } from '../../scripts/einrichten.mjs'
+import { GRAPHIFY_VERSION, PROJEKT, UV_INSTALLIEREN, graphifyFinden } from '../../scripts/graph.mjs'
 
 const WOCHE = 7 * 24 * 60 * 60 * 1000
 
@@ -40,14 +42,26 @@ function uvVorhanden() {
 const fuerClaude = []
 const fuerMenschen = []
 
-if (!existsSync(path.join(PROJEKT, 'src', 'bowling.client', 'node_modules', 'typescript', 'bin', 'tsc'))) {
+const pakete = nodeModulesPruefen()
+if (pakete.zustand === 'fehlt' || !existsSync(path.join(PROJEKT, 'src', 'bowling.client', 'node_modules', 'typescript', 'bin', 'tsc'))) {
   fuerClaude.push(
     'src/bowling.client/node_modules fehlt: TypeScript-Sprachserver und Oxlint-Hook laufen in dieser Sitzung nicht. ' +
-      'Vor Arbeiten am Client den Menschen fragen, ob `npm ci` in src/bowling.client laufen soll.',
+      'Vor Arbeiten am Client den Menschen fragen, ob `node scripts/einrichten.mjs` laufen soll.',
   )
   fuerMenschen.push(
-    'src/bowling.client/node_modules fehlt: Ohne `npm ci` in src/bowling.client laufen der TypeScript-Sprachserver und ' +
+    'src/bowling.client/node_modules fehlt: Ohne `node scripts/einrichten.mjs` laufen der TypeScript-Sprachserver und ' +
       'der Oxlint-Hook für Claude nicht.',
+  )
+} else if (pakete.zustand === 'veraltet') {
+  const was = abweichungKurz(pakete.abweichend) || 'Lockfile unlesbar'
+  fuerClaude.push(
+    `src/bowling.client/node_modules passt nicht zu package-lock.json (${was}): Sprachserver, Oxlint und Tests laufen ` +
+      'womöglich mit anderen Versionen als die CI. Nicht selbst beheben (der Sprachserver dieser Sitzung sperrt ' +
+      'node_modules): Den Menschen bitten, Claude Code zu beenden, `node scripts/einrichten.mjs` in einem eigenen ' +
+      'Terminal auszuführen und die Sitzung neu zu starten.',
+  )
+  fuerMenschen.push(
+    `npm-Pakete veraltet (${was}): Claude Code beenden, node scripts/einrichten.mjs ausführen, neu starten.`,
   )
 }
 
@@ -58,7 +72,9 @@ if (!graphify) {
       'das LSP-Werkzeug (findReferences, incomingCalls) und Grep ermitteln.',
   )
   if (graphifyHinweisFaellig()) {
-    const schritte = uvVorhanden() ? GRAPHIFY_INSTALLIEREN : `${UV_INSTALLIEREN}, dann ${GRAPHIFY_INSTALLIEREN}`
+    const schritte = uvVorhanden()
+      ? 'node scripts/einrichten.mjs --graphify'
+      : `${UV_INSTALLIEREN}, dann in einem neuen Terminal node scripts/einrichten.mjs --graphify`
     fuerMenschen.push(
       `Freiwillig: Mit Graphify (Code-Graph) findet Claude die Folgen einer Änderung schneller. Installieren: ` +
         `${schritte} (README „Claude Code: Code-Graph (Graphify)“). Dieser Hinweis kommt höchstens wöchentlich; ` +
@@ -67,7 +83,7 @@ if (!graphify) {
   }
 } else if (graphify.version !== GRAPHIFY_VERSION && graphifyHinweisFaellig()) {
   fuerMenschen.push(
-    `Graphify ${graphify.version} ist installiert, das Repo erwartet ${GRAPHIFY_VERSION}: ${GRAPHIFY_INSTALLIEREN}`,
+    `Graphify ${graphify.version} ist installiert, das Repo erwartet ${GRAPHIFY_VERSION}: node scripts/einrichten.mjs`,
   )
 }
 
