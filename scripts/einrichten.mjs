@@ -5,6 +5,12 @@
 //   node scripts/einrichten.mjs              # Pflicht: Node, .NET SDK, dotnet-Tools, npm-Pakete, Chromium für Playwright
 //   node scripts/einrichten.mjs --graphify   # zusätzlich Graphify installieren (Code-Graph, freiwillig, braucht uv)
 //   node scripts/einrichten.mjs --neu        # node_modules ganz neu (npm ci), auch wenn es zum Lockfile passt
+//   node scripts/einrichten.mjs --system     # zusätzlich .NET SDK per winget auf den neuesten Patch (Windows)
+//
+// Programme außerhalb des Repos (Node, .NET SDK, Claude Code): Das Repo verlangt nur Mindestversionen. Unter Windows
+// meldet das Skript, welche Updates winget bzw. npm dafür anbietet (Sicherheitspatches kommen nicht über das Repo).
+// Mit --system installiert es das .NET SDK selbst (neue Versionen liegen neben der alten). Node und Claude Code laufen
+// während des Skripts selbst; für sie nennt es den Befehl für ein Terminal, nachdem Claude Code beendet ist.
 //
 // npm-Pakete: Fehlt node_modules, läuft npm ci; ist es veraltet, npm install (tauscht nur, was abweicht). Laufen unter
 // Windows Programme aus node_modules (Sprachserver von Claude Code oder VS Code, Vite), sperren sie ihre Dateien, und
@@ -97,6 +103,30 @@ function sperrendeProzesse() {
     .map((p) => `${p.Name} (PID ${p.ProcessId})`)
 }
 
+const WINGET_JA = ['--source', 'winget', '--accept-source-agreements', '--accept-package-agreements', '--disable-interactivity']
+
+/**
+ * Verfügbares Update eines mit winget installierten Pakets. Liest die Zeile mit der Paket-ID samt installierter und
+ * verfügbarer Version, unabhängig von der Sprache von Windows.
+ * @returns {{ ist: string, neu: string } | undefined}
+ */
+export function wingetUpdate(paket) {
+  const liste = ausgabe('winget', ['list', '--id', paket, '--exact', '--upgrade-available', ...WINGET_JA.filter((a) => a !== '--accept-package-agreements')])
+  const treffer = new RegExp(`${paket.replaceAll('.', '\\.')}\\s+(\\d\\S*)\\s+(\\d\\S*)`).exec(liste ?? '')
+  return treffer ? { ist: treffer[1], neu: treffer[2] } : undefined
+}
+
+/** Verfügbares Update von Claude Code, wenn es über npm global installiert ist. */
+function claudeUpdate() {
+  const lauf = spawnSync('npm outdated -g @anthropic-ai/claude-code --json', { encoding: 'utf8', shell: true, windowsHide: true })
+  try {
+    const eintrag = JSON.parse(lauf.stdout || '{}')['@anthropic-ai/claude-code']
+    return eintrag && eintrag.current !== eintrag.latest ? { ist: eintrag.current, neu: eintrag.latest } : undefined
+  } catch {
+    return undefined
+  }
+}
+
 /** Ablage für node_modules, das wegen laufender Programme nicht gelöscht werden kann (in .gitignore). */
 const ALT = path.join(PROJEKT, '.node_modules-alt')
 
@@ -187,6 +217,12 @@ function hauptprogramm(argumente) {
     schritt('dotnet tool restore')
     if (ausfuehren('dotnet', ['tool', 'restore'])) ok('dotnet-Tools aus .config/dotnet-tools.json')
     else fehlgeschlagen('dotnet tool restore ist fehlgeschlagen')
+
+    // NuGet-Pakete von Server und Tests nach packages.lock.json; sonst kämen sie erst beim nächsten Build, und der
+    // C#-Sprachserver könnte neue Pakete bis dahin nicht auflösen.
+    schritt('dotnet restore')
+    if (ausfuehren('dotnet', ['restore', 'Bowling.slnx', '--verbosity', 'quiet'])) ok('NuGet-Pakete von Server und Tests')
+    else fehlgeschlagen('dotnet restore ist fehlgeschlagen (passt packages.lock.json zum Projekt?)')
   }
 
   // 4. npm-Pakete (darin auch TypeScript-Sprachserver und Oxlint)
@@ -261,6 +297,37 @@ function hauptprogramm(argumente) {
     'Claude Code: Beim ersten Start im Repo dem Ordner vertrauen und die Plugins typescript-7-lsp und csharp-lsp ' +
       'installieren (README „Claude Code: Sprachserver für TypeScript und C#“).',
   )
+
+  // 8. Programme außerhalb des Repos
+  if (WINDOWS && ausgabe('winget', ['--version'])) {
+    schritt('Updates für Node, .NET SDK und Claude Code suchen')
+    const sdkPaket = `Microsoft.DotNet.SDK.${sdkSoll.split('.')[0]}`
+    const sdkNeu = wingetUpdate(sdkPaket)
+    if (sdkNeu && argumente.includes('--system')) {
+      schritt(`.NET SDK ${sdkNeu.ist} → ${sdkNeu.neu}`)
+      const lauf = ausfuehren('winget', ['upgrade', '--id', sdkPaket, '--exact', '--silent', ...WINGET_JA])
+      if (lauf) ok(`.NET SDK ${sdkNeu.neu} installiert (laufende dotnet-Prozesse nutzen bis zum Neustart das alte)`)
+      else fehlgeschlagen(`.NET SDK ließ sich nicht aktualisieren: winget upgrade --id ${sdkPaket} --exact`)
+    } else if (sdkNeu) {
+      hinweis(`.NET SDK ${sdkNeu.ist} → ${sdkNeu.neu} verfügbar: /werkzeuge-aktualisieren system`)
+    }
+    let nodeNeu
+    for (const paket of ['OpenJS.NodeJS.LTS', 'OpenJS.NodeJS']) {
+      const neu = wingetUpdate(paket)
+      nodeNeu ??= neu
+      if (neu) {
+        hinweis(
+          `Node ${neu.ist} → ${neu.neu} verfügbar: Claude Code und VS Code beenden, dann im Terminal ` +
+            `winget upgrade --id ${paket} --exact`,
+        )
+      }
+    }
+    const claude = claudeUpdate()
+    if (claude) hinweis(`Claude Code ${claude.ist} → ${claude.neu} verfügbar: Claude Code beenden, dann im Terminal claude update`)
+    if (!sdkNeu && !nodeNeu && !claude) ok('Node, .NET SDK und Claude Code ohne verfügbare Updates')
+  } else if (argumente.includes('--system')) {
+    hinweis('Node, .NET SDK und Claude Code bitte über den Paketmanager des Systems aktualisieren (winget gibt es nur unter Windows)')
+  }
 
   console.log(`\nEinrichtung ${fehler ? 'unvollständig' : 'abgeschlossen'}:\n${ergebnisse.join('\n')}`)
   return fehler ? 1 : 0

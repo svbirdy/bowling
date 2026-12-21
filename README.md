@@ -22,14 +22,20 @@ node scripts/einrichten.mjs
 ```
 
 Das Skript prüft Node und .NET SDK, stellt die dotnet-Tools bereit (`dotnet tool restore`: `dotnet-ef`, C#-Sprachserver
-`csharp-ls`), installiert die npm-Pakete des Clients und Chromium für die Browsertests. Es ist beliebig oft ausführbar
+`csharp-ls`), holt die NuGet-Pakete von Server und Tests (`dotnet restore`), installiert die npm-Pakete des Clients und
+Chromium für die Browsertests. Unter Windows meldet es außerdem, welche Updates winget bzw. npm für Node, .NET SDK und
+Claude Code anbietet (das Repo verlangt nur Mindestversionen, Sicherheitspatches dafür kommen nicht über das Repo);
+`--system` installiert das .NET SDK-Update gleich mit. Es ist beliebig oft ausführbar
 und bringt nach einem Pull alles auf den Stand des Repos: Was schon passt, überspringt es. `--graphify` installiert
 zusätzlich den freiwilligen Code-Graphen für Claude (siehe [unten](#claude-code-code-graph-graphify)), `--neu` legt
 `node_modules` ganz neu an.
 
-**Aktualisieren aus Claude Code:** `/werkzeuge-aktualisieren` holt den neuesten Stand von `main` (nur auf `main` ohne
-offene Änderungen, per `git pull --ff-only`), führt das Skript aus, aktualisiert geänderte Plugins und sagt, ob ein
-Neustart von Claude Code nötig ist. `/werkzeuge-aktualisieren graphify` installiert Graphify dazu.
+**Aktualisieren aus Claude Code:** `/werkzeuge-aktualisieren` bringt den Rechner auf den Stand von `main`, das Dependabot
+aktuell hält ([Abhängigkeiten aktuell halten](#abhängigkeiten-aktuell-halten)): Pull (nur auf `main` ohne offene
+Änderungen, `git pull --ff-only`), das Skript, geänderte Plugins, offene Updates von Dependabot, die auf einen Menschen
+warten, und ob ein Neustart von Claude Code nötig ist. Neuere Versionen als `main` holt es bewusst nicht: Die kämen
+ungeprüft. `/werkzeuge-aktualisieren system` installiert dazu das .NET SDK-Update, `/werkzeuge-aktualisieren graphify`
+Graphify.
 
 Unter Windows sperren laufende Sprachserver (Claude Code, VS Code) und Vite ihre Dateien in `node_modules`. Müssen dort
 Pakete getauscht werden, stellt das Skript `node_modules` nach `.node_modules-alt` beiseite und installiert neu. Die
