@@ -492,5 +492,8 @@ artifacts/
 /data/
 node_modules/
 
+# Code-Graph von Graphify (scripts/graph.mjs): lokal erzeugt, enthält absolute Pfade und Zeitstempel
+graphify-out/
+
 # Bildschirmfotos des Handbuchs: erzeugt npm run handbuch:bilder (src/bowling.client), die CI fürs Wiki
 docs/handbuch/bilder/

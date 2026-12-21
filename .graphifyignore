@@ -1,0 +1,6 @@
+# Was Graphify nicht einliest (Syntax wie .gitignore; alles aus .gitignore fehlt ohnehin). Siehe scripts/graph.mjs.
+# Erzeugt oder reine Daten: nur Rauschen im Graphen. api-schema.d.ts bleibt drin, types.ts importiert daraus.
+src/bowling.client/package-lock.json
+src/bowling.client/openapi.json
+src/Bowling.Server/Data/Migrations/*.Designer.cs
+src/Bowling.Server/Data/Migrations/BowlingDbContextModelSnapshot.cs

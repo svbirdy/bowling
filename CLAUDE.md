@@ -36,8 +36,19 @@ Fachbegriffe und Statistik-Definitionen stehen in `docs/handbuch/Begriffe.md`.
   Performance-Regeln: Skill `neuer-endpunkt`, Schritt 5). `EnsureSchemaAsync` nicht erweitern: Es übernimmt nur alte
   Datenbanken von vor den Migrationen. `SchemaMigrationTests` prüft, dass Modell und Migrationen übereinstimmen.
 
-## Code verstehen (LSP)
+## Code verstehen (LSP, Code-Graph, Grep)
 
+- Welches Werkzeug wofür:
+  - **LSP-Werkzeug**: Definition, Verweise, Typ, Aufrufer eines bekannten Symbols (`workspaceSymbol`,
+    `findReferences`, `hover`, `incomingCalls`). Genauer als alles andere, endet aber an der Sprachgrenze.
+  - **Code-Graph** `node scripts/graph.mjs <befehl>` (Graphify, freiwillig installiert): Folgen einer Änderung über
+    Dateien und Tests hinweg (`affected X`, `tests X`, `importers DATEI`), Einstieg in einen Bereich (`explain X`,
+    `god-nodes`), Importzyklen (`cycles`). Hält den Graphen selbst aktuell (nur Code, kein LLM). Mit Bezeichnern fragen,
+    nicht mit Sätzen: `query` sucht nur Wörter. Gleichnamiges in C# und TS als `DATEI::Symbol`. Zwischen Server und
+    Client gibt es im Graphen keine Kante: DTOs heißen in `Contracts.cs` und `api-schema.d.ts` gleich. Meldet der
+    SessionStart-Hook, dass Graphify fehlt, LSP und Grep nehmen.
+  - **Grep**: wörtlicher Text (deutsche Beschriftungen, CSS-Variablen, Handbuch, Konfiguration). Sucht Grep nach einem
+    Bezeichner, meldet ein Hook (`.claude/hooks/suche-lenken.mjs`) danach die besseren Wege.
 - Für TypeScript läuft der Sprachserver von TypeScript 7 über das Plugin im Repo (`.claude/plugins/typescript-7-lsp`,
   README „Claude Code: Sprachserver für TypeScript“). Definitionen, Verweise und Typen über das LSP-Werkzeug
   nachschlagen statt per Grep, und Typen aus `api-schema.d.ts` per Hover statt die Datei zu lesen.
@@ -48,6 +59,10 @@ Fachbegriffe und Statistik-Definitionen stehen in `docs/handbuch/Begriffe.md`.
   `.claude/hooks/dotnet-tools.mjs`, führt `dotnet tool restore` aus).
   Auch dort Definitionen, Verweise und Typen über das LSP-Werkzeug statt per Grep. Kommt kurz nach dem Start nichts
   zurück, lädt die Solution noch: erneut fragen. Vor dem Commit trotzdem `dotnet test`.
+- Fehlen `src/bowling.client/node_modules` (TS-Sprachserver, Oxlint-Hook) oder Graphify, sagt das der SessionStart-Hook
+  `.claude/hooks/werkzeuge-pruefen.mjs`. `graphify-out/` ist lokal und nie einzuchecken; `graphify` nicht direkt
+  aufrufen (schreibt ins aktuelle Verzeichnis) und nicht `graphify claude install` ausführen (schreibt eigene Hooks mit
+  absoluten Pfaden), sondern `scripts/graph.mjs`.
 
 ## Barrierefreiheit (WCAG 2.2 AA)
 

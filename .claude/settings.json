@@ -15,7 +15,8 @@
       "Bash(git status *)",
       "Bash(git diff *)",
       "Bash(git log *)",
-      "Bash(git show *)"
+      "Bash(git show *)",
+      "Bash(node scripts/graph.mjs *)"
     ]
   },
   "extraKnownMarketplaces": {
@@ -40,6 +41,13 @@
             "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/dotnet-tools.mjs"],
             "timeout": 120,
             "statusMessage": "dotnet-Tools bereitstellen"
+          },
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/werkzeuge-pruefen.mjs"],
+            "timeout": 30,
+            "statusMessage": "node_modules und Graphify prüfen"
           }
         ]
       }
@@ -54,6 +62,17 @@
             "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/oxlint-datei.mjs"],
             "timeout": 30,
             "statusMessage": "Oxlint prüft die Datei"
+          }
+        ]
+      },
+      {
+        "matcher": "Grep",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PROJECT_DIR}/.claude/hooks/suche-lenken.mjs"],
+            "timeout": 10
           }
         ]
       }

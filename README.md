@@ -92,6 +92,9 @@ findet Claude Definitionen und Verweise genau, statt per Textsuche, und sieht Ty
   dieselben Regeln wie `npm run lint`). Funde bekommt Claude sofort zurück. Ansehen lässt er sich in Claude Code über
   `/hooks`. Wer ihn für sich nicht will, setzt `"disableAllHooks": true` in `.claude/settings.local.json` (schaltet alle
   Hooks ab).
+- Ein zweiter SessionStart-Hook (`.claude/hooks/werkzeuge-pruefen.mjs`) meldet, wenn `src/bowling.client/node_modules`
+  fehlt (dann laufen TypeScript-Sprachserver und Oxlint-Hook nicht) oder Graphify (siehe unten). Ist alles da, bleibt
+  er still.
 - Weitere Hilfen für Claude: eine Landkarte des Projekts in `CLAUDE.md`, Checklisten als Skills in `.claude/skills`
   (`neue-seite`, `neuer-endpunkt`) und Freigaben für Prüfbefehle (`npm run pruefen`, `dotnet test`, `git diff` …) in
   `.claude/settings.json`, damit sie ohne Rückfrage laufen.
@@ -104,6 +107,29 @@ Diese sieben Jobs sind Pflichtprüfungen des Regelsatzes „main schützen“ (`
 an Jobnamen `scripts/regelsatz-anwenden.ps1` ausführen (`-Pruefen` vergleicht nur). Der Job „Regelsatz (Jobnamen)“
 (`scripts/regelsatz-pruefen.mjs`) prüft, dass Datei und Jobnamen übereinstimmen und auf GitHub derselbe Regelsatz gilt.
 Neue Versionen der Actions schlägt Dependabot montags als Pull Request vor (`.github/dependabot.yml`).
+
+### Claude Code: Code-Graph (Graphify)
+
+Freiwillig: [Graphify](https://github.com/Graphify-Labs/graphify) baut aus dem Code einen Graphen (Aufrufe, Verweise,
+Importe; lokal per Tree-sitter, ohne Sprachmodell, ohne API-Schlüssel). Damit findet Claude die Folgen einer Änderung
+über Dateien und Tests hinweg, was die Sprachserver nur Schritt für Schritt können. Ohne Graphify arbeitet Claude wie
+bisher mit Sprachserver und Textsuche.
+
+- Installieren (kein eigenes Python nötig, uv lädt es selbst): unter Windows `winget install astral-sh.uv`, unter Linux
+  und macOS `curl -LsSf https://astral.sh/uv/install.sh | sh`; danach überall
+  `uv tool install --python 3.13 --reinstall graphifyy==0.9.132` (dieselbe Zeile hebt die Version an). Python 3.13 steht
+  fest, weil es für neuere Versionen teils noch keine fertigen Pakete von tree-sitter gibt. Die erwartete Version steht
+  in `scripts/graph.mjs` (`GRAPHIFY_VERSION`).
+- Aufruf: `node scripts/graph.mjs <befehl>`, z. B. `affected "BowlingScorer.Score"`, `callers formatNumber`,
+  `importers src/bowling.client/src/lib/api.ts`, `god-nodes`. Das Skript baut den Graphen beim ersten Mal (wenige
+  Sekunden) und aktualisiert ihn, sobald sich Dateien geändert haben. Was nicht hinein soll: `.graphifyignore`.
+- `graphify-out/` wird nicht eingecheckt (`.gitignore`): Es ist in Sekunden neu gebaut, ändert sich mit jedem Commit
+  und enthält absolute Pfade und Zeitstempel. Nicht `graphify claude install` ausführen: Das schreibt eigene Hooks mit
+  absoluten Pfaden in `.claude/settings.json` und lenkt pauschal zum Graphen statt zum Sprachserver.
+- Fehlt Graphify, weist der SessionStart-Hook höchstens einmal pro Woche darauf hin (abschalten:
+  Umgebungsvariable `BOWLING_GRAPHIFY_HINWEIS=aus`).
+- Ein weiterer Hook (`.claude/hooks/suche-lenken.mjs`) gibt Claude nach einer Textsuche nach einem Bezeichner
+  (`formatNumber`, `BowlingScorer.Score`) einen Hinweis auf Sprachserver und Code-Graph, höchstens dreimal pro Sitzung.
 
 ## Anwenderhandbuch
 
