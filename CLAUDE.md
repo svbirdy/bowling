@@ -29,7 +29,7 @@ Fachbegriffe und Statistik-Definitionen stehen in `docs/handbuch/Begriffe.md`.
   tests/Bowling.Server.Tests` (etwa 15 s). Beides vor jedem Commit, der Code ändert. `npm run test:a11y` siehe unten.
 - Für wiederkehrende Abläufe gibt es Skills in `.claude/skills`: `neue-seite` (Route oder Statistik-Reiter) und
   `neuer-endpunkt` (Endpunkt oder DTO). Sie vor solchen Änderungen laden. `/werkzeuge-aktualisieren` ruft nur der
-  Mensch auf.
+  Mensch auf (Wartungsblick etwa wöchentlich; nach einem Pull ziehen die Git-Hooks die Werkzeuge selbst nach).
 
 ## Abhängigkeiten
 

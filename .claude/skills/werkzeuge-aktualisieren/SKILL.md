@@ -1,16 +1,35 @@
 ---
 name: werkzeuge-aktualisieren
-description: Bringt den lokalen Rechner auf den Stand von main, das Dependabot aktuell hält - Pull, dotnet-Tools (C#-Sprachserver), NuGet- und npm-Pakete (TypeScript-Sprachserver, Oxlint), Chromium für Playwright, Graphify, Plugins für Claude Code - und meldet Updates für Node, .NET SDK und Claude Code. Hebt selbst keine Versionen an. Argumente "system" (installiert das .NET SDK-Update per winget) und "graphify" (installiert Graphify dazu).
+description: Wartungsblick für den eigenen Rechner, etwa einmal pro Woche - nicht nach jedem Pull (den Stand von main ziehen die Git-Hooks in .githooks von selbst nach). Meldet Updates für Node, .NET SDK und Claude Code (installiert mit "system" das .NET SDK), offene Pull Requests von Dependabot, die auf einen Menschen warten, aktualisiert geänderte Plugins für Claude Code und sagt, ob ein Neustart nötig ist. Holt dabei auch main und zieht die Werkzeuge nach. Mit "graphify" installiert es Graphify.
 disable-model-invocation: true
 ---
 
 # Werkzeuge aktualisieren
 
-Bringt diesen Rechner auf den Stand von `main`. Aktuell hält `main` Dependabot (README „Abhängigkeiten aktuell
-halten“): mit Wartezeit, Lockfiles und allen Pflichtprüfungen. Dieser Befehl holt deshalb nie selbst neuere Versionen
-aus dem Netz und ändert keine Lockfiles; sonst liefe der Rechner mit ungeprüften Versionen und anders als die CI.
-Ausnahme sind Programme außerhalb des Repos (Node, .NET SDK, Claude Code): Für sie meldet er Sicherheits- und
-Patch-Updates und installiert mit `system` das .NET SDK.
+## Wofür
+
+Ein **Wartungsblick** auf den eigenen Rechner, etwa einmal pro Woche oder wenn etwas klemmt. Er erledigt, was ein
+`git pull` nicht kann:
+
+- **Programme außerhalb des Repos:** meldet Updates für Node, .NET SDK und Claude Code (Sicherheitspatches dafür kommen
+  nicht über das Repo, es verlangt nur Mindestversionen); `system` installiert das .NET SDK-Update.
+- **Dependabot:** listet offene Pull Requests, die auf einen Menschen warten (Major-Updates, openapi-typesafe,
+  fehlgeschlagene Prüfungen).
+- **Plugins für Claude Code:** aktualisiert sie, wenn sie sich geändert haben.
+- **Neustart:** sagt, ob Claude Code, VS Code oder laufende Server neu starten müssen.
+
+Nebenbei holt er `main` und zieht die Werkzeuge nach. Das ist eine Sicherheitsleine für Klone ohne eingeschaltete
+Git-Hooks oder nach einem gescheiterten Lauf.
+
+## Wann nicht
+
+- **Nach jedem Pull:** Den Stand von `main` ziehen die Git-Hooks in `.githooks` (`scripts/nach-git.mjs`) von selbst
+  nach, sobald sich Lockfiles oder Versionsdateien ändern.
+- **Um neuere Versionen als main zu holen:** Das tut der Befehl bewusst nie und ändert auch keine Lockfiles. Neue
+  Versionen kommen über Dependabot mit Wartezeit, Lockfiles und allen Pflichtprüfungen (README „Abhängigkeiten aktuell
+  halten“); lokal geholte wären ungeprüft und anders als in der CI.
+- **Zum Einrichten eines frischen Klons:** Dafür `node scripts/einrichten.mjs` im Terminal (README „Erste Schritte“);
+  das schaltet auch die Git-Hooks ein.
 
 Argumente: `$ARGUMENTS`
 

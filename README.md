@@ -36,13 +36,13 @@ und `git config --unset core.hooksPath`; einmalig: Umgebungsvariable `BOWLING_EI
 zusätzlich den freiwilligen Code-Graphen für Claude (siehe [unten](#claude-code-code-graph-graphify)), `--neu` legt
 `node_modules` ganz neu an.
 
-**Aktualisieren aus Claude Code** (freiwillig, der Pull allein reicht): `/werkzeuge-aktualisieren` bringt den Rechner
-auf den Stand von `main`, das Dependabot
-aktuell hält ([Abhängigkeiten aktuell halten](#abhängigkeiten-aktuell-halten)): Pull (nur auf `main` ohne offene
-Änderungen, `git pull --ff-only`), das Skript, geänderte Plugins, offene Updates von Dependabot, die auf einen Menschen
-warten, und ob ein Neustart von Claude Code nötig ist. Neuere Versionen als `main` holt es bewusst nicht: Die kämen
-ungeprüft. `/werkzeuge-aktualisieren system` installiert dazu das .NET SDK-Update, `/werkzeuge-aktualisieren graphify`
-Graphify.
+**Wartungsblick in Claude Code:** `/werkzeuge-aktualisieren`, etwa einmal pro Woche, nicht nach jedem Pull (das
+erledigen die Git-Hooks). Er meldet, was ein Pull nicht abdeckt: Updates für Node, .NET SDK und Claude Code
+(`/werkzeuge-aktualisieren system` installiert das .NET SDK-Update), offene Pull Requests von Dependabot, die auf einen
+Menschen warten, geänderte Plugins für Claude Code und ob ein Neustart nötig ist. Nebenbei holt er `main` (nur auf
+`main` ohne offene Änderungen) und zieht die Werkzeuge nach. Neuere Versionen als `main` holt er bewusst nicht: Die
+kämen ungeprüft ([Abhängigkeiten aktuell halten](#abhängigkeiten-aktuell-halten)). `/werkzeuge-aktualisieren graphify`
+installiert Graphify.
 
 Unter Windows sperren laufende Sprachserver (Claude Code, VS Code) und Vite ihre Dateien in `node_modules`. Müssen dort
 Pakete getauscht werden, stellt das Skript `node_modules` nach `.node_modules-alt` beiseite und installiert neu. Die
@@ -208,7 +208,8 @@ Backend (NuGet), Frontend (npm), dotnet-Tools, .NET SDK und GitHub Actions halte
   Lockfile mit ein (entsteht beim nächsten `dotnet build` bzw. `npm install`).
 - **npm:** `src/bowling.client/.npmrc` schaltet Installationsskripte von Paketen ab (`ignore-scripts`), der Job
   „Lint (oxlint)“ prüft die Signaturen der Pakete (`npm audit signatures`).
-- Danach den eigenen Klon nachziehen: `/werkzeuge-aktualisieren` in Claude Code oder `node scripts/einrichten.mjs`.
+- Den eigenen Klon zieht danach der nächste `git pull` von selbst nach (Git-Hooks, siehe [Erste Schritte](#erste-schritte)).
+  Wartende Major-Updates und Updates für Node, .NET SDK und Claude Code zeigt `/werkzeuge-aktualisieren`.
 
 ## Anwenderhandbuch
 
