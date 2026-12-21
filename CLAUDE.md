@@ -143,6 +143,8 @@ Fachbegriffe und Statistik-Definitionen stehen in `docs/handbuch/Begriffe.md`.
 - Pflichtprüfungen sind die Jobnamen aus `.github/workflows/` (`name:` des Jobs). Einen Job umbenennen, hinzufügen
   oder entfernen heißt: `required_status_checks` in `main.json` anpassen und mit
   `scripts/regelsatz-anwenden.ps1` übertragen. Sonst wartet jeder Pull Request auf eine Prüfung, die nie kommt.
+  Ausnahme nur für Jobs, die nichts prüfen (Auto-Merge für Dependabot): Zeile
+  `# regelsatz: keine Pflichtprüfung – <Grund>` direkt über dem Job-Schlüssel.
 - GitHub liest `main.json` nicht selbst. `scripts/regelsatz-anwenden.ps1 -Pruefen` zeigt, ob GitHub abweicht.
 - `node scripts/regelsatz-pruefen.mjs` prüft, dass die Pflichtprüfungen genau den Jobs der Workflows entsprechen (in der
   CI als Job „Regelsatz (Jobnamen)“, dort mit `--github` auch gegen den Regelsatz auf GitHub). Vor dem Push ausführen,

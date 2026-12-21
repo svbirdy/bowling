@@ -5,12 +5,13 @@
 # zugewiesen (Benachrichtigung von GitHub, Liste „Assigned to you“) und erhalten einen Kommentar mit dem Vorgehen.
 # /werkzeuge-aktualisieren in Claude Code listet sie außerdem auf.
 #
-# pull_request_target statt pull_request: läuft mit dem Stand von main und checkt den Code des Pull Requests nie aus;
-# es liest nur dessen Metadaten. Damit ist der Job auch keine Pflichtprüfung (scripts/regelsatz-pruefen.mjs).
+# Trigger pull_request, wie GitHub es für Dependabot empfiehlt (pull_request_target sperrt GitHub in öffentlichen
+# Repos): In Pull Requests von Dependabot bekommt der Job die Schreibrechte aus permissions, in allen anderen läuft er
+# nicht. Er checkt keinen Code aus, liest nur die Metadaten und ist keine Pflichtprüfung (Markierung am Job).
 name: Dependabot Auto-Merge
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, reopened, synchronize]
 
 permissions:
@@ -19,6 +20,7 @@ permissions:
   issues: write # Label anlegen
 
 jobs:
+  # regelsatz: keine Pflichtprüfung – läuft nur in Pull Requests von Dependabot und schaltet Auto-Merge ein
   automerge:
     name: Auto-Merge (Patch/Minor)
     if: github.event.pull_request.user.login == 'dependabot[bot]' && github.repository == 'svbirdy/bowling'

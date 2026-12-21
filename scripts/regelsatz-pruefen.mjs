@@ -2,6 +2,9 @@
 // die bei Pull Requests laufen. Sonst wartet ein Pull Request auf eine Prüfung, die nie kommt, oder ein neuer Job
 // bliebe ohne Pflicht. Ohne Abhängigkeiten: node scripts/regelsatz-pruefen.mjs (Exit 1 bei Abweichung).
 //
+// Ausnahme: Ein Job, über dessen Schlüssel die Zeile `  # regelsatz: keine Pflichtprüfung – <Grund>` steht, zählt nicht
+// (z. B. Auto-Merge für Dependabot: läuft nur in deren Pull Requests und prüft nichts). Ohne Grund ist das ein Fehler.
+//
 // Die Workflows werden nicht mit einem vollständigen YAML-Parser gelesen, sondern zeilenweise im Stil dieses Repos
 // (zwei Leerzeichen Einrückung). Was das Skript nicht sicher deuten kann, meldet es als Fehler statt zu raten.
 
@@ -30,19 +33,26 @@ function jobNames(file) {
   }
   const names = []
   let current = null
+  let vorher = ''
+  let alle = 0
   for (const line of lines.slice(start + 1)) {
     if (/^\S/.test(line)) break // nächster Abschnitt auf oberster Ebene
     const job = /^ {2}([\w-]+):\s*$/.exec(line)
     if (job) {
       current = { key: job[1], name: null }
-      names.push(current)
+      alle++
+      const ausnahme = /^ {2}#\s*regelsatz:\s*keine Pflichtprüfung\s*(?:[–-]\s*(.*\S))?\s*$/.exec(vorher)
+      if (ausnahme && !ausnahme[1]) errors.push(`${file}: Job "${job[1]}" ist als keine Pflichtprüfung markiert, aber ohne Grund`)
+      if (!ausnahme) names.push(current)
+      vorher = line
       continue
     }
+    vorher = line
     const name = /^ {4}name:\s*(.+?)\s*$/.exec(line)
     if (name && current && current.name === null) current.name = name[1].replace(/^(['"])(.*)\1$/, '$2')
     if (/^ {4}strategy:/.test(line) && current) errors.push(`${file}: Job "${current.key}" nutzt eine Matrix; deren Prüfnamen kann das Skript nicht ableiten`)
   }
-  if (names.length === 0) errors.push(`${file}: keine Jobs gefunden`)
+  if (alle === 0) errors.push(`${file}: keine Jobs gefunden`)
   return names.map((j) => {
     const shown = j.name ?? j.key
     if (shown.includes('${{')) errors.push(`${file}: Job "${j.key}" hat einen berechneten Namen (${shown})`)
