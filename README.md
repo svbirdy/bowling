@@ -183,7 +183,10 @@ Backend (NuGet), Frontend (npm), dotnet-Tools, .NET SDK und GitHub Actions halte
 - **Automatisch gemergt** werden Patch- und Minor-Updates, sobald alle Pflichtprüfungen grün sind
   (`.github/workflows/dependabot-automerge.yml`): Tests, Barrierefreiheit auf allen Seiten, Build, Handbuch. Schlägt
   eine fehl, bleibt der Pull Request offen. **Von Hand** (ansehen, mergen): Major-Updates und `openapi-typesafe`
-  (Diff von `api-schema.d.ts` prüfen, siehe [API-Typen](#api-typen-aus-dem-server)). Solche Merges starten auf
+  (Diff von `api-schema.d.ts` prüfen, siehe [API-Typen](#api-typen-aus-dem-server)). Sie bekommen das Label
+  „von Hand prüfen“, werden dem Besitzer des Repos zugewiesen (Benachrichtigung von GitHub) und erhalten einen
+  Kommentar mit dem Vorgehen. `/werkzeuge-aktualisieren` listet sie in Claude Code auf, ebenso Updates, deren
+  Prüfungen fehlgeschlagen sind. Solche Merges starten auf
   `main` selbst keine Workflows; deshalb laufen Tests, Build und Barrierefreiheit zusätzlich dienstags früh auf `main`.
   Schlägt das fehl, kommt die übliche Mail von GitHub.
 - **Lockfiles mit Prüfsummen:** `src/bowling.client/package-lock.json` und `packages.lock.json` je .NET-Projekt

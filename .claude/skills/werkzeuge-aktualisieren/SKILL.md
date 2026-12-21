@@ -33,13 +33,24 @@ Argumente: `$ARGUMENTS`
 - Hat sich darunter etwas geändert: `claude plugin marketplace update bowling`, dann je geändertem Plugin
   `claude plugin update <plugin>@bowling --scope project`.
 
-## 4. Bericht
+## 4. Offene Updates von Dependabot
+
+- `gh pr list --author app/dependabot --state open --json number,title,url,labels,autoMergeRequest,statusCheckRollup`
+  (fehlt `gh` oder ist es nicht angemeldet: Schritt überspringen und das im Bericht sagen).
+- Auf einen Menschen warten Pull Requests mit dem Label „von Hand prüfen“ (Major-Updates, openapi-typesafe) und solche,
+  deren Pflichtprüfungen fehlgeschlagen sind (`statusCheckRollup` mit `FAILURE`): Bei diesen hat Auto-Merge nicht
+  gegriffen. Pull Requests mit Auto-Merge, deren Prüfungen noch laufen, erledigen sich selbst.
+- Nichts davon selbst mergen, schließen oder kommentieren.
+
+## 5. Bericht
 
 Kurz, auf Deutsch:
 
 - Wie viele Commits der Pull geholt hat (`git log --oneline <vorher>..HEAD | wc -l`) oder warum nicht gepullt wurde.
 - Je Werkzeug, was sich geändert hat (Zeilen mit ✓, ! und ✗ aus Schritt 2, Plugins aus Schritt 3). Hat sich nichts
   geändert, das in einem Satz sagen.
+- Offene Updates aus Schritt 4, die auf einen Menschen warten: je Zeile Nummer, Titel, Grund (Major, openapi-typesafe,
+  Prüfung fehlgeschlagen) und Link. Dazu der Hinweis, dass im Kommentar des Pull Requests steht, was zu tun ist.
 - **Neustart nötig**, wenn eins davon zutrifft:
   - das Skript meldet „Neustart nötig“ (npm-Pakete neu, Sprachserver laufen mit den alten),
   - `git diff --name-only <vorher> HEAD -- .config/dotnet-tools.json .claude/` ist nicht leer (neuer C#-Sprachserver,

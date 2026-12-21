@@ -1,7 +1,9 @@
 # Schaltet bei Pull Requests von Dependabot mit Patch- oder Minor-Updates „Auto-Merge“ ein: GitHub mergt sie dann von
 # selbst, sobald alle Pflichtprüfungen des Regelsatzes grün sind (Tests, Barrierefreiheit, Build, Handbuch …). Schlägt
 # eine fehl, bleibt der Pull Request offen. Major-Updates und openapi-typesafe (Diff der erzeugten Typen ansehen, siehe
-# CLAUDE.md) merged immer ein Mensch.
+# CLAUDE.md) merged immer ein Mensch: Sie bekommen das Label „von Hand prüfen“, werden dem Besitzer des Repos
+# zugewiesen (Benachrichtigung von GitHub, Liste „Assigned to you“) und erhalten einen Kommentar mit dem Vorgehen.
+# /werkzeuge-aktualisieren in Claude Code listet sie außerdem auf.
 #
 # pull_request_target statt pull_request: läuft mit dem Stand von main und checkt den Code des Pull Requests nie aus;
 # es liest nur dessen Metadaten. Damit ist der Job auch keine Pflichtprüfung (scripts/regelsatz-pruefen.mjs).
@@ -14,6 +16,7 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  issues: write # Label anlegen
 
 jobs:
   automerge:
@@ -39,9 +42,28 @@ jobs:
           PR: ${{ github.event.pull_request.html_url }}
           GH_TOKEN: ${{ github.token }}
 
-      - name: Für einen Menschen liegen lassen
-        if: steps.meta.outputs.update-type == 'version-update:semver-major' || contains(steps.meta.outputs.dependency-names, 'openapi-typesafe')
-        run: echo "::notice::$PAKETE ($ART) bitte von Hand prüfen und mergen."
+      # Nur beim Öffnen, nicht bei jedem Rebase durch Dependabot (synchronize): sonst käme der Kommentar mehrfach.
+      - name: Für einen Menschen markieren
+        if: >-
+          github.event.action == 'opened' &&
+          (steps.meta.outputs.update-type == 'version-update:semver-major' ||
+           contains(steps.meta.outputs.dependency-names, 'openapi-typesafe'))
+        run: |
+          gh label create "von Hand prüfen" --color D93F0B --force \
+            --description "Update von Dependabot, das nicht automatisch gemergt wird"
+          gh pr edit "$PR" --add-label "von Hand prüfen" --add-assignee "$BESITZER"
+          gh pr comment "$PR" --body-file - <<TEXT
+          **Von Hand prüfen:** \`$PAKETE\` ($ART) wird nicht automatisch gemergt.
+
+          1. Versionshinweise oben im Pull Request auf Breaking Changes lesen.
+          2. Alle Pflichtprüfungen grün? Sonst lokal nachziehen: Branch auschecken, \`/werkzeuge-aktualisieren\`
+             bzw. \`node scripts/einrichten.mjs\`, Fehler beheben und auf diesen Branch pushen.
+          3. Bei openapi-typesafe: \`npm run api:typen\` und den Diff von \`api-schema.d.ts\` ansehen (CLAUDE.md).
+          4. Mergen, danach \`/werkzeuge-aktualisieren\`. Soll die Version warten: \`@dependabot ignore this major version\`.
+          TEXT
         env:
+          PR: ${{ github.event.pull_request.html_url }}
+          BESITZER: ${{ github.repository_owner }}
           PAKETE: ${{ steps.meta.outputs.dependency-names }}
           ART: ${{ steps.meta.outputs.update-type }}
+          GH_TOKEN: ${{ github.token }}
