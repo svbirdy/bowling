@@ -1,0 +1,2 @@
+# Git-Hooks laufen unter sh: Mit Windows-Zeilenenden (CRLF) brächen sie ab.
+.githooks/* text eol=lf

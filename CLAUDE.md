@@ -71,7 +71,9 @@ Fachbegriffe und Statistik-Definitionen stehen in `docs/handbuch/Begriffe.md`.
   der Befehl `/werkzeuge-aktualisieren` (Skill, ruft `node scripts/einrichten.mjs` auf; README „Erste Schritte“, dort
   auch, wo welche Werkzeug-Version steht). Den Menschen bitten, ihn aufzurufen. Nie selbst `npm ci` oder `npm install`
   im Client, solange Sprachserver laufen: Unter Windows bliebe `node_modules` halb gelöscht zurück; das Skript stellt es
-  stattdessen nach `.node_modules-alt` beiseite.
+  stattdessen nach `.node_modules-alt` beiseite. Normalerweise passiert das von selbst: Die Git-Hooks in `.githooks`
+  (`scripts/nach-git.mjs`) rufen das Skript nach Pull, Rebase und Branchwechsel auf, wenn sich Versionen ändern. Ihre
+  Ausgabe (`[bowling] …`) nach einem `git pull` oder `git checkout` lesen und Fehler melden.
 - Ändert sich etwas unter `.claude/plugins/<plugin>/`, im selben Commit `version` in dessen `.claude-plugin/plugin.json`
   anheben (sonst behalten andere die alte Kopie im Plugin-Cache). `node scripts/claude-pruefen.mjs` prüft das samt
   Hooks und Skripten (CI: Job „Lint (oxlint)“). `graphify-out/` ist lokal und nie einzuchecken; `graphify` nicht direkt

@@ -26,11 +26,18 @@ Das Skript prüft Node und .NET SDK, stellt die dotnet-Tools bereit (`dotnet too
 Chromium für die Browsertests. Unter Windows meldet es außerdem, welche Updates winget bzw. npm für Node, .NET SDK und
 Claude Code anbietet (das Repo verlangt nur Mindestversionen, Sicherheitspatches dafür kommen nicht über das Repo);
 `--system` installiert das .NET SDK-Update gleich mit. Es ist beliebig oft ausführbar
-und bringt nach einem Pull alles auf den Stand des Repos: Was schon passt, überspringt es. `--graphify` installiert
+und bringt alles auf den Stand des Repos: Was schon passt, überspringt es.
+
+**Danach genügt `git pull`** (auch der Sync-Knopf von VS Code): Das Skript schaltet einmal die Git-Hooks in
+`.githooks` ein (`core.hooksPath`). Ändert ein Pull, Rebase oder Branchwechsel ein Lockfile oder eine Versionsdatei
+(`package-lock.json`, `packages.lock.json`, `.config/dotnet-tools.json`, `.nvmrc`, `global.json`, Graphify), läuft das
+Skript von selbst (`scripts/nach-git.mjs`), sonst passiert nichts. Abschalten: `git config bowling.githooks false`
+und `git config --unset core.hooksPath`; einmalig: Umgebungsvariable `BOWLING_EINRICHTEN=aus`. `--graphify` installiert
 zusätzlich den freiwilligen Code-Graphen für Claude (siehe [unten](#claude-code-code-graph-graphify)), `--neu` legt
 `node_modules` ganz neu an.
 
-**Aktualisieren aus Claude Code:** `/werkzeuge-aktualisieren` bringt den Rechner auf den Stand von `main`, das Dependabot
+**Aktualisieren aus Claude Code** (freiwillig, der Pull allein reicht): `/werkzeuge-aktualisieren` bringt den Rechner
+auf den Stand von `main`, das Dependabot
 aktuell hält ([Abhängigkeiten aktuell halten](#abhängigkeiten-aktuell-halten)): Pull (nur auf `main` ohne offene
 Änderungen, `git pull --ff-only`), das Skript, geänderte Plugins, offene Updates von Dependabot, die auf einen Menschen
 warten, und ob ein Neustart von Claude Code nötig ist. Neuere Versionen als `main` holt es bewusst nicht: Die kämen

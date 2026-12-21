@@ -1,0 +1,6 @@
+#!/bin/sh
+# Nach git pull --rebase und git rebase (nicht nach commit --amend): wie post-merge (scripts/nach-git.mjs).
+[ "$1" = "rebase" ] || exit 0
+command -v node >/dev/null 2>&1 || exit 0
+node scripts/nach-git.mjs ORIG_HEAD HEAD
+exit 0

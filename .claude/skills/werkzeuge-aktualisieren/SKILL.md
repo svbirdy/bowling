@@ -23,6 +23,10 @@ Argumente: `$ARGUMENTS`
 
 ## 2. Werkzeuge einrichten
 
+- Hat der Pull in Schritt 1 Versionen geändert, hat der Git-Hook (`.githooks/post-merge` → `scripts/nach-git.mjs`)
+  das Skript schon ausgeführt; seine Ausgabe (`[bowling] …`) steht in der Ausgabe des Pulls. Trotzdem hier noch einmal
+  ausführen: Es ist schnell, wenn alles passt, und meldet zusätzlich Programmupdates.
+
 - `node scripts/einrichten.mjs`, mit `--graphify`, wenn die Argumente „graphify“ enthalten, und mit `--system`, wenn
   sie „system“ enthalten. Timeout 600000 ms.
 - Das Skript ist dafür gebaut, aus einer laufenden Sitzung heraus zu laufen: Sperren Sprachserver `node_modules`,

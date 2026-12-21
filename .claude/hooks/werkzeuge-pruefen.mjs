@@ -56,10 +56,11 @@ if (pakete.zustand === 'fehlt' || !existsSync(path.join(PROJEKT, 'src', 'bowling
   const was = abweichungKurz(pakete.abweichend) || 'Lockfile unlesbar'
   fuerClaude.push(
     `src/bowling.client/node_modules passt nicht zu package-lock.json (${was}): Sprachserver, Oxlint und Tests laufen ` +
-      'womöglich mit anderen Versionen als die CI. Den Menschen bitten, /werkzeuge-aktualisieren aufzurufen.',
+      'womöglich mit anderen Versionen als die CI (die Git-Hooks in .githooks sind wohl nicht eingeschaltet oder ' +
+      'scheiterten). Den Menschen bitten, /werkzeuge-aktualisieren aufzurufen.',
   )
   fuerMenschen.push(
-    `npm-Pakete veraltet (${was}): /werkzeuge-aktualisieren aufrufen.`,
+    `npm-Pakete veraltet (${was}): /werkzeuge-aktualisieren aufrufen (einmal node scripts/einrichten.mjs schaltet die Git-Hooks ein, die das nach jedem Pull selbst erledigen).`,
   )
 }
 

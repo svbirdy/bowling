@@ -6,6 +6,11 @@
 //   node scripts/einrichten.mjs --graphify   # zusätzlich Graphify installieren (Code-Graph, freiwillig, braucht uv)
 //   node scripts/einrichten.mjs --neu        # node_modules ganz neu (npm ci), auch wenn es zum Lockfile passt
 //   node scripts/einrichten.mjs --system     # zusätzlich .NET SDK per winget auf den neuesten Patch (Windows)
+//   node scripts/einrichten.mjs --nach-git   # aus den Git-Hooks (scripts/nach-git.mjs): ohne Suche nach Programmupdates
+//
+// Git-Hooks: Das Skript setzt einmal je Klon core.hooksPath auf .githooks. Danach zieht jeder git pull (auch der
+// Sync-Knopf von VS Code), rebase oder Branchwechsel die Werkzeuge von selbst nach, wenn sich Versionen geändert haben.
+// Nicht gewollt: git config bowling.githooks false und git config --unset core.hooksPath.
 //
 // Programme außerhalb des Repos (Node, .NET SDK, Claude Code): Das Repo verlangt nur Mindestversionen. Unter Windows
 // meldet das Skript, welche Updates winget bzw. npm dafür anbietet (Sicherheitspatches kommen nicht über das Repo).
@@ -196,6 +201,17 @@ function hauptprogramm(argumente) {
   }
   const schritt = (text) => console.log(`\n▶ ${text}`)
 
+  // 0. Git-Hooks (.githooks): Werkzeuge nach jedem Pull von selbst nachziehen
+  if (!argumente.includes('--nach-git')) {
+    const hooks = ausgabe('git', ['config', '--get', 'core.hooksPath'])
+    const gewollt = ausgabe('git', ['config', '--get', 'bowling.githooks']) !== 'false'
+    if (hooks === '.githooks') ok('Git-Hooks: Werkzeuge ziehen nach jedem Pull von selbst nach')
+    else if (!gewollt) hinweis('Git-Hooks abgeschaltet (git config bowling.githooks false): nach einem Pull dieses Skript ausführen')
+    else if (hooks) hinweis(`core.hooksPath zeigt auf ${hooks}, nicht auf .githooks: Werkzeuge ziehen nach einem Pull nicht von selbst nach`)
+    else if (ausgabe('git', ['config', 'core.hooksPath', '.githooks']) !== undefined) ok('Git-Hooks eingeschaltet: Werkzeuge ziehen nach jedem Pull von selbst nach')
+    else hinweis('Git-Hooks ließen sich nicht einschalten: git config core.hooksPath .githooks')
+  }
+
   // 1. Node
   const nodeSoll = Number(readFileSync(path.join(PROJEKT, '.nvmrc'), 'utf8').trim())
   const nodeIst = Number(process.versions.node.split('.')[0])
@@ -299,7 +315,9 @@ function hauptprogramm(argumente) {
   )
 
   // 8. Programme außerhalb des Repos
-  if (WINDOWS && ausgabe('winget', ['--version'])) {
+  if (argumente.includes('--nach-git')) {
+    // nach einem Pull schnell bleiben; Programmupdates meldet /werkzeuge-aktualisieren bzw. ein Aufruf ohne --nach-git
+  } else if (WINDOWS && ausgabe('winget', ['--version'])) {
     schritt('Updates für Node, .NET SDK und Claude Code suchen')
     const sdkPaket = `Microsoft.DotNet.SDK.${sdkSoll.split('.')[0]}`
     const sdkNeu = wingetUpdate(sdkPaket)

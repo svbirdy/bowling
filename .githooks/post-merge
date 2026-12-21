@@ -1,0 +1,6 @@
+#!/bin/sh
+# Nach git pull (Merge) und git merge: Werkzeuge nachziehen, wenn sich Versionen geändert haben (scripts/nach-git.mjs).
+# Eingeschaltet von scripts/einrichten.mjs (git config core.hooksPath .githooks).
+command -v node >/dev/null 2>&1 || exit 0
+node scripts/nach-git.mjs ORIG_HEAD HEAD
+exit 0
